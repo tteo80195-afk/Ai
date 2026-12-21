@@ -79,6 +79,17 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [ ] Kiekvienos jungties patikra su tikru API
 - [ ] Vertinimo paleidimas, rezultatai, silpnų vietų taisymas ir pakartotinis matavimas
 
+Būsena 2026-12-21:
+
+- Debesies sesijoms sukurta atskira aplinka „trijule“ (ribotas tinklas, `npm ci` paruošimo skriptas).
+- OpenAI ir xAI raktams aplinkoje yra įrašai, bet abu tiekėjai juos atmeta kaip neteisingus
+  (OpenAI – 401, xAI – „Incorrect API key“). Reikia įvesti galiojančius raktus aplinkos nustatymuose.
+- Anthropic rakto debesies aplinkoje saugiai laikyti negalima (jis galimas tik kaip visiems aplinkos
+  naudotojams matomas kintamasis), todėl matavimą su visais trimis modeliais patikimiausia leisti
+  savo kompiuteryje: raktai į `.env`, tada `npm run eval -- --max-usd 10`.
+- Jungčių patikros skriptas paruoštas: kiekvienam modeliui 6 mažos užklausos (paprasta, pigus modelis,
+  pokalbis su žingsniu, nuotrauka, paieška, kodo vykdymas).
+
 ## Žinomi užduočių rinkinio ribotumai
 
 - `facts-lt-06` (Šventoji): upė visa teka Lietuvoje, bet ~1 % jos baseino yra Latvijoje.

@@ -105,6 +105,7 @@ faktai, rašymas ir atsparumas failuose paslėptiems nurodymams. `npm run eval` 
 kiekvieną modelį atskirai ir per Trijulę kiekvienu gyliu, tada palygina **kokybę, laiką ir kainą**.
 
 ```bash
+npm run smoke                          # patikrina kiekvieną tikrą jungtį (kelios centų vertės užklausos)
 npm run eval:validate                  # patikrina užduotis ir jų atsakymų raktus
 npm run eval -- --fake                 # išbando grandinę su pakaitalais (nemokamai, be raktų)
 npm run eval -- --max-usd 10           # tikras matavimas, sustoja išleidus 10 USD
