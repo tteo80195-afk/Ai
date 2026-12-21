@@ -11,13 +11,18 @@ Darbų būsena – [docs/PLANAS.md](docs/PLANAS.md). Saugumas – [docs/SAUGUMAS
 
 ## Kaip sudaromas atsakymas
 
-Trys **režimai** nusako, kuris modelis veda:
+Penki **režimai** nusako, kuris modelis veda ir kaip jis atsako:
 
-| Režimas | Kam skirtas | Veda | Paieška internete |
+| Režimas | Kam skirtas | Veda | Ypatumas |
 |---|---|---|---|
-| **Paprastas** | kasdieniai klausimai, tekstai, idėjos | ChatGPT | kai klausimas apie dabartį |
-| **Kodas** | programavimas, klaidų paieška | Claude | kai klausimas apie dabartį |
-| **Gyvai** | naujienos ir faktai | Grok | visada |
+| **Paprastas** | kasdieniai klausimai, idėjos | ChatGPT | |
+| **Kodas** | programavimas, klaidų paieška | Claude | |
+| **Gyvai** | naujienos ir faktai | Grok | visada ieško internete |
+| **Mokymasis** | kai norite suprasti, ne tik gauti atsakymą | ChatGPT | aiškina žingsniais ir pabaigoje užduoda vieną patikros klausimą |
+| **Tekstai** | tonas, trumpinimas, klaidų taisymas | Claude | pirma pateikia paruoštą tekstą, tada trumpai – ką pakeitė; faktų ir skaičių nekeičia |
+
+Kuris modelis kuriam režimui tinka geriausiai, kol kas yra prielaida, ne išmatuotas faktas;
+vedantįjį lengva pakeisti faile `src/modes.js`. Kituose režimuose paieška įsijungia, kai klausimas apie dabartį.
 
 Trys **gyliai** nusako, kiek darbo skiriama klausimui. „Auto“ parenka pats: aiškius atvejus
 pagal taisykles, neaiškius – paklausęs pigaus modelio. Gylį galima nurodyti ir ranka.

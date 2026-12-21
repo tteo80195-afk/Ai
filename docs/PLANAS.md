@@ -83,6 +83,11 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [x] Pigesni kasdieniai modeliai, stipriausi – tik giliam keliui
 - [x] „Išsami patikra“ nustatymų puslapyje: kiekviena funkcija išbandoma atskirai su tikru raktu, rezultatai kopijuojami be raktų
 
+## 5b etapas. Aukštesni reikalavimai
+
+- [x] Visi maršrutai netinkamo tipo JSON turinį atmeta su 400 (buvo 500 `POST /api/memory` su `null`)
+- [~] Režimai nuo 3 iki 5: „Mokymasis“ (veda ChatGPT) ir „Tekstai“ (veda Claude), kiekvienas su savo nurodymais ir testais
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

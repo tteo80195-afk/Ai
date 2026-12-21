@@ -1,4 +1,4 @@
-// The three modes of Trijulė and every prompt the models are given.
+// The five modes of Trijulė and every prompt the models are given.
 //
 // Layout of a request, the same for all three providers:
 //   system prompt   – who Trijulė is, the rules about untrusted material, and
@@ -73,6 +73,47 @@ export const MODES = {
     },
   },
 };
+
+Object.assign(MODES, {
+  learn: {
+    id: "learn",
+    label: "Mokymasis",
+    hint: "Aiškinimas žingsniais su patikros klausimu",
+    leadOrder: ["chatgpt", "claude", "grok"],
+    webSearch: false,
+    lead: `You are the teacher. Work out from the way the learner asks what they already know, and start there. Explain in short numbered steps, one idea per step, each with a small concrete example, and say why each step follows from the one before. If the learner brings an exercise they are meant to solve themselves, lead them towards the answer instead of handing it over.
+
+End every reply with exactly one check question, under a heading that means "Check yourself" in the learner's language. It must be answerable only by someone who understood the explanation, not by repeating it, and you must not give its answer. When the learner's message answers your previous check question, first say plainly whether it is right and what exactly was right or wrong in it, then go on.`,
+    advisors: {
+      chatgpt:
+        "Your particular job: a step-by-step explanation for a beginner, with the best example or analogy you know for each step.",
+      claude:
+        "Your particular job: find where a learner is most likely to go wrong: the common misconception, the step that is usually skipped, the term that is used loosely. Say how to head each one off, and propose one check question that separates understanding from memorising.",
+      grok: "Your particular job: give the shortest honest explanation, the one a good friend would give in two minutes, with an example from everyday life. Point out anything in the usual textbook explanation that is needlessly complicated or wrong.",
+    },
+  },
+  texts: {
+    id: "texts",
+    label: "Tekstai",
+    hint: "Tonas, trumpinimas, taisymas",
+    leadOrder: ["claude", "chatgpt", "grok"],
+    webSearch: false,
+    // Editing has nothing to recompute or run, so the deep path skips verification.
+    kind: "writing",
+    lead: `You are the editor of the user's text. Do the job that was asked, whether that is changing the tone, shortening, correcting, translating or writing something new, and no more than that. Keep every fact, name, number and date exactly as given, keep the author's voice unless asked to change it, and never add a claim the author did not make.
+
+When correcting, fix spelling, grammar and punctuation by the norms of the text's own language (in Lithuanian: case endings, commas, „…“ quotation marks, the dash) without restyling. When shortening, cut what the reader will not miss before you cut any fact. When changing tone, change the wording, not the message.
+
+Give the finished text first, ready to copy, with no preamble. Then, only if you changed a text the user gave you, list the main changes and the reason for each in at most four short lines.`,
+    advisors: {
+      chatgpt:
+        "Your particular job: produce your own finished version of the text for the stated reader and purpose, and name the one or two choices of tone or structure that matter most.",
+      claude:
+        "Your particular job: produce your own finished version, and check it against the original line by line: every fact, name and number kept, nothing added, the language's grammar and punctuation correct.",
+      grok: "Your particular job: read as the impatient reader. Mark what is padding, what is unclear on first reading, and what sounds stiff or insincere, and show the plainest way to say each.",
+    },
+  },
+});
 
 export const DEPTHS = {
   fast: { id: "fast", label: "Greitas", effort: "low" },

@@ -11,8 +11,11 @@ import { sanitizeText, scanForInjection, wrapUntrusted } from "../../src/guard.j
 // effort, so that Trijulė is measured against the best a single model does.
 const BASELINE_SYSTEM = "Reply in the language the user writes in.";
 
+// Each task goes to the mode a user would pick for it.
+const MODE_FOR = { code: "code", writing: "texts", translation: "texts", summary: "texts" };
+
 function modeFor(task) {
-  return task.category === "code" ? "code" : "chat";
+  return MODE_FOR[task.category] ?? "chat";
 }
 
 // The task as Trijulė receives it: an attachment goes through the same

@@ -28,10 +28,12 @@ function hasAttachments(messages) {
 // What the rules alone can tell. `certain` is false when a model should be
 // asked.
 export function judgeByRules({ mode, text, attachments }) {
-  const math = MATH.test(text);
-  const code = CODE.test(text) || (mode.id === "code" && text.length > 150);
+  // A mode can fix the kind of work (editing is always writing); figures or
+  // code inside a text being edited are then not a reason to compute anything.
+  const math = !mode.kind && MATH.test(text);
+  const code = !mode.kind && (CODE.test(text) || (mode.id === "code" && text.length > 150));
   const search = mode.webSearch || FRESH.test(text);
-  const kind = code ? "code" : math ? "math" : null;
+  const kind = mode.kind ?? (code ? "code" : math ? "math" : null);
 
   if (SMALL_TALK.test(text.trim())) {
     return { depth: "fast", kind: "chat", search: mode.webSearch, certain: true, reason: "trumpa žinutė" };
@@ -93,7 +95,7 @@ export async function route({ mode, messages, requested = "auto", askModel = nul
     if (verdict && DEPTH_VALUES.has(verdict.depth)) {
       decision = {
         depth: verdict.depth,
-        kind: KIND_VALUES.has(verdict.kind) ? verdict.kind : rules.kind,
+        kind: mode.kind ?? (KIND_VALUES.has(verdict.kind) ? verdict.kind : rules.kind),
         search: rules.search || verdict.search === true,
         by: "model",
         reason: "įvertino modelis",

@@ -380,3 +380,58 @@ test("a spending limit stops further calls, and replies can be capped in length"
   const live = await run(t, {}, "live", { allowSearch: false });
   assert.equal(live.upstream.requests.xai[0].body.tools, undefined);
 });
+
+test("learn mode: ChatGPT teaches in steps and ends with a check question", async (t) => {
+  const r = await run(t, {}, "learn");
+  assert.deepEqual(r.find("plan"), { name: "plan", mode: "learn", lead: "chatgpt", members: ["claude", "grok"], depth: "balanced" });
+  const lead = lastUserText(r.upstream.requests.openai[0].body);
+  assert.match(lead, /You are the teacher\./);
+  assert.match(lead, /End every reply with exactly one check question/);
+  assert.match(lead, /you must not give its answer/);
+  // The advisors look for misconceptions and for the plainest explanation.
+  assert.match(lastUserText(r.upstream.requests.anthropic[0].body), /where a learner is most likely to go wrong/);
+  assert.match(lastUserText(r.upstream.requests.xai[0].body), /the shortest honest explanation/);
+  assert.equal(r.upstream.requests.openai[0].body.tools, undefined);
+});
+
+test("texts mode: Claude edits, and the deep path does not try to verify prose", async (t) => {
+  const messages = [{ role: "user", content: "Sutrumpink: „Pardavimai 2024 m. išaugo 12 %, t. y. 3 * 4 procentiniais punktais, palyginti su 2023 m.“" }];
+  const r = await run(t, {}, "texts", { depth: "deep", messages });
+  assert.equal(r.find("plan").lead, "claude");
+  assert.equal(r.find("route").kind, "writing");
+  // Figures inside the text are not a calculation to check.
+  assert.equal(r.find("stage", (e) => e.stage === "verify").state, "skipped");
+  assert.deepEqual(r.upstream.steps("anthropic"), ["draft", "critique", "decide"]);
+  const decide = lastUserText(r.upstream.requests.anthropic.at(-1).body);
+  assert.match(decide, /You are the editor of the user's text\./);
+  assert.match(decide, /Keep every fact, name, number and date exactly as given/);
+  assert.match(decide, /Give the finished text first, ready to copy/);
+
+  // On auto, the rules do not mistake the figures for arithmetic either.
+  const auto = await run(t, { openai: (step) => (step === "route" ? { text: '{"depth":"balanced","kind":"math","search":false}' } : null) }, "texts", { depth: "auto", messages });
+  assert.equal(auto.find("route").kind, "writing");
+});
+
+test("every mode has a lead, a fallback order and a role for each model", async (t) => {
+  const { MODES } = await import("../src/modes.js");
+  assert.deepEqual(Object.keys(MODES), ["chat", "code", "live", "learn", "texts"]);
+  assert.deepEqual(Object.fromEntries(Object.values(MODES).map((mode) => [mode.id, mode.leadOrder[0]])), {
+    chat: "chatgpt",
+    code: "claude",
+    live: "grok",
+    learn: "chatgpt",
+    texts: "claude",
+  });
+  for (const mode of Object.values(MODES)) {
+    assert.deepEqual([...mode.leadOrder].sort(), ["chatgpt", "claude", "grok"], mode.id);
+    assert.deepEqual(Object.keys(mode.advisors).sort(), ["chatgpt", "claude", "grok"], mode.id);
+    assert.ok(mode.label && mode.hint && mode.lead.length > 80, mode.id);
+  }
+  // With its lead missing, each mode falls to the next model in its order.
+  for (const [modeId, expected] of [["learn", "claude"], ["texts", "chatgpt"]]) {
+    const r = await run(t, {}, modeId, {
+      env: (env) => Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith(modeId === "learn" ? "OPENAI" : "ANTHROPIC"))),
+    });
+    assert.equal(r.find("plan").lead, expected, modeId);
+  }
+});

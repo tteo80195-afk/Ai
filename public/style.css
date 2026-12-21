@@ -101,17 +101,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .m-b { fill: var(--claude); }
 .m-c { fill: var(--grok); }
 
+/* Five modes do not fit beside the name, so they get a row of their own
+   and scroll sideways on a narrow screen. */
 .modes {
+  order: 3;
+  width: 100%;
   display: flex;
   padding: 3px;
   border-radius: 999px;
   background: var(--sunken);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
+.modes::-webkit-scrollbar { display: none; }
+
 .modes button {
+  flex: 1 0 auto;
   border: 0;
   background: none;
-  padding: 6px 16px;
+  padding: 7px 12px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
@@ -292,8 +301,8 @@ select.ghost { appearance: none; padding-right: 26px; color: var(--ink); backgro
 .learned button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; font-size: 13px; }
 
 @media (max-width: 560px) {
-  .modes { order: 3; width: 100%; }
-  .modes button { flex: 1; padding: 8px 6px; }
+  .bar-inner { padding: 10px 12px; gap: 8px; }
+  .modes button { padding: 8px 7px; font-size: 12.5px; }
 }
 
 /* ---------- scrolling area ---------- */

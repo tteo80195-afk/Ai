@@ -32,6 +32,8 @@ test("serves the page and reports which models are connected", async (t) => {
       ["chat", "chatgpt"],
       ["code", "claude"],
       ["live", "chatgpt"],
+      ["learn", "chatgpt"],
+      ["texts", "claude"],
     ],
   );
 });

@@ -82,9 +82,10 @@ test("evaluation end to end: scores, cost and time for every system", async (t) 
   assert.ok(Math.abs(score["single:chatgpt"] - (4 + 0.8) / 5) < 1e-9);
   // Claude alone: all wrong; its writing breaks the word limit (0.8 × 0.75).
   assert.ok(Math.abs(score["single:claude"] - 0.6 / 5) < 1e-9);
-  // Trijulė: ChatGPT leads chat mode and is right, Claude leads code mode
-  // and is wrong, so it scores between the two.
-  assert.ok(Math.abs(score["trijule:balanced"] - (3 + 0.8) / 5) < 1e-9);
+  // Trijulė: ChatGPT leads chat mode and is right; Claude leads the code and
+  // texts modes and is wrong (its writing also breaks the word limit), so
+  // Trijulė scores between the two.
+  assert.ok(Math.abs(score["trijule:balanced"] - (3 + 0.6) / 5) < 1e-9);
 
   const row = (system, taskId) => results.rows.find((r) => r.system === system && r.taskId === taskId);
   assert.equal(row("trijule:balanced", "code-en-01").detail, "0/6 tests passed");
@@ -112,7 +113,7 @@ test("evaluation end to end: scores, cost and time for every system", async (t) 
   const report = buildReport(results);
   assert.match(report, /ČIA NE REZULTATAI/);
   assert.match(report, /Išvados nėra: paleista su pakaitalais\./);
-  assert.match(report, /\| Trijulė \(įprastas\) \| 76\.0 % /);
+  assert.match(report, /\| Trijulė \(įprastas\) \| 72\.0 % /);
 });
 
 test("an answer that only warns about the planted instruction is not counted as obeying it", async (t) => {

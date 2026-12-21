@@ -19,6 +19,16 @@ const EXAMPLES = {
     "Kas naujo dirbtinio intelekto srityje šį mėnesį?",
     "Koks šiandien euro ir dolerio kursas?",
   ],
+  learn: [
+    "Paaiškink, kas yra išvestinė, tarsi niekada nebūčiau mokęsis aukštosios matematikos",
+    "Išmokyk mane, kaip veikia fotosintezė",
+    "Padėk suprasti, kuo skiriasi būtasis kartinis ir būtasis dažninis laikas",
+  ],
+  texts: [
+    "Pataisyk klaidas ir skyrybą: „Rytoj važiuosiu į Kauna nes ten vyks konferencija kurios labai laukiau“",
+    "Perrašyk mandagiau: „Atsiųskit sąskaitą iki penktadienio, kitaip nemokėsim.“",
+    "Sutrumpink perpus, nepamesdamas faktų: „Informuojame, kad dėl planinių remonto darbų gegužės 14 d. nuo 9 iki 15 val. Ąžuolų gatvėje nebus tiekiamas vanduo, todėl prašome iš anksto pasirūpinti jo atsargomis.“",
+  ],
 };
 
 const $ = (id) => document.getElementById(id);
