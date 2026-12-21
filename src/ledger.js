@@ -6,7 +6,8 @@ function monthKey(date) {
   return date.toISOString().slice(0, 7);
 }
 
-export function createLedger({ dataDir, limitUsd = null, now = () => new Date() }) {
+export function createLedger({ dataDir, limitUsd: initialLimit = null, now = () => new Date() }) {
+  let limitUsd = initialLimit;
   const store = createJsonStore(path.join(dataDir, "ledger.json"), { months: {} });
 
   async function month() {
@@ -37,5 +38,10 @@ export function createLedger({ dataDir, limitUsd = null, now = () => new Date() 
     return month();
   }
 
-  return { month, record, limitUsd };
+  // Changes the monthly limit; null removes it.
+  function setLimit(usd) {
+    limitUsd = usd;
+  }
+
+  return { month, record, setLimit };
 }

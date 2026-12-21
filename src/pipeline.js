@@ -201,6 +201,7 @@ export async function runPipeline({
   // length, and a function that says whether money may still be spent.
   allowSearch = true,
   maxOutputTokens,
+  maxQuotedChars = MAX_QUOTED_CHARS,
   canSpend,
 }) {
   const mode = MODES[modeId];
@@ -268,7 +269,7 @@ export async function runPipeline({
           });
           const usable = reply.text.trim().length > 0;
           emit("draft", { id, state: usable ? "done" : "error", error: reply.error });
-          return { id, text: usable ? reply.text.slice(0, MAX_QUOTED_CHARS) : "" };
+          return { id, text: usable ? reply.text.slice(0, maxQuotedChars) : "" };
         }),
       )
     ).filter((draft) => draft.text);
@@ -304,7 +305,7 @@ export async function runPipeline({
             });
             const usable = !reply.error && reply.text.trim().length > 0;
             emit("critique", { id, state: usable ? "done" : "error", error: reply.error, text: usable ? reply.text : "" });
-            return { id, label: labels.get(id), text: usable ? reply.text.slice(0, MAX_QUOTED_CHARS) : "" };
+            return { id, label: labels.get(id), text: usable ? reply.text.slice(0, maxQuotedChars) : "" };
           }),
         )
       ).filter((review) => review.text);

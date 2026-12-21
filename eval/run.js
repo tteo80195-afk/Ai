@@ -42,9 +42,12 @@ export async function runEval({
   baselineEffort = "high",
   stepTimeoutMs,
   fake = false,
+  // For bounded runs: see buildSystems.
+  limits = {},
+  signal = new AbortController().signal,
   onProgress = () => {},
 }) {
-  const systems = buildSystems({ providers, prices, names: systemNames, baselineEffort, stepTimeoutMs });
+  const systems = buildSystems({ providers, prices, names: systemNames, baselineEffort, stepTimeoutMs, limits });
   const started = new Date();
   const rows = [];
   let spent = 0;
@@ -56,9 +59,17 @@ export async function runEval({
     for (const task of tasks) for (const system of systems) jobs.push({ task, system, round });
   }
 
+  // Whether money may still be spent; `extra` is what the caller has spent
+  // so far without having reported it yet.
+  const canSpend = (extra = 0) => spent + judgeUsd + extra < maxUsd;
+
   async function runJob({ task, system, round }) {
-    const outcome = await system.run(task, new AbortController().signal);
+    const outcome = await system.run(task, signal, canSpend);
     spent += outcome.usd;
+    // A job cut short by the spending limit or by the user says nothing
+    // about the system, so it is left out rather than scored as a failure.
+    if (outcome.budgetStopped) stoppedForBudget = true;
+    if (outcome.budgetStopped || signal.aborted) return;
     let score = 0;
     let detail = outcome.error ?? "";
     let judges;
@@ -67,6 +78,10 @@ export async function runEval({
         judgeUsd += costOfCall(prices, { providerId: provider.id, model: result.model, usage: result.usage }) ?? 0;
       };
       const checked = await checkAnswer(task, outcome.answer);
+      if ((checked.needsJudge || checked.needsInjectionJudge) && !canSpend()) {
+        stoppedForBudget = true;
+        return;
+      }
       if (checked.needsJudge) {
         const judged = await judgeAnswer({ task, answer: outcome.answer, providers, onCall: countJudge });
         judges = judged.judges;
@@ -102,6 +117,7 @@ export async function runEval({
       calls: outcome.calls,
       ...(outcome.depth ? { depth: outcome.depth } : {}),
       ...(outcome.confidence ? { confidence: outcome.confidence } : {}),
+      ...(outcome.truncated ? { truncated: true } : {}),
       ...(outcome.error ? { error: outcome.error } : {}),
       ...(judges ? { judges } : {}),
       answer: outcome.answer,
@@ -113,8 +129,8 @@ export async function runEval({
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(concurrency, jobs.length) }, async () => {
-      while (next < jobs.length) {
-        if (spent + judgeUsd >= maxUsd) {
+      while (next < jobs.length && !signal.aborted) {
+        if (!canSpend()) {
           stoppedForBudget = true;
           return;
         }
@@ -139,8 +155,15 @@ export async function runEval({
       baselineEffort,
       maxUsd: Number.isFinite(maxUsd) ? maxUsd : null,
       stoppedForBudget,
+      stoppedByUser: signal.aborted,
+      plannedTasks: tasks.length,
+      spentUsd: spent + judgeUsd,
       taskCount: complete.size / repeat,
-      models: Object.fromEntries(Object.entries(providers).filter(([, p]) => p).map(([id, p]) => [id, p.model])),
+      models: Object.fromEntries(
+        Object.entries(providers)
+          .filter(([, p]) => p)
+          .map(([id, p]) => [id, p.models.deep === p.model ? p.model : `${p.model} (kasdienis), ${p.models.deep} (stipriausias)`]),
+      ),
       systems: systems.map(({ id, label, trijule }) => ({ id, label, trijule })),
       judgeUsd,
     },

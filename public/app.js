@@ -1,7 +1,7 @@
 import { renderMarkdown } from "/markdown.js";
+import { api, el, usd } from "/shared.js";
 
 const STORE_KEY = "trijule.v1";
-const PASSWORD_KEY = "trijule.password";
 
 const EXAMPLES = {
   chat: [
@@ -45,6 +45,7 @@ const els = {
   fileInput: $("file-input"),
   pending: $("pending"),
   memoryOpen: $("memory-open"),
+  settings: $("settings-open"),
   memory: $("memory"),
   memoryClose: $("memory-close"),
   memoryToggle: $("memory-toggle"),
@@ -95,32 +96,6 @@ function currentChat() {
     state.current = chat.id;
   }
   return chat;
-}
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-// ---------- server ----------
-
-async function api(path, options = {}) {
-  for (;;) {
-    const password = localStorage.getItem(PASSWORD_KEY);
-    const response = await fetch(path, {
-      ...options,
-      headers: {
-        ...options.headers,
-        ...(password ? { Authorization: `Bearer ${password}` } : {}),
-      },
-    });
-    if (response.status !== 401) return response;
-    const entered = window.prompt("Įveskite Trijulės slaptažodį:");
-    if (!entered) throw new Error("Reikalingas slaptažodis.");
-    localStorage.setItem(PASSWORD_KEY, entered);
-  }
 }
 
 // Reads a text/event-stream body, calling onEvent(name, data) per event.
@@ -177,6 +152,12 @@ function renderModes() {
   );
 }
 
+function settingsLink(text) {
+  const link = el("a", "", text);
+  link.href = "/nustatymai.html";
+  return link;
+}
+
 function renderWelcome() {
   els.welcome.hidden = currentChat().turns.length > 0;
   const mode = config.modes.find((m) => m.id === state.mode);
@@ -220,12 +201,14 @@ function renderWelcome() {
   const missing = config.providers.filter((p) => !p.configured);
   els.notice.hidden = missing.length === 0;
   if (missing.length === config.providers.length) {
-    els.notice.innerHTML =
-      "Neprijungtas nė vienas modelis. Įrašykite API raktus į <code>.env</code> failą ir paleiskite serverį iš naujo.";
+    els.notice.textContent = "Neprijungtas nė vienas modelis. ";
+    if (config.setup) els.notice.append(settingsLink("Įveskite API raktus nustatymuose"), ".");
+    else els.notice.append("API raktus įveda tas, kas prižiūri serverį.");
   } else if (missing.length) {
     els.notice.textContent = `Neprijungta: ${missing
       .map((p) => p.label)
-      .join(", ")}. Trijulė veikia su turimais modeliais; pilnam sujungimui pridėkite trūkstamus raktus.`;
+      .join(", ")}. Trijulė veikia su turimais modeliais. `;
+    if (config.setup) els.notice.append(settingsLink("Pridėti trūkstamus raktus"), ".");
   }
 }
 
@@ -242,11 +225,6 @@ const CONFIDENCE = { high: "aukštas", medium: "vidutinis", low: "žemas" };
 const METHOD = { computed: "perskaičiuota", tested: "paleisti testai", searched: "ieškota internete", reasoned: "samprotauta" };
 const RESULT = { confirmed: "✓", refuted: "✗", inconclusive: "?" };
 const RESULT_LABEL = { confirmed: "patvirtinta", refuted: "paneigta", inconclusive: "nepavyko patikrinti" };
-
-function usd(amount) {
-  const digits = amount < 0.1 ? 4 : 2;
-  return `${amount.toLocaleString("lt-LT", { minimumFractionDigits: digits, maximumFractionDigits: digits })} USD`;
-}
 
 function hostOf(url) {
   try {
@@ -966,6 +944,14 @@ async function start() {
     els.notice.textContent = `Nepavyko pasiekti serverio: ${err.message}`;
     return;
   }
+  // First run on the user's own computer: nothing works until a key is
+  // entered, so go straight to the page where that is done.
+  if (config.setup && !config.providers.some((p) => p.configured) && !sessionStorage.getItem("trijule.setup-seen")) {
+    sessionStorage.setItem("trijule.setup-seen", "1");
+    window.location.replace("/nustatymai.html");
+    return;
+  }
+  els.settings.hidden = !config.setup;
   labels = Object.fromEntries(config.providers.map((p) => [p.id, p.label]));
   if (!config.modes.some((m) => m.id === state.mode)) state.mode = "chat";
   if (!config.depths.some((d) => d.id === state.depth)) state.depth = "auto";

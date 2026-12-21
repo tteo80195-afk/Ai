@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { askUtility, createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
 import { DEPTHS, MODES, PROVIDER_LABELS } from "./src/modes.js";
@@ -11,6 +12,8 @@ import { loadPrices } from "./src/cost.js";
 import { createLedger } from "./src/ledger.js";
 import { LIMITS, UploadError, createFileStore } from "./src/files.js";
 import { createMemory } from "./src/memory.js";
+import { readEnvFileSync } from "./src/envfile.js";
+import { KEY_SETTINGS, createSetup } from "./src/setup.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -44,6 +47,16 @@ const SECURITY_HEADERS = {
 const WRONG_PASSWORD_DELAY_MS = 1000;
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+// True only for a request made on this computer, straight to this server:
+// the connection comes from the loopback address, it is addressed to a
+// loopback name, and no proxy has passed it on for someone else.
+export function isLocalRequest(req) {
+  const forwarded = ["x-forwarded-for", "forwarded", "x-real-ip", "via"].some((name) => req.headers[name]);
+  const host = (req.headers.host ?? "").replace(/:\d+$/, "");
+  return LOOPBACK_ADDRESSES.has(req.socket.remoteAddress) && LOOPBACK_HOSTS.has(host) && !forwarded;
+}
 
 // Why the server must not start with these settings, or null when it may.
 // Anyone who can reach the server can spend the API keys, so an address that
@@ -158,8 +171,13 @@ export function createServer({
   wrongPasswordDelayMs = WRONG_PASSWORD_DELAY_MS,
   random,
   rateLimits = { chat: 30, upload: 60, other: 600 },
+  // The .env file the setup page writes keys to. Without one there is no
+  // setup page.
+  envFile = null,
+  // Test hooks for the small measurement (its task list, where it saves).
+  miniEvalOptions = {},
 } = {}) {
-  const providers = createProviders(env);
+  let providers = createProviders(env);
   const password = env.ACCESS_PASSWORD || "";
   const prices = loadPrices(env.PRICES_FILE || undefined);
   const dataDir = env.DATA_DIR || path.join(ROOT_DIR, "data");
@@ -169,6 +187,9 @@ export function createServer({
   const memory = createMemory({ dataDir });
   const allow = createRateLimiter();
   let answering = 0;
+  const setup = envFile
+    ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env)) })
+    : null;
 
   function authorized(req) {
     if (!password) return true;
@@ -222,8 +243,9 @@ export function createServer({
     }
   }
 
-  async function config() {
+  async function config(req) {
     return {
+      setup: Boolean(setup) && isLocalRequest(req),
       depths: [{ id: "auto", label: "Auto" }, ...Object.values(DEPTHS).map(({ id, label }) => ({ id, label }))],
       budget: await ledger.month(),
       limits: { files: LIMITS.perMessage, uploadBytes: MAX_UPLOAD_BYTES },
@@ -397,6 +419,54 @@ export function createServer({
     }
   }
 
+  // The small measurement lives with the evaluation code, which a deployed
+  // server may not have; it is loaded only when the setup page asks for it.
+  let miniEval = null;
+  async function getMiniEval() {
+    if (!miniEval) {
+      const { createMiniEval } = await import("./eval/mini.js").catch(() => {
+        throw new HttpError(404, "Šiame serveryje nėra matavimo rinkinio.");
+      });
+      miniEval = createMiniEval({ getProviders: () => providers, prices, ledger, resultsDir: path.join(ROOT_DIR, "eval", "results"), ...miniEvalOptions });
+    }
+    return miniEval;
+  }
+
+  // The setup page's requests. Keys go in, but never come back out.
+  async function setupRoute(req, res, action, id) {
+    if (!setup) throw new HttpError(404, "Nerasta.");
+    if (!isLocalRequest(req)) {
+      throw new HttpError(403, "Nustatymai pasiekiami tik iš to kompiuterio, kuriame veikia Trijulė.");
+    }
+    if (req.method === "GET" && !action) {
+      sendJson(res, 200, setup.status());
+    } else if (req.method === "POST" && action === "key") {
+      const { provider, key } = await readJson(req);
+      sendJson(res, 200, await setup.saveKey(provider, key));
+    } else if (req.method === "POST" && action === "check") {
+      const { provider } = await readJson(req);
+      sendJson(res, 200, await setup.checkKey(provider));
+    } else if (req.method === "DELETE" && action === "key" && Object.hasOwn(KEY_SETTINGS, id ?? "")) {
+      await setup.removeKey(id);
+      sendJson(res, 200, setup.status());
+    } else if (action === "eval" && !id) {
+      const mini = await getMiniEval();
+      if (req.method === "GET") sendJson(res, 200, mini.status());
+      else if (req.method === "POST") {
+        if (!mini.status().available) throw new HttpError(400, "Matavimui reikia bent vieno rakto.");
+        if ((await ledger.month()).exhausted) throw new HttpError(402, "Pasiekta šio mėnesio išlaidų riba.");
+        sendJson(res, 200, mini.start());
+      } else if (req.method === "DELETE") sendJson(res, 200, mini.stop());
+      else throw new HttpError(404, "Nerasta.");
+    } else if (req.method === "PUT" && action === "budget") {
+      const { usd } = await readJson(req);
+      await setup.setBudget(usd === null ? NaN : Number(usd));
+      sendJson(res, 200, setup.status());
+    } else {
+      throw new HttpError(404, "Nerasta.");
+    }
+  }
+
   async function api(req, res, pathname) {
     const problem = refusal(req);
     if (problem) throw new HttpError(403, problem);
@@ -408,13 +478,14 @@ export function createServer({
     }
 
     const client = req.socket.remoteAddress ?? "";
-    const [, , resource, id] = pathname.split("/");
+    const [, , resource, id, extra] = pathname.split("/");
     const bucket = resource === "chat" ? "chat" : resource === "files" && req.method === "POST" ? "upload" : "other";
     if (!allow(`${client}:${bucket}`, rateLimits[bucket])) {
       throw new HttpError(429, "Per daug užklausų. Palaukite minutę.");
     }
 
-    if (resource === "config" && req.method === "GET") sendJson(res, 200, await config());
+    if (resource === "config" && req.method === "GET") sendJson(res, 200, await config(req));
+    else if (resource === "setup") await setupRoute(req, res, id, extra);
     else if (resource === "chat" && req.method === "POST") await chat(req, res);
     else if (resource === "files" && req.method === "POST" && !id) await upload(req, res);
     else if (resource === "files" && req.method === "GET" && id) await download(res, id);
@@ -440,7 +511,29 @@ export function createServer({
   });
 }
 
+// Opens the address in the default browser.
+function openBrowser(url) {
+  const [command, args] =
+    process.platform === "win32"
+      ? ["cmd", ["/c", "start", "", url]]
+      : process.platform === "darwin"
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
+  try {
+    spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+  } catch {
+    // No browser to open: the address is printed anyway.
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Settings come from the local .env file; variables already set in the
+  // environment take precedence.
+  const envFile = path.join(ROOT_DIR, ".env");
+  for (const [name, value] of Object.entries(readEnvFileSync(envFile))) {
+    if (process.env[name] === undefined && value !== "") process.env[name] = value;
+  }
+
   const problem = startupProblem(process.env);
   if (problem) {
     console.error(problem);
@@ -448,16 +541,28 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || "127.0.0.1";
-  const server = createServer();
+  const url = `http://${LOOPBACK_HOSTS.has(host) ? host : "localhost"}:${port}`;
+  const open = process.argv.includes("--open");
+  const server = createServer({ envFile });
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(`Prievadas ${port} užimtas. Greičiausiai Trijulė jau paleista kitame lange.`);
+      if (open) openBrowser(url);
+      process.exit(open ? 0 : 1);
+    }
+    throw err;
+  });
   server.listen(port, host, () => {
     const configured = Object.entries(createProviders())
       .filter(([, provider]) => provider)
       .map(([id]) => PROVIDER_LABELS[id]);
-    console.log(`Trijulė veikia: http://${LOOPBACK_HOSTS.has(host) ? host : "localhost"}:${port}`);
+    console.log(`Trijulė veikia: ${url}`);
     console.log(
       configured.length
         ? `Prijungti modeliai: ${configured.join(", ")}`
-        : "Neprijungtas nė vienas modelis – įrašykite API raktus į .env failą.",
+        : `Neprijungtas nė vienas modelis – raktus įveskite puslapyje ${url}/nustatymai.html`,
     );
+    console.log("Kol šis langas atidarytas, Trijulė veikia. Norėdami sustabdyti, uždarykite langą.");
+    if (open) openBrowser(url);
   });
 }

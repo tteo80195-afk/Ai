@@ -53,7 +53,7 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
         trijule: false,
         async run(task, signal, canSpend = () => true) {
           const started = Date.now();
-          if (!canSpend()) return { answer: "", ms: 0, usd: 0, unpricedCalls: 0, calls: 0, error: "pasiekta išlaidų riba" };
+          if (!canSpend()) return { answer: "", ms: 0, usd: 0, unpricedCalls: 0, calls: 0, budgetStopped: true };
           try {
             const result = await provider.run({
               system: BASELINE_SYSTEM,
@@ -64,7 +64,14 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
               signal,
             });
             const usd = costOfCall(prices, { providerId: provider.id, model: result.model, usage: result.usage });
-            return { answer: result.text, ms: Date.now() - started, usd: usd ?? 0, unpricedCalls: usd === null ? 1 : 0, calls: 1 };
+            return {
+              answer: result.text,
+              ms: Date.now() - started,
+              usd: usd ?? 0,
+              unpricedCalls: usd === null ? 1 : 0,
+              calls: 1,
+              truncated: result.truncated,
+            };
           } catch (err) {
             return { answer: "", ms: Date.now() - started, usd: 0, unpricedCalls: 0, calls: 1, error: err.message };
           }
@@ -80,12 +87,14 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
           const started = Date.now();
           const calls = [];
           const spentHere = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
-          const seen = { answer: "", error: null, depth: null, confidence: null };
+          let budgetStopped = false;
+          const seen = { answer: "", error: null, depth: null, confidence: null, truncated: false };
           const emit = (event, data) => {
             if (event === "final_delta") seen.answer += data.text;
             else if (event === "error") seen.error = data.message;
             else if (event === "plan") seen.depth = data.depth;
             else if (event === "verdict") seen.confidence = data.confidence;
+            else if (event === "done") seen.truncated = data.truncated;
           };
           try {
             await runPipeline({
@@ -100,7 +109,12 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
               calls,
               allowSearch: limits.allowSearch ?? true,
               maxOutputTokens: limits.maxOutputTokens,
-              canSpend: () => canSpend(spentHere()),
+              ...(limits.maxQuotedChars ? { maxQuotedChars: limits.maxQuotedChars } : {}),
+              canSpend: () => {
+                const allowed = canSpend(spentHere());
+                if (!allowed) budgetStopped = true;
+                return allowed;
+              },
             });
           } catch (err) {
             seen.error = err.message;
@@ -114,6 +128,8 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
             calls: cost.calls,
             depth: seen.depth,
             confidence: seen.confidence,
+            truncated: seen.truncated,
+            budgetStopped,
             ...(seen.error ? { error: seen.error } : {}),
           };
         },

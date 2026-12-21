@@ -39,6 +39,7 @@ export function summarise(results, { minTasksForClaim = MIN_TASKS_FOR_CLAIM } = 
       totalUsd: rows.reduce((sum, row) => sum + row.usd, 0),
       unpricedCalls: rows.reduce((sum, row) => sum + row.unpricedCalls, 0),
       errors: rows.filter((row) => row.error).length,
+      truncated: rows.filter((row) => row.truncated).length,
       unjudged: rows.length - scored.length,
     };
   });
@@ -100,16 +101,39 @@ export function buildReport(results, options) {
   out("# Trijulės vertinimo ataskaita");
   out();
   if (results.meta.fake) {
-    out("> **ČIA NE REZULTATAI.** Šis paleidimas naudojo vietinius modelių pakaitalus, kurie grąžina");
-    out("> iš anksto parašytą tekstą. Skaičiai žemiau rodo tik tai, kad matavimo grandinė veikia nuo");
-    out("> pradžios iki galo. Apie Trijulės ar modelių kokybę jie nesako nieko.");
+    out("> **ČIA NE REZULTATAI.** Šis paleidimas naudojo vietinius modelių pakaitalus, kurie grąžina iš anksto parašytą tekstą. Skaičiai žemiau rodo tik tai, kad matavimo grandinė veikia nuo pradžios iki galo. Apie Trijulės ar modelių kokybę jie nesako nieko.");
+    out();
+  }
+  if (options?.small) {
+    out(`> **Mažas bandymas, ne įrodymas.** ${results.meta.taskCount} užduočių per mažai, kad būtų galima teigti, jog viena sistema geresnė už kitą: vienos ar dviejų užduočių skirtumas tokiame rinkinyje dažnai būna atsitiktinis. Šie skaičiai parodo, ar viskas veikia ir kiek tai kainuoja. Kas stipresnis, gali parodyti tik visas rinkinys (68 užduotys) ar dar didesnis.`);
+    out();
+    out("## Trumpai");
+    out();
+    for (const system of systems) {
+      out(`- **${system.label}**: ${percent(system.score.mean)} balų, vidutiniškai ${system.medianSeconds.toFixed(0)} s ir ${money(system.meanUsd)} USD vienai užduočiai.`);
+    }
+    const singles = systems.filter((system) => !system.trijule && Number.isFinite(system.score.mean));
+    const fused = systems.filter((system) => system.trijule && Number.isFinite(system.score.mean));
+    if (singles.length && fused.length) {
+      const best = singles.reduce((a, b) => (b.score.mean > a.score.mean ? b : a));
+      const top = fused.reduce((a, b) => (b.score.mean > a.score.mean ? b : a));
+      const gap = Math.abs(top.score.mean - best.score.mean) * results.meta.taskCount;
+      out();
+      out(`Geriausias atskiras modelis šiame bandyme – ${best.label}, geriausias Trijulės variantas – ${top.label}. Juos skiria maždaug ${gap.toFixed(1)} užduoties atitikmuo iš ${results.meta.taskCount}; tokio dydžio skirtumas išvadai nepakankamas.`);
+    }
     out();
   }
   out(`- Paleista: ${results.meta.started}`);
   out(`- Užduočių: ${results.meta.taskCount}${results.meta.repeat > 1 ? ` × ${results.meta.repeat} kartai` : ""}`);
-  out(`- Modeliai: ${Object.entries(results.meta.models).map(([id, model]) => `${id} = ${model}`).join(", ") || "nėra"}`);
+  out(`- Modeliai: ${Object.entries(results.meta.models).map(([id, model]) => `${id} = ${model}`).join("; ") || "nėra"}`);
   out(`- Atskirų modelių pastangų lygis (effort): ${results.meta.baselineEffort}`);
-  if (results.meta.stoppedForBudget) out(`- **Nutraukta pasiekus išlaidų ribą** (${results.meta.maxUsd} USD): dalis užduočių nepaleista.`);
+  if (results.meta.stoppedForBudget) {
+    out(`- **Nutraukta pasiekus išlaidų ribą** (${results.meta.maxUsd} USD): iš ${results.meta.plannedTasks} numatytų užduočių iki galo atlikta ${results.meta.taskCount}.`);
+  }
+  if (results.meta.stoppedByUser) out(`- **Sustabdyta rankiniu būdu:** iš ${results.meta.plannedTasks} numatytų užduočių iki galo atlikta ${results.meta.taskCount}.`);
+  if (Number.isFinite(results.meta.spentUsd)) out(`- Iš viso išleista: ${money(results.meta.spentUsd)} USD (su vertintojų užklausomis)`);
+  const truncated = systems.reduce((sum, system) => sum + system.truncated, 0);
+  if (truncated) out(`- Atsakymų, nukirptų pasiekus ilgio ribą: ${truncated}. Tokie atsakymai dažniausiai įvertinami kaip klaidingi.`);
   out();
 
   out("## Išvada");
@@ -162,12 +186,9 @@ export function buildReport(results, options) {
 
   out("## Kaip skaityti");
   out();
-  out("- **Kokybė** – vidutinis užduoties balas nuo 0 iki 100 %. Logikos, matematikos, faktų ir atsparumo užduotys");
-  out("  vertinamos automatiškai (teisinga arba ne), kodo – paslėptais testais (visi turi praeiti), rašymo – aklu");
-  out("  visų prijungtų modelių vertinimu pagal rubriką.");
+  out("- **Kokybė** – vidutinis užduoties balas nuo 0 iki 100 %. Logikos, matematikos, faktų ir atsparumo užduotys vertinamos automatiškai (teisinga arba ne), kodo – paslėptais testais (visi turi praeiti), rašymo – aklu visų prijungtų modelių vertinimu pagal rubriką.");
   out("- **PI** – pasikliautinasis intervalas (bootstrap). Kuo mažiau užduočių, tuo jis platesnis.");
-  out("- **Vertinimas „geresnė“** rašomas tik tada, kai viso skirtumo intervalas yra virš nulio ir bendrų užduočių");
-  out(`  ne mažiau kaip ${options?.minTasksForClaim ?? MIN_TASKS_FOR_CLAIM}. Lyginama su trimis modeliais iš karto, tad vienas atsitiktinis „geresnė“ dar nieko neįrodo.`);
+  out(`- **Vertinimas „geresnė“** rašomas tik tada, kai viso skirtumo intervalas yra virš nulio ir bendrų užduočių ne mažiau kaip ${options?.minTasksForClaim ?? MIN_TASKS_FOR_CLAIM}. Lyginama su trimis modeliais iš karto, tad vienas atsitiktinis „geresnė“ dar nieko neįrodo.`);
   out("- Sistema, kuri neatsakė (klaida ar laiko riba), gauna 0 – vartotojui tai irgi nesėkmė. Klaidų skaičius parodytas.");
   out("- Rašymo vertintojai yra tie patys modeliai, kurie ir rašė; aklas vertinimas ir vidurkis šį šališkumą mažina, bet nepanaikina.");
   out("- Į sistemos kainą vertintojų užklausos neįskaičiuotos.");

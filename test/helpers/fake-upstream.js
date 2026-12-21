@@ -162,8 +162,9 @@ function responsesEvents(reply, body, name) {
 }
 
 // `behaviour[name]` describes how that API replies. It is either a rule
-// object or a function (step, body) => rule. A rule may set: text, status
-// (fail with that HTTP status), delayMs, stopReason (Anthropic only),
+// object or a function (step, body, headers) => rule. A rule may set: text,
+// status (fail with that HTTP status) with an optional errorBody, delayMs,
+// stopReason (Anthropic only),
 // inputTokens, outputTokens, cachedTokens, costTicks (xAI's own cost field).
 export async function startFakeUpstream(behaviour = {}) {
   const requests = { anthropic: [], openai: [], xai: [] };
@@ -181,15 +182,16 @@ export async function startFakeUpstream(behaviour = {}) {
     requests[name].push({ url: req.url, headers: req.headers, body, step });
 
     const configured = behaviour[name] ?? {};
-    const rule = (typeof configured === "function" ? configured(step, body) : configured) ?? {};
+    const rule = (typeof configured === "function" ? configured(step, body, req.headers) : configured) ?? {};
     if (rule.delayMs) await new Promise((resolve) => setTimeout(resolve, rule.delayMs));
     if (rule.status) {
       res.writeHead(rule.status, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify(
-          name === "anthropic"
+          rule.errorBody ??
+          (name === "anthropic"
             ? { type: "error", error: { type: "invalid_request_error", message: "fake failure" } }
-            : { error: { message: "fake failure", type: "invalid_request_error" } },
+            : { error: { message: "fake failure", type: "invalid_request_error" } }),
         ),
       );
       return;

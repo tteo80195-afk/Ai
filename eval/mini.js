@@ -1,0 +1,139 @@
+// The small measurement started from the setup page: about 20 tasks, a hard
+// spending limit, and a report that says plainly what so few tasks can and
+// cannot show.
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { runEval } from "./run.js";
+import { buildReport } from "./report.js";
+import { loadTasks } from "./validate.js";
+
+export const MINI = {
+  limitUsd: 3,
+  // Each reply, thinking included, may be at most this many tokens.
+  maxOutputTokens: 12000,
+  // How much of each draft and review is passed on to later steps.
+  maxQuotedChars: 8000,
+  // Tasks longer than this (prompt plus attachment) are left out.
+  maxTaskChars: 6000,
+  perCategory: { logic: 4, math: 4, code: 4, facts: 3, writing: 2, injection: 3 },
+};
+
+// A fixed, balanced selection: the same tasks every time, alternating
+// between Lithuanian and English, medium and hard ones first.
+export function pickMiniTasks(tasks) {
+  const rank = { medium: 0, hard: 1, easy: 2 };
+  const size = (task) => task.prompt.length + (task.attachment?.text.length ?? 0);
+  const picked = [];
+  for (const [category, count] of Object.entries(MINI.perCategory)) {
+    const pool = (lang) =>
+      tasks
+        .filter((task) => task.category === category && task.lang === lang && size(task) <= MINI.maxTaskChars)
+        .sort((a, b) => rank[a.difficulty] - rank[b.difficulty] || a.id.localeCompare(b.id));
+    const lt = pool("lt");
+    const en = pool("en");
+    for (let i = 0; picked.filter((task) => task.category === category).length < count && (lt.length || en.length); i++) {
+      const next = (i % 2 === 0 ? lt.shift() ?? en.shift() : en.shift() ?? lt.shift());
+      if (next) picked.push(next);
+    }
+  }
+  // Interleaved by category, so a run cut short still covers every kind.
+  const byCategory = Object.keys(MINI.perCategory).map((category) => picked.filter((task) => task.category === category));
+  const ordered = [];
+  for (let i = 0; byCategory.some((list) => list[i]); i++) for (const list of byCategory) if (list[i]) ordered.push(list[i]);
+  return ordered;
+}
+
+// The most that requests already under way can add once the limit has been
+// reached. One job runs at a time, and a job never has more than one request
+// per provider in flight, so this is the sum of each provider's most
+// expensive possible request. Lithuanian text can take up to about 0.6
+// tokens per character.
+export function worstCaseOvershoot(providers, prices) {
+  const inputTokens = Math.ceil((MINI.maxTaskChars + 6 * MINI.maxQuotedChars) * 0.6) + 2000;
+  let total = 0;
+  for (const provider of Object.values(providers)) {
+    if (!provider) continue;
+    const worst = Math.max(
+      ...Object.values(provider.models).map((model) => {
+        const price = prices.models[model];
+        return price ? (inputTokens * price.input + MINI.maxOutputTokens * price.output) / 1e6 : 0;
+      }),
+    );
+    total += worst;
+  }
+  return Math.ceil(total * 100) / 100;
+}
+
+export function miniSystems(providers) {
+  const configured = Object.entries(providers).filter(([, provider]) => provider).map(([id]) => id);
+  return [...configured.map((id) => `single:${id}`), "trijule:auto", "trijule:deep"];
+}
+
+export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks = loadTasks, limitUsd = MINI.limitUsd, onProgress = () => {} }) {
+  let state = { state: "idle", done: 0, total: 0, spentUsd: 0, report: null, error: null };
+  let controller = null;
+
+  function status() {
+    const providers = getProviders();
+    const overshootUsd = worstCaseOvershoot(providers, prices);
+    const { finished, ...visible } = state;
+    return {
+      ...visible,
+      available: Object.values(providers).some(Boolean),
+      limitUsd,
+      overshootUsd,
+      maxUsd: Math.round((limitUsd + overshootUsd) * 100) / 100,
+    };
+  }
+
+  function start() {
+    if (state.state === "running") return status();
+    const providers = getProviders();
+    controller = new AbortController();
+    state = { state: "running", done: 0, total: 0, spentUsd: 0, report: null, error: null };
+
+    state.finished = (async () => {
+      let spent = 0;
+      try {
+        const selected = pickMiniTasks(await tasks());
+        const systemNames = miniSystems(providers);
+        state.total = selected.length * systemNames.length;
+        const results = await runEval({
+          tasks: selected,
+          providers,
+          prices,
+          systemNames,
+          concurrency: 1,
+          maxUsd: limitUsd,
+          limits: { maxOutputTokens: MINI.maxOutputTokens, maxQuotedChars: MINI.maxQuotedChars, allowSearch: false },
+          signal: controller.signal,
+          onProgress: (progress) => {
+            state.done = progress.done;
+            state.spentUsd = spent = progress.spent;
+            onProgress(progress);
+          },
+        });
+        spent = results.meta.spentUsd;
+        const report = buildReport(results, { small: true });
+        const dir = path.join(resultsDir, `${results.meta.started.replace(/[:.]/g, "-").slice(0, 19)}-mazas`);
+        await mkdir(dir, { recursive: true });
+        await writeFile(path.join(dir, "results.json"), JSON.stringify(results, null, 1));
+        await writeFile(path.join(dir, "report.md"), report);
+        state = { ...state, state: "done", spentUsd: spent, report: `${report}\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n` };
+      } catch (err) {
+        state = { ...state, state: "failed", error: String(err?.message ?? err).slice(0, 300) };
+      } finally {
+        // The measurement's cost counts towards the month like any other.
+        if (spent > 0) await ledger.record({ usd: spent }).catch(() => {});
+      }
+    })();
+    return status();
+  }
+
+  function stop() {
+    controller?.abort();
+    return status();
+  }
+
+  return { status, start, stop, whenFinished: () => state.finished ?? Promise.resolve() };
+}
