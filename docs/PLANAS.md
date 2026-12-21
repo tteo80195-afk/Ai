@@ -56,23 +56,23 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 ## 4 etapas. Funkcijos
 
-- [ ] Nuotraukų įkėlimas (visi trys modeliai mato tą patį)
-- [ ] Failų įkėlimas: tekstas, kodas, CSV, PDF
-- [ ] Ilgalaikė atmintis: saugoma serveryje, vartotojas ją mato, gali ištrinti po vieną ar visą, gali išjungti
-- [ ] Paieška su šaltiniais: šaltinių sąrašas prie atsakymo, nurodant, kuris modelis ką rado
+- [~] Nuotraukų įkėlimas: JPEG, PNG, WebP (visi trys modeliai mato tą patį)
+- [~] Failų įkėlimas: tekstas, kodas, CSV, PDF (Claude ir ChatGPT gauna patį PDF, Grok – iš jo ištrauktą tekstą)
+- [x] Ilgalaikė atmintis: saugoma serveryje, vartotojas ją mato, gali ištrinti po vieną ar visą, gali išjungti; apie kiekvieną naują įrašą pranešama iškart
+- [~] Paieška su šaltiniais: šaltinių sąrašas prie atsakymo, nurodant, kuris modelis ką rado; paieška įsijungia ir ne „Gyvai“ režime, kai klausimas apie dabartį
 - [x] Kaina prie atsakymo ir mėnesio likutis puslapyje (žr. 1 etapą)
 
 ## 5 etapas. Saugumas
 
-- [ ] Raktai tik serveryje; automatinis repozitorijos tikrinimas, ar nėra raktų (`npm test` dalis)
-- [ ] Apsauga nuo paslėptų nurodymų įkeltuose failuose ir puslapiuose:
-  - [ ] įkeltas turinys ir paieškos rezultatai modeliams pateikiami kaip *duomenys* atskirtuose blokuose
-  - [ ] nematomi simboliai pašalinami, įtartini nurodymai pažymimi ir parodomi vartotojui
-  - [ ] atmintis rašoma tik iš paties vartotojo žinučių – failas ar puslapis negali nieko „įsiminti“
-  - [ ] atsakyme nerodomi paveikslėliai iš išorės ir neleidžiamos pavojingos nuorodos (duomenų nutekinimo kelias)
+- [x] Raktai tik serveryje; automatinis repozitorijos tikrinimas, ar nėra raktų (`npm test` dalis)
+- [~] Apsauga nuo paslėptų nurodymų įkeltuose failuose ir puslapiuose:
+  - [x] įkeltas turinys modeliams pateikiamas kaip *duomenys* blokuose su atsitiktine riba, kurios neįmanoma suklastoti
+  - [x] nematomi simboliai pašalinami, įtartini nurodymai pažymimi ir parodomi vartotojui
+  - [x] atmintis rašoma tik iš paties vartotojo žinučių – failas ar puslapis negali nieko „įsiminti“
+  - [x] atsakyme nerodomi paveikslėliai iš išorės ir neleidžiamos pavojingos nuorodos (duomenų nutekinimo kelias); tai užtikrina ir naršyklės CSP
   - [ ] atsparumas matuojamas vertinimo rinkinyje, ne tik teigiamas
-- [ ] Naršyklės apsauga: CSP, užklausų kilmės tikrinimas (CSRF, DNS rebinding), įkeltų failų tipų tikrinimas
-- [ ] Užklausų dažnio ribojimas
+- [x] Naršyklės apsauga: CSP, užklausų kilmės tikrinimas (CSRF, DNS rebinding), įkeltų failų tipų tikrinimas pagal turinį
+- [x] Užklausų dažnio ribojimas ir vienu metu rengiamų atsakymų riba
 
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 

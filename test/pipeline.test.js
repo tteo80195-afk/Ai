@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createProviders, createVerdictSplitter, runPipeline, summariseCost } from "../src/pipeline.js";
 import { loadPrices } from "../src/cost.js";
 import { STEP_MARK, VERDICT_MARK } from "../src/modes.js";
-import { lastUserText, startFakeUpstream } from "./fake-upstream.js";
+import { lastUserText, startFakeUpstream } from "./helpers/fake-upstream.js";
 
 const QUESTION = [{ role: "user", content: "Kas yra Trijulė?" }];
 // A question the rules recognise as something that can be verified.

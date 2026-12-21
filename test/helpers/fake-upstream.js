@@ -5,7 +5,7 @@
 //   /openai/v1/responses     OpenAI Responses API (streaming)
 //   /xai/v1/responses        xAI Responses API (streaming)
 import http from "node:http";
-import { STEP_MARK } from "../src/modes.js";
+import { STEP_MARK } from "../../src/modes.js";
 
 function sse(res, events) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -28,7 +28,9 @@ export function lastUserText(body) {
 
 // Which pipeline step a request belongs to.
 export function stepOf(body) {
-  if ((body.system ?? body.instructions ?? "").startsWith("You route messages")) return "route";
+  const system = body.system ?? body.instructions ?? "";
+  if (system.startsWith("You route messages")) return "route";
+  if (system.startsWith("You maintain a short list of notes")) return "memory";
   const text = lastUserText(body);
   const at = text.lastIndexOf(STEP_MARK);
   if (at === -1) return "plain";
@@ -48,6 +50,8 @@ function defaultText(step, name) {
   switch (step) {
     case "route":
       return '{"depth":"balanced","kind":"fact","search":false}';
+    case "memory":
+      return '{"add":[]}';
     case "advise":
     case "draft":
       return `Juodraštis iš ${name}.`;

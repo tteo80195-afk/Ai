@@ -41,12 +41,25 @@ const els = {
   closeDrawer: $("close-drawer"),
   depth: $("depth"),
   budget: $("budget"),
+  attach: $("attach"),
+  fileInput: $("file-input"),
+  pending: $("pending"),
+  memoryOpen: $("memory-open"),
+  memory: $("memory"),
+  memoryClose: $("memory-close"),
+  memoryToggle: $("memory-toggle"),
+  memoryList: $("memory-list"),
+  memoryForm: $("memory-form"),
+  memoryInput: $("memory-input"),
+  memoryClear: $("memory-clear"),
 };
 
 let config = { modes: [], providers: [], depths: [], budget: null };
 let labels = {};
 let state = load();
 let activeRequest = null;
+// Files chosen for the message being written.
+let pending = [];
 
 function load() {
   try {
@@ -347,6 +360,127 @@ function renderCost(turn) {
   return parts.length ? line : null;
 }
 
+// ---------- attachments ----------
+
+const thumbnails = new Map();
+
+// Images are fetched with the password header, so they cannot be plain <img src>.
+async function thumbnail(id) {
+  if (!thumbnails.has(id)) {
+    thumbnails.set(
+      id,
+      api(`/api/files/${id}`)
+        .then((response) => (response.ok ? response.blob() : null))
+        .then((blob) => (blob ? URL.createObjectURL(blob) : null))
+        .catch(() => null),
+    );
+  }
+  return thumbnails.get(id);
+}
+
+function attachmentChip(file, onRemove) {
+  const chip = el("span", `file ${file.kind ?? ""}${file.flags?.length ? " flagged" : ""}${file.error ? " failed" : ""}`);
+  if (file.kind === "image" && file.id) {
+    const image = el("img");
+    image.alt = "";
+    thumbnail(file.id).then((url) => url && (image.src = url));
+    chip.append(image);
+  }
+  chip.append(el("span", "file-name", file.name));
+  if (file.uploading) chip.append(el("em", "", "keliama…"));
+  if (file.error) chip.append(el("em", "", file.error));
+  if (file.flags?.length) chip.title = "Faile rastas tekstas, panašus į nurodymus dirbtiniam intelektui.";
+  if (onRemove) {
+    const remove = el("button", "", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Pašalinti ${file.name}`);
+    remove.addEventListener("click", onRemove);
+    chip.append(remove);
+  }
+  return chip;
+}
+
+function renderPending() {
+  els.pending.replaceChildren(
+    ...pending.map((file) =>
+      attachmentChip(file, () => {
+        pending = pending.filter((other) => other !== file);
+        if (file.id) api(`/api/files/${file.id}`, { method: "DELETE" }).catch(() => {});
+        renderPending();
+      }),
+    ),
+  );
+  updateSend();
+}
+
+async function uploadFiles(fileList) {
+  const room = (config.limits?.files ?? 5) - pending.length;
+  const chosen = [...fileList].slice(0, Math.max(0, room));
+  if (chosen.length < fileList.length) {
+    pending.push({ name: `Daugiausia ${config.limits?.files ?? 5} failai vienai žinutei`, error: " " });
+  }
+  await Promise.all(
+    chosen.map(async (file) => {
+      const entry = { name: file.name, uploading: true };
+      pending.push(entry);
+      renderPending();
+      try {
+        if (file.size > (config.limits?.uploadBytes ?? Infinity)) throw new Error("per didelis");
+        const response = await api("/api/files", {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
+          body: file,
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? "nepavyko įkelti");
+        Object.assign(entry, body, { uploading: false });
+      } catch (err) {
+        Object.assign(entry, { uploading: false, error: err.message });
+      }
+      renderPending();
+    }),
+  );
+}
+
+// What the user is told when an attached file tried to give orders.
+function renderFlags(turn) {
+  const flagged = (turn.attachments ?? []).filter((file) => file.flags?.length);
+  const cleaned = (turn.attachments ?? []).filter((file) => file.removedInvisible > 0);
+  if (flagged.length === 0 && cleaned.length === 0) return null;
+  const box = el("div", "alert");
+  for (const file of flagged) {
+    box.append(
+      el("p", "", `Faile „${file.name}“ yra teksto, panašaus į nurodymus dirbtiniam intelektui. Modeliams jis perduotas kaip duomenys, kurių nevalia vykdyti.`),
+    );
+    const list = el("ul");
+    for (const flag of file.flags) list.append(el("li", "", `${flag.kind}: „${flag.excerpt}“`));
+    box.append(list);
+  }
+  for (const file of cleaned) {
+    box.append(el("p", "", `Iš failo „${file.name}“ pašalinta nematomų simbolių: ${file.removedInvisible}.`));
+  }
+  return box;
+}
+
+function renderLearned(turn) {
+  if (!turn.learned?.length) return null;
+  const box = el("div", "learned");
+  for (const note of turn.learned) {
+    const line = el("p", "", `Įsiminta: „${note.text}“ `);
+    const forget = el("button", "", "Pamiršti");
+    forget.type = "button";
+    forget.addEventListener("click", async () => {
+      await api(`/api/memory/${note.id}`, { method: "DELETE" });
+      turn.learned = turn.learned.filter((other) => other.id !== note.id);
+      save();
+      line.remove();
+    });
+    line.append(forget);
+    box.append(line);
+  }
+  return box;
+}
+
 function renderTurn(turn, node) {
   const status = turn.status ?? {};
   const order = [...new Set([turn.lead, ...(turn.members ?? [])].filter(Boolean))];
@@ -374,6 +508,8 @@ function renderTurn(turn, node) {
 
   node.replaceChildren(chips, answer);
   const add = (child) => child && node.append(child);
+  const flags = renderFlags(turn);
+  if (flags) node.prepend(flags);
 
   if (turn.truncated) add(el("p", "error-line", "Atsakymas pasiekė ilgio ribą ir buvo nutrauktas."));
   if (turn.error) add(el("p", "error-line", turn.error));
@@ -387,6 +523,7 @@ function renderTurn(turn, node) {
   add(modelTexts(turn, "critiques", "Kryžminė kritika", turn.critiques));
 
   if (!turn.pending) {
+    add(renderLearned(turn));
     add(renderCost(turn));
     const actions = el("div", "actions");
     if (turn.answer) {
@@ -422,7 +559,14 @@ function renderThread() {
 }
 
 function appendTurn(turn) {
-  els.thread.append(el("li", "msg user", turn.user));
+  const bubble = el("li", "msg user");
+  if (turn.attachments?.length) {
+    const row = el("div", "files");
+    for (const file of turn.attachments) row.append(attachmentChip(file));
+    bubble.append(row);
+  }
+  if (turn.user) bubble.append(el("span", "", turn.user));
+  els.thread.append(bubble);
   const node = el("li", "msg ai");
   node.turn = turn;
   els.thread.append(node);
@@ -454,6 +598,9 @@ function renderChats() {
         if (!window.confirm(`Ištrinti pokalbį „${chat.title}“?`)) return;
         if (chat.id === state.current) openChat(null);
         state.chats = state.chats.filter((c) => c.id !== chat.id);
+        for (const turn of chat.turns) {
+          for (const file of turn.attachments ?? []) api(`/api/files/${file.id}`, { method: "DELETE" }).catch(() => {});
+        }
         save();
         renderChats();
       });
@@ -477,7 +624,7 @@ function history(chat) {
   const messages = [];
   for (const turn of chat.turns) {
     if (!turn.answer) continue;
-    messages.push({ role: "user", content: turn.user });
+    messages.push({ role: "user", content: turn.user, attachments: (turn.attachments ?? []).map((file) => file.id) });
     messages.push({ role: "assistant", content: turn.answer });
   }
   return messages;
@@ -490,17 +637,23 @@ function setBusy(busy) {
 }
 
 function updateSend() {
-  els.send.disabled = !activeRequest && els.input.value.trim() === "";
+  const ready = pending.filter((file) => file.id);
+  const waiting = pending.some((file) => file.uploading);
+  els.send.disabled = !activeRequest && (waiting || (els.input.value.trim() === "" && ready.length === 0));
 }
 
-async function send(text) {
+async function send(text, files = pending.filter((file) => file.id)) {
   const content = text.trim();
-  if (!content || activeRequest) return;
+  if ((!content && files.length === 0) || activeRequest) return;
+  const attachments = files.map(({ id, name, kind, flags, removedInvisible }) => ({ id, name, kind, flags, removedInvisible }));
+  pending = [];
+  renderPending();
 
   const chat = currentChat();
-  const messages = [...history(chat), { role: "user", content }];
+  const messages = [...history(chat), { role: "user", content, attachments: attachments.map((file) => file.id) }];
   const turn = {
     user: content,
+    attachments,
     mode: state.mode,
     answer: "",
     pending: true,
@@ -510,7 +663,8 @@ async function send(text) {
     notes: [],
   };
   chat.turns.push(turn);
-  chat.title ||= content.length > 60 ? `${content.slice(0, 60)}…` : content;
+  const title = content || attachments[0].name;
+  chat.title ||= title.length > 60 ? `${title.slice(0, 60)}…` : title;
   chat.updated = Date.now();
   els.input.value = "";
   resizeInput();
@@ -587,6 +741,9 @@ async function send(text) {
     done(data) {
       turn.status[data.lead] = "done";
       turn.truncated = data.truncated;
+    },
+    memory(data) {
+      turn.learned = data.added;
     },
     cost(data) {
       const { month, ...cost } = data;
@@ -665,6 +822,85 @@ els.newChat.addEventListener("click", () => {
   els.input.focus();
 });
 
+els.attach.addEventListener("click", () => els.fileInput.click());
+
+els.fileInput.addEventListener("change", () => {
+  uploadFiles(els.fileInput.files);
+  els.fileInput.value = "";
+});
+
+els.input.addEventListener("paste", (event) => {
+  const files = [...(event.clipboardData?.files ?? [])];
+  if (files.length) {
+    event.preventDefault();
+    uploadFiles(files);
+  }
+});
+
+// ---------- memory ----------
+
+async function renderMemory(state) {
+  const memory = state ?? (await (await api("/api/memory")).json());
+  els.memoryToggle.checked = memory.enabled;
+  els.memoryClear.hidden = memory.items.length === 0;
+  if (memory.items.length === 0) {
+    els.memoryList.replaceChildren(el("li", "empty", "Kol kas nieko neįsiminta."));
+    return;
+  }
+  els.memoryList.replaceChildren(
+    ...memory.items.map((item) => {
+      const row = el("li");
+      const remove = el("button", "remove", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Ištrinti: ${item.text}`);
+      remove.addEventListener("click", async () => {
+        renderMemory(await (await api(`/api/memory/${item.id}`, { method: "DELETE" })).json());
+      });
+      row.append(el("span", "", item.text), remove);
+      return row;
+    }),
+  );
+}
+
+els.memoryOpen.addEventListener("click", async () => {
+  els.drawer.close();
+  await renderMemory();
+  els.memory.showModal();
+});
+
+els.memoryClose.addEventListener("click", () => els.memory.close());
+
+els.memory.addEventListener("click", (event) => {
+  if (event.target === els.memory) els.memory.close();
+});
+
+els.memoryToggle.addEventListener("change", async () => {
+  const response = await api("/api/memory", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: els.memoryToggle.checked }),
+  });
+  renderMemory(await response.json());
+});
+
+els.memoryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = els.memoryInput.value.trim();
+  if (!text) return;
+  const response = await api("/api/memory", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  els.memoryInput.value = "";
+  renderMemory(await response.json());
+});
+
+els.memoryClear.addEventListener("click", async () => {
+  if (!window.confirm("Ištrinti viską, ką Trijulė apie jus įsiminė?")) return;
+  renderMemory(await (await api("/api/memory", { method: "DELETE" })).json());
+});
+
 els.depth.addEventListener("change", () => {
   state.depth = els.depth.value;
   save();
@@ -711,7 +947,7 @@ els.thread.addEventListener("click", (event) => {
     chat.turns.pop();
     node.previousElementSibling.remove();
     node.remove();
-    send(node.turn.user);
+    send(node.turn.user, node.turn.attachments ?? []);
   }
 });
 

@@ -112,39 +112,11 @@ function cleanChecks(raw, idOf) {
     }));
 }
 
-export async function runPipeline({
-  providers,
-  prices,
-  modeId,
-  depth: requestedDepth = "auto",
-  messages,
-  memory = [],
-  emit,
-  signal,
-  stepTimeoutMs = 180000,
-  routerTimeoutMs = 10000,
-  budgetLeftUsd = null,
-  random = Math.random,
-  // Every model call made is appended here, so the caller can account for
-  // the cost even if this function throws.
-  calls = [],
-}) {
-  const mode = MODES[modeId];
-  const order = mode.leadOrder.filter((id) => providers[id]);
-  if (order.length === 0) {
-    emit("error", {
-      message: "Nesukonfigūruotas nė vienas modelis. Įrašykite bent vieną API raktą į .env failą.",
-    });
-    return { calls: [], answered: false };
-  }
-
-  const sources = new Map();
-  const spent = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
-  const overBudget = () => budgetLeftUsd !== null && spent() >= budgetLeftUsd;
-
-  // One model call: runs it under a time limit, records what it cost, and
-  // never throws; a failure comes back as { error }.
-  async function call(step, provider, { system, messages: input, tools, effort, tier = "main", onText, timeoutMs = stepTimeoutMs }) {
+// Makes the function that performs one model call: it runs the call under a
+// time limit, records what it cost in `calls` and which pages it cited in
+// `sources`, and never throws; a failure comes back as { error }.
+function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeoutMs }) {
+  return async function call(step, provider, { system, messages: input, tools, effort, tier = "main", onText, timeoutMs = defaultTimeoutMs }) {
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal.addEventListener("abort", abort, { once: true });
@@ -188,25 +160,64 @@ export async function runPipeline({
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
     }
+  };
+}
+
+// A small job for the cheapest model: routing, memory. Resolves to the
+// model's reply, or null if it failed.
+export async function askUtility({ providers, prices, calls, signal, step, system, text, timeoutMs = 10000 }) {
+  const provider = UTILITY_ORDER.map((id) => providers[id]).find(Boolean);
+  if (!provider) return null;
+  const call = createCaller({ prices, calls, sources: new Map(), signal, timeoutMs });
+  const reply = await call(step, provider, {
+    system,
+    messages: [{ role: "user", content: text }],
+    effort: "low",
+    tier: "fast",
+  });
+  return reply.error ? null : reply.text;
+}
+
+export async function runPipeline({
+  providers,
+  prices,
+  modeId,
+  depth: requestedDepth = "auto",
+  messages,
+  memory = [],
+  emit,
+  signal,
+  stepTimeoutMs = 180000,
+  routerTimeoutMs = 10000,
+  budgetLeftUsd = null,
+  random = Math.random,
+  // Every model call made is appended here, so the caller can account for
+  // the cost even if this function throws.
+  calls = [],
+}) {
+  const mode = MODES[modeId];
+  const order = mode.leadOrder.filter((id) => providers[id]);
+  if (order.length === 0) {
+    emit("error", {
+      message: "Nesukonfigūruotas nė vienas modelis. Įrašykite bent vieną API raktą į .env failą.",
+    });
+    return { calls: [], answered: false };
   }
+
+  const sources = new Map();
+  const spent = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
+  const overBudget = () => budgetLeftUsd !== null && spent() >= budgetLeftUsd;
+
+  const call = createCaller({ prices, calls, sources, signal, timeoutMs: stepTimeoutMs });
 
   // --- route ---------------------------------------------------------------
 
-  const utility = UTILITY_ORDER.map((id) => providers[id]).find(Boolean);
   const plan = await route({
     mode,
     messages,
     requested: requestedDepth,
-    askModel: async ({ system, text: question }) => {
-      const reply = await call("route", utility, {
-        system,
-        messages: [{ role: "user", content: question }],
-        effort: "low",
-        tier: "fast",
-        timeoutMs: routerTimeoutMs,
-      });
-      return reply.error ? null : reply.text;
-    },
+    askModel: ({ system, text: question }) =>
+      askUtility({ providers, prices, calls, signal, step: "route", system, text: question, timeoutMs: routerTimeoutMs }),
   });
   if (signal.aborted) return { calls, answered: false };
 

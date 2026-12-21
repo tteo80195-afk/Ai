@@ -1,37 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
-import os from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createServer, startupProblem } from "../server.js";
-import { startFakeUpstream } from "./fake-upstream.js";
-
-async function startApp(t, env) {
-  const dataDir = await mkdtemp(path.join(os.tmpdir(), "trijule-test-"));
-  const server = createServer({ env: { DATA_DIR: dataDir, ...env }, wrongPasswordDelayMs: 0, random: () => 0.999 });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const url = `http://127.0.0.1:${server.address().port}`;
-  return Object.assign(url, { dataDir });
-}
-
-async function readEvents(response) {
-  return (await response.text())
-    .split("\n\n")
-    .filter((block) => block.startsWith("event: "))
-    .map((block) => {
-      const [first, second] = block.split("\n");
-      return { name: first.slice(7), data: JSON.parse(second.slice(6)) };
-    });
-}
-
-function post(url, body, headers = {}) {
-  return fetch(`${url}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: typeof body === "string" ? body : JSON.stringify(body),
-  });
-}
+import { startupProblem } from "../server.js";
+import { startFakeUpstream } from "./helpers/fake-upstream.js";
+import { post, readEvents, startApp } from "./helpers/app.js";
 
 test("serves the page and reports which models are connected", async (t) => {
   const upstream = await startFakeUpstream();

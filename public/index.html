@@ -40,6 +40,28 @@
       </button>
     </div>
     <ul id="chats" class="chats"></ul>
+    <div class="drawer-foot">
+      <button class="ghost" id="memory-open" type="button">Atmintis</button>
+    </div>
+  </dialog>
+
+  <dialog id="memory" class="sheet" aria-labelledby="memory-title">
+    <div class="drawer-head">
+      <h2 id="memory-title">Atmintis</h2>
+      <button class="ghost icon" id="memory-close" type="button" aria-label="Uždaryti">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-intro">Čia viskas, ką Trijulė apie jus įsiminė iš jūsų pačių žinučių ir naudoja visuose pokalbiuose. Bet kurį įrašą galite ištrinti.</p>
+      <label class="switch"><input type="checkbox" id="memory-toggle"> Naudoti ir pildyti atmintį</label>
+      <ul id="memory-list" class="chats notes"></ul>
+      <form id="memory-form" class="note-form">
+        <input id="memory-input" type="text" maxlength="300" placeholder="Pridėti įrašą, pvz., „Atsakyk trumpai“" aria-label="Naujas atminties įrašas">
+        <button class="ghost" type="submit">Pridėti</button>
+      </form>
+      <button class="ghost danger" id="memory-clear" type="button">Ištrinti viską</button>
+    </div>
   </dialog>
 
   <main id="scroll">
@@ -56,7 +78,12 @@
   </main>
 
   <footer class="composer">
+    <div class="column pending" id="pending"></div>
     <form class="column composer-form" id="form">
+      <button class="ghost icon attach" id="attach" type="button" aria-label="Prisegti failą" title="Prisegti nuotrauką, PDF ar tekstinį failą">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.5 9.5l-5.2 5.2a3 3 0 01-4.3-4.3l6-6a2 2 0 012.9 2.9l-6 6a1 1 0 01-1.5-1.5l5.3-5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input id="file-input" type="file" multiple hidden accept="image/png,image/jpeg,image/webp,application/pdf,text/*,.md,.csv,.json,.log,.py,.js,.ts,.html,.css,.sql,.yaml,.yml,.xml">
       <textarea id="input" rows="1" placeholder="Rašykite žinutę…" aria-label="Žinutė" autocomplete="off"></textarea>
       <button id="send" type="submit" aria-label="Siųsti">
         <svg class="i-send" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M10 4l-5 5M10 4l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>

@@ -1,18 +1,23 @@
-// Trijulė web server: serves the chat page and streams fused answers.
+// Trijulė web server: serves the chat page, streams answers, and keeps the
+// user's uploads, memory and monthly spending in the data folder.
 import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
+import { askUtility, createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
 import { DEPTHS, MODES, PROVIDER_LABELS } from "./src/modes.js";
 import { loadPrices } from "./src/cost.js";
 import { createLedger } from "./src/ledger.js";
+import { LIMITS, UploadError, createFileStore } from "./src/files.js";
+import { createMemory } from "./src/memory.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_JSON_BYTES = 2 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = Math.max(LIMITS.imageBytes, LIMITS.pdfBytes, LIMITS.textBytes);
 const MAX_CONVERSATION_CHARS = 600000;
+const MAX_CONCURRENT_ANSWERS = 4;
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -23,10 +28,22 @@ const CONTENT_TYPES = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 
+// Sent with every response. The page loads nothing from other sites and
+// cannot be framed; images may only come from this server or from memory,
+// so an answer cannot make the browser fetch an attacker's URL.
+const SECURITY_HEADERS = {
+  "Content-Security-Policy":
+    "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
 // How long a wrong password waits for its answer, to slow down guessing.
 const WRONG_PASSWORD_DELAY_MS = 1000;
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 // Why the server must not start with these settings, or null when it may.
 // Anyone who can reach the server can spend the API keys, so an address that
@@ -39,25 +56,50 @@ export function startupProblem(env) {
   return null;
 }
 
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function sendJson(res, status, body) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(body));
 }
 
+// Collects the request body, refusing one larger than `limit`. An oversized
+// body is still read to its end, and discarded, so that the sender can
+// finish and then read the refusal.
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let refused = false;
+    req.on("data", (chunk) => {
+      if (refused) return;
+      size += chunk.length;
+      if (size > limit) {
+        refused = true;
+        chunks.length = 0;
+        reject(new HttpError(413, "Per didelė užklausa."));
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    req.on("end", () => {
+      if (!refused) resolve(Buffer.concat(chunks));
+    });
+    req.on("error", reject);
+  });
+}
+
 async function readJson(req) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
-      throw Object.assign(new Error("Per ilga užklausa."), { status: 413 });
-    }
-    chunks.push(chunk);
-  }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    throw Object.assign(new Error("Netinkamas JSON."), { status: 400 });
+    return JSON.parse((await readBody(req, MAX_JSON_BYTES)).toString("utf8"));
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(400, "Netinkamas JSON.");
   }
 }
 
@@ -70,23 +112,44 @@ function validateChat(body) {
   }
   const { messages } = body;
   if (!Array.isArray(messages) || messages.length === 0) return "Nėra žinučių.";
-  let chars = 0;
   for (const message of messages) {
     if (!message || (message.role !== "user" && message.role !== "assistant")) {
       return "Netinkama žinutės rolė.";
     }
-    if (typeof message.content !== "string" || message.content.trim() === "") {
-      return "Tuščia žinutė.";
+    if (typeof message.content !== "string") return "Netinkama žinutė.";
+    const attachments = message.attachments ?? [];
+    if (!Array.isArray(attachments) || attachments.some((id) => typeof id !== "string")) {
+      return "Netinkami priedai.";
     }
-    chars += message.content.length;
+    if (attachments.length > LIMITS.perMessage) {
+      return `Prie vienos žinutės galima prisegti ne daugiau kaip ${LIMITS.perMessage} failus.`;
+    }
+    if (attachments.length && message.role !== "user") return "Netinkami priedai.";
+    if (message.content.trim() === "" && attachments.length === 0) return "Tuščia žinutė.";
   }
   if (messages[0].role !== "user" || messages.at(-1).role !== "user") {
     return "Pokalbis turi prasidėti ir baigtis naudotojo žinute.";
   }
-  if (chars > MAX_CONVERSATION_CHARS) {
-    return "Pokalbis per ilgas. Pradėkite naują pokalbį.";
-  }
   return null;
+}
+
+// Allows `limit` events per minute for each key.
+function createRateLimiter() {
+  const seen = new Map();
+  return function allow(key, limit) {
+    const now = Date.now();
+    const recent = (seen.get(key) ?? []).filter((time) => now - time < 60000);
+    if (recent.length >= limit) {
+      seen.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    seen.set(key, recent);
+    if (seen.size > 5000) {
+      for (const [other, times] of seen) if (now - times.at(-1) > 60000) seen.delete(other);
+    }
+    return true;
+  };
 }
 
 export function createServer({
@@ -94,21 +157,50 @@ export function createServer({
   stepTimeoutMs,
   wrongPasswordDelayMs = WRONG_PASSWORD_DELAY_MS,
   random,
+  rateLimits = { chat: 30, upload: 60, other: 600 },
 } = {}) {
   const providers = createProviders(env);
   const password = env.ACCESS_PASSWORD || "";
   const prices = loadPrices(env.PRICES_FILE || undefined);
+  const dataDir = env.DATA_DIR || path.join(ROOT_DIR, "data");
   const limitUsd = Number(env.MONTHLY_BUDGET_USD);
-  const ledger = createLedger({
-    dataDir: env.DATA_DIR || path.join(ROOT_DIR, "data"),
-    limitUsd: Number.isFinite(limitUsd) && limitUsd > 0 ? limitUsd : null,
-  });
+  const ledger = createLedger({ dataDir, limitUsd: Number.isFinite(limitUsd) && limitUsd > 0 ? limitUsd : null });
+  const files = createFileStore({ dataDir });
+  const memory = createMemory({ dataDir });
+  const allow = createRateLimiter();
+  let answering = 0;
 
   function authorized(req) {
     if (!password) return true;
     const given = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer /, ""));
     const expected = Buffer.from(password);
     return given.length === expected.length && timingSafeEqual(given, expected);
+  }
+
+  // Why an API request must be refused before it is even authenticated, or
+  // null. These checks stop other websites from using the visitor's browser
+  // to reach this server.
+  function refusal(req) {
+    const site = req.headers["sec-fetch-site"];
+    if (site && site !== "same-origin" && site !== "none") return "Užklausa iš kitos svetainės atmesta.";
+    const { origin, host = "" } = req.headers;
+    if (origin) {
+      let originHost = null;
+      try {
+        originHost = new URL(origin).host;
+      } catch {
+        // An unparseable Origin is treated as foreign.
+      }
+      if (originHost !== host) return "Užklausa iš kitos svetainės atmesta.";
+    }
+    // Without a password the server is meant for this machine only; a Host
+    // header naming anything else means a DNS-rebinding page is talking.
+    if (!password && !LOOPBACK_HOSTS.has(host.replace(/:\d+$/, ""))) return "Netinkamas serverio adresas.";
+    if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "DELETE") {
+      const type = (req.headers["content-type"] ?? "").split(";")[0].trim();
+      if (type !== "application/json" && type !== "application/octet-stream") return "Netinkamas turinio tipas.";
+    }
+    return null;
   }
 
   async function serveStatic(req, res, pathname) {
@@ -134,6 +226,7 @@ export function createServer({
     return {
       depths: [{ id: "auto", label: "Auto" }, ...Object.values(DEPTHS).map(({ id, label }) => ({ id, label }))],
       budget: await ledger.month(),
+      limits: { files: LIMITS.perMessage, uploadBytes: MAX_UPLOAD_BYTES },
       modes: Object.values(MODES).map(({ id, label, hint, leadOrder }) => ({
         id,
         label,
@@ -150,19 +243,47 @@ export function createServer({
     };
   }
 
+  // Turns the browser's messages into what the models receive: attachments
+  // become quoted, marked parts placed before the user's own words.
+  async function resolveMessages(messages) {
+    const resolved = [];
+    let chars = 0;
+    for (const { role, content, attachments = [] } of messages) {
+      chars += content.length;
+      if (attachments.length === 0) {
+        resolved.push({ role, content });
+        continue;
+      }
+      const parts = [];
+      for (const id of attachments) {
+        const fileParts = await files.toParts(id);
+        if (!fileParts) throw new HttpError(400, "Prisegtas failas nerastas. Įkelkite jį iš naujo.");
+        chars += (await files.load(id)).chars;
+        parts.push(...fileParts);
+      }
+      parts.push({ type: "text", text: content.trim() || "(The user sent the attachments without a message.)" });
+      resolved.push({ role, content: parts });
+    }
+    if (chars > MAX_CONVERSATION_CHARS) {
+      throw new HttpError(400, "Pokalbis per ilgas. Pradėkite naują pokalbį.");
+    }
+    return resolved;
+  }
+
   async function chat(req, res) {
     const body = await readJson(req);
     const problem = validateChat(body);
-    if (problem) {
-      sendJson(res, 400, { error: problem });
-      return;
-    }
+    if (problem) throw new HttpError(400, problem);
+    const messages = await resolveMessages(body.messages);
     const month = await ledger.month();
     if (month.exhausted) {
-      sendJson(res, 402, {
-        error: `Pasiekta šio mėnesio išlaidų riba (${month.limitUsd.toFixed(2)} USD). Ją galima pakeisti kintamuoju MONTHLY_BUDGET_USD.`,
-      });
-      return;
+      throw new HttpError(
+        402,
+        `Pasiekta šio mėnesio išlaidų riba (${month.limitUsd.toFixed(2)} USD). Ją galima pakeisti kintamuoju MONTHLY_BUDGET_USD.`,
+      );
+    }
+    if (answering >= MAX_CONCURRENT_ANSWERS) {
+      throw new HttpError(429, "Šiuo metu rengiama per daug atsakymų. Palaukite, kol baigsis ankstesni.");
     }
 
     res.writeHead(200, {
@@ -184,13 +305,16 @@ export function createServer({
     };
 
     const calls = [];
+    answering += 1;
     try {
-      await runPipeline({
+      const remembered = await memory.state();
+      const { answered } = await runPipeline({
         providers,
         prices,
         modeId: body.mode,
         depth: body.depth ?? "auto",
-        messages: body.messages.map(({ role, content }) => ({ role, content })),
+        messages,
+        memory: remembered.enabled ? remembered.items.map((item) => item.text) : [],
         emit,
         signal: controller.signal,
         stepTimeoutMs,
@@ -198,10 +322,18 @@ export function createServer({
         random,
         calls,
       });
+      if (answered) {
+        // Memory is written from what the user typed, and from nothing else.
+        const added = await memory.learnFrom(body.messages.at(-1).content, ({ system, text }) =>
+          askUtility({ providers, prices, calls, signal: controller.signal, step: "memory", system, text }),
+        );
+        if (added.length) emit("memory", { added });
+      }
     } catch (err) {
       console.error(err);
       emit("error", { message: "Vidinė serverio klaida." });
     } finally {
+      answering -= 1;
       // Money already spent is recorded even if the reader has gone away.
       try {
         if (calls.length) {
@@ -216,31 +348,93 @@ export function createServer({
     }
   }
 
+  async function upload(req, res) {
+    let name = "failas";
+    try {
+      name = decodeURIComponent(String(req.headers["x-file-name"] ?? "")) || name;
+    } catch {
+      // A badly encoded name is not worth refusing the file for.
+    }
+    const buffer = await readBody(req, MAX_UPLOAD_BYTES);
+    try {
+      sendJson(res, 201, await files.save(buffer, name));
+    } catch (err) {
+      if (err instanceof UploadError) throw new HttpError(400, err.message);
+      throw err;
+    }
+  }
+
+  // Only images are ever sent back, for the thumbnails in the conversation.
+  async function download(res, id) {
+    const record = await files.load(id);
+    if (!record || record.kind !== "image") throw new HttpError(404, "Nerasta.");
+    res.writeHead(200, {
+      "Content-Type": record.mediaType,
+      "Content-Disposition": "inline",
+      "Cache-Control": "private, max-age=86400",
+    });
+    res.end(await files.bytes(id));
+  }
+
+  async function memoryRoute(req, res, id) {
+    if (req.method === "GET" && !id) {
+      sendJson(res, 200, await memory.state());
+    } else if (req.method === "POST" && !id) {
+      const { text } = await readJson(req);
+      if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "Tuščias įrašas.");
+      await memory.add([text]);
+      sendJson(res, 201, await memory.state());
+    } else if (req.method === "PUT" && !id) {
+      const { enabled } = await readJson(req);
+      await memory.setEnabled(enabled === true);
+      sendJson(res, 200, await memory.state());
+    } else if (req.method === "DELETE") {
+      await (id ? memory.remove(id) : memory.clear());
+      sendJson(res, 200, await memory.state());
+    } else {
+      throw new HttpError(404, "Nerasta.");
+    }
+  }
+
+  async function api(req, res, pathname) {
+    const problem = refusal(req);
+    if (problem) throw new HttpError(403, problem);
+    if (!authorized(req)) {
+      if (req.headers.authorization) {
+        await new Promise((resolve) => setTimeout(resolve, wrongPasswordDelayMs));
+      }
+      throw new HttpError(401, "Reikalingas slaptažodis.");
+    }
+
+    const client = req.socket.remoteAddress ?? "";
+    const [, , resource, id] = pathname.split("/");
+    const bucket = resource === "chat" ? "chat" : resource === "files" && req.method === "POST" ? "upload" : "other";
+    if (!allow(`${client}:${bucket}`, rateLimits[bucket])) {
+      throw new HttpError(429, "Per daug užklausų. Palaukite minutę.");
+    }
+
+    if (resource === "config" && req.method === "GET") sendJson(res, 200, await config());
+    else if (resource === "chat" && req.method === "POST") await chat(req, res);
+    else if (resource === "files" && req.method === "POST" && !id) await upload(req, res);
+    else if (resource === "files" && req.method === "GET" && id) await download(res, id);
+    else if (resource === "files" && req.method === "DELETE" && id) {
+      await files.remove(id);
+      sendJson(res, 200, {});
+    } else if (resource === "memory") await memoryRoute(req, res, id);
+    else throw new HttpError(404, "Nerasta.");
+  }
+
   return http.createServer(async (req, res) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     try {
       const { pathname } = new URL(req.url, "http://localhost");
-      if (pathname.startsWith("/api/")) {
-        if (!authorized(req)) {
-          if (req.headers.authorization) {
-            await new Promise((resolve) => setTimeout(resolve, wrongPasswordDelayMs));
-          }
-          sendJson(res, 401, { error: "Reikalingas slaptažodis." });
-        } else if (pathname === "/api/config" && req.method === "GET") {
-          sendJson(res, 200, await config());
-        } else if (pathname === "/api/chat" && req.method === "POST") {
-          await chat(req, res);
-        } else {
-          sendJson(res, 404, { error: "Nerasta." });
-        }
-      } else if (req.method === "GET" || req.method === "HEAD") {
-        await serveStatic(req, res, pathname);
-      } else {
-        res.writeHead(405).end();
-      }
+      if (pathname.startsWith("/api/")) await api(req, res, pathname);
+      else if (req.method === "GET" || req.method === "HEAD") await serveStatic(req, res, pathname);
+      else res.writeHead(405).end();
     } catch (err) {
-      if (!err.status) console.error(err);
+      if (!(err instanceof HttpError)) console.error(err);
       if (res.headersSent) res.end();
-      else sendJson(res, err.status ?? 500, { error: err.status ? err.message : "Serverio klaida." });
+      else sendJson(res, err.status ?? 500, { error: err instanceof HttpError ? err.message : "Serverio klaida." });
     }
   });
 }
