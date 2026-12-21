@@ -176,16 +176,18 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
         await record(results.meta.spentUsd);
         const report = `${buildReport(results, { small: true })}${note}`;
         // The report is kept even if it cannot be written to disk.
-        state = { ...state, state: "done", spentUsd: results.meta.spentUsd, report };
+        let saved;
         try {
           const dir = path.join(resultsDir, `${results.meta.started.replace(/[:.]/g, "-").slice(0, 19)}-mazas`);
           await mkdir(dir, { recursive: true });
           await writeFile(path.join(dir, "results.json"), JSON.stringify(results, null, 1));
           await writeFile(path.join(dir, "report.md"), report);
-          state.report += `\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n`;
+          saved = `\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n`;
         } catch (err) {
-          state.report += `\nAtaskaitos nepavyko išsaugoti į diską (${err.code ?? err.message}); ji rodoma tik čia.\n`;
+          saved = `\nAtaskaitos nepavyko išsaugoti į diską (${err.code ?? err.message}); ji rodoma tik čia.\n`;
         }
+        await recording;
+        state = { ...state, state: "done", spentUsd: results.meta.spentUsd, report: report + saved };
       } catch (err) {
         state = { ...state, state: "failed", error: String(err?.message ?? err).slice(0, 300) };
       }
