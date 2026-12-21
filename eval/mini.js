@@ -6,6 +6,14 @@ import path from "node:path";
 import { runEval } from "./run.js";
 import { buildReport } from "./report.js";
 import { loadTasks } from "./validate.js";
+import { runTests } from "./lib/sandbox.js";
+
+// Whether this computer can run model-written code in the locked-down
+// process the code tasks are checked in.
+async function sandboxWorks() {
+  const outcome = await runTests({ code: "function f(x) { return x + 1; }", entry: "f", tests: [{ args: [1], expect: 2 }] });
+  return outcome.results?.[0]?.pass === true;
+}
 
 export const MINI = {
   limitUsd: 3,
@@ -95,7 +103,12 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
     state.finished = (async () => {
       let spent = 0;
       try {
-        const selected = pickMiniTasks(await tasks());
+        let selected = pickMiniTasks(await tasks());
+        let note = "";
+        if (!(await sandboxWorks())) {
+          selected = selected.filter((task) => task.category !== "code");
+          note = "\n**Kodo užduotys praleistos:** šiame kompiuteryje nepavyko paleisti izoliuoto testų vykdymo, todėl jų įvertinti nebūtų galima.\n";
+        }
         const systemNames = miniSystems(providers);
         state.total = selected.length * systemNames.length;
         const results = await runEval({
@@ -119,7 +132,7 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
         await mkdir(dir, { recursive: true });
         await writeFile(path.join(dir, "results.json"), JSON.stringify(results, null, 1));
         await writeFile(path.join(dir, "report.md"), report);
-        state = { ...state, state: "done", spentUsd: spent, report: `${report}\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n` };
+        state = { ...state, state: "done", spentUsd: spent, report: `${report}${note}\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n` };
       } catch (err) {
         state = { ...state, state: "failed", error: String(err?.message ?? err).slice(0, 300) };
       } finally {

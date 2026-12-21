@@ -57,15 +57,41 @@ o kas praleista – parodoma.
 
 ## Paleidimas
 
-Reikia [Node.js](https://nodejs.org) 20.12 ar naujesnės versijos.
+### Windows, be komandinės eilutės
+
+1. Atsisiųskite projektą (GitHub puslapyje: **Code → Download ZIP**) ir išskleiskite.
+2. Dukart spustelėkite **`paleisti.bat`**. Jis patikrina, ar įdiegta [Node.js](https://nodejs.org)
+   (jei ne – atidaro atsisiuntimo puslapį), pirmą kartą įdiegia reikalingas dalis, paleidžia Trijulę
+   ir atidaro naršyklę.
+3. Pirmą kartą atsidaro **Nustatymai**: įklijuokite turimus API raktus ir prie kiekvieno spauskite
+   „Tikrinti“. Užtenka vieno; su trimis Trijulė sujungia visus tris modelius.
+
+Kol juodas langas atidarytas, Trijulė veikia; jį uždarius – sustoja.
+
+`paleisti.bat` rašytas ir peržiūrėtas, bet tikrame Windows kompiuteryje dar neišbandytas.
+
+### Kitur
+
+Reikia [Node.js](https://nodejs.org) 20 ar naujesnės versijos.
 
 ```bash
 npm install
-cp .env.example .env     # ir įrašykite į .env savo API raktus
 npm start
 ```
 
-Tada naršyklėje atidarykite <http://localhost:3000>.
+Tada naršyklėje atidarykite <http://127.0.0.1:3000>. Raktus galima įvesti puslapyje
+<http://127.0.0.1:3000/nustatymai.html> arba įrašyti į `.env` (pavyzdys – `.env.example`).
+
+### Nustatymų puslapis
+
+Pasiekiamas tik iš to paties kompiuterio, kuriame veikia Trijulė.
+
+- **Raktai.** Įvestas raktas patikrinamas viena labai trumpa užklausa ir, jei tiekėjas jį atpažįsta,
+  įrašomas į vietinį `.env` failą. Atgal į naršyklę jis nebegrąžinamas ir niekur nerodomas.
+  „Tikrinti“ paaiškina rezultatą: veikia, raktas netinka, nėra lėšų, nėra teisės naudoti modelio,
+  nepavyko pasiekti tiekėjo.
+- **Mėnesio išlaidų riba.**
+- **Mažas matavimas** – žr. [Matavimas](#matavimas).
 
 ### API raktai
 
@@ -100,6 +126,14 @@ jo kaina rodoma kaip nežinoma ir į mėnesio ribą neįskaičiuojama – pridė
 Kainos keičiasi; faile įrašyta data, kada jos tikrintos.
 
 ## Matavimas
+
+**Mažas matavimas** paleidžiamas mygtuku nustatymų puslapyje: 20 atrinktų užduočių per kiekvieną
+prijungtą modelį atskirai ir per Trijulę (auto ir gilus). Išlaidų riba – 3 USD, tikrinama prieš
+kiekvieną užklausą; puslapis iš anksto parodo didžiausią galimą kainą (riba plius tai, ką dar gali
+pridėti tuo metu jau siunčiamos užklausos). Atsakymai ribojami iki 12 000 žetonų, paieška
+išjungta. Ataskaita aiškiai pasako, kad 20 užduočių pranašumo įrodyti negali.
+
+**Pilnas matavimas** – iš komandinės eilutės.
 
 `eval/tasks.json` – užduočių rinkinys lietuviškai ir angliškai: logika, matematika, kodas,
 faktai, rašymas ir atsparumas failuose paslėptiems nurodymams. `npm run eval` paleidžia jas per
@@ -147,12 +181,14 @@ Kai serveris pasiekiamas iš tinklo, jis **nepasileis be `ACCESS_PASSWORD`**. Na
 ## Kodo struktūra
 
 ```
+paleisti.bat            paleidimas Windows kompiuteryje dukart spustelėjus
 server.js               HTTP serveris: puslapis, /api/chat (srautas), failai, atmintis, apsaugos
 prices.json             modelių kainos
 src/modes.js            režimai, gyliai ir visi modeliams duodami nurodymai
 src/router.js           gylio parinkimas
 src/pipeline.js         juodraščiai → kritika → patikra → sprendimas; kainos suvestinė
 src/providers/          Claude (Anthropic SDK), ChatGPT ir Grok (OpenAI SDK, Responses API)
+src/setup.js, envfile.js  nustatymų puslapis: raktų tikrinimas ir įrašymas į .env
 src/guard.js            apsauga nuo paslėptų nurodymų
 src/files.js            įkelti failai
 src/memory.js           ilgalaikė atmintis

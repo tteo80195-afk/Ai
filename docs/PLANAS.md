@@ -74,6 +74,14 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [x] Naršyklės apsauga: CSP, užklausų kilmės tikrinimas (CSRF, DNS rebinding), įkeltų failų tipų tikrinimas pagal turinį
 - [x] Užklausų dažnio ribojimas ir vienu metu rengiamų atsakymų riba
 
+## 5a etapas. Paleidimas Windows kompiuteryje be komandinės eilutės
+
+- [~] `paleisti.bat`: tikrina Node, įdiegia priklausomybes, paleidžia serverį, atidaro naršyklę (parašytas ir peržiūrėtas; tikrame Windows neišbandytas)
+- [x] Nustatymų puslapis, pasiekiamas tik iš to paties kompiuterio: trys raktų laukai, „Tikrinti“ su lietuvišku paaiškinimu, nuorodos į tiekėjų puslapius; raktai rašomi tik į vietinį `.env` ir daugiau nerodomi
+- [x] Veikia su vienu, dviem ar trimis raktais
+- [x] „Mažas matavimas“: 20 užduočių, 3 USD riba prieš kiekvieną užklausą, didžiausia galima kaina parodoma iš anksto, ataskaita su įspėjimu apie mažą rinkinį
+- [x] Pigesni kasdieniai modeliai, stipriausi – tik giliam keliui
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

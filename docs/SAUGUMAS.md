@@ -11,6 +11,19 @@ Kas saugoma, nuo ko ir kaip. Kiekvienas punktas turi testą (`test/security.test
   juose nėra į raktus panašių eilučių, ir ar `.env` bei `data/` neįtraukti.
 - Raktų niekada nerašykite į pokalbį, kodą ar `prices.json`.
 
+## Nustatymų puslapis
+
+- Užklausos į `/api/setup` priimamos tik tada, kai jungtis ateina iš to paties kompiuterio
+  (`127.0.0.1`), adresuota `localhost` / `127.0.0.1` ir nėra persiųsta tarpinio serverio
+  (`X-Forwarded-For`, `Forwarded`, `Via`). Kitais atvejais – 403, net ir žinant slaptažodį.
+- Įvestas raktas įrašomas į vietinį `.env` (tik savininkui skaitomą, kur sistema tai leidžia) ir į
+  veikiančio serverio nustatymus. Atsakymuose yra tik požymis „raktas įvestas“.
+- Serveris užklausų turinio į žurnalus nerašo. Tiekėjo klaidos tekstas prieš išsiunčiant į
+  naršyklę išvalomas nuo paties rakto ir nuo į raktą panašių eilučių.
+- Priimamos tik į raktą panašios reikšmės (be tarpų, kabučių, naujų eilučių), todėl per šį
+  lauką į `.env` negalima įrašyti kito nustatymo.
+- Naršyklėje laukas yra slaptažodžio tipo ir išvalomas iškart po išsiuntimo.
+
 ## Kas gali naudotis serveriu
 
 - Numatytuoju atveju serveris klausosi tik `127.0.0.1`. Su kitu `HOST` jis nepasileidžia be

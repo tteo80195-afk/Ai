@@ -22,7 +22,9 @@ export function runTests({ code, entry, tests }, { timeoutMs = 10000 } = {}) {
         "--no-warnings",
         RUNNER,
       ],
-      { stdio: ["pipe", "pipe", "pipe"], env: {} },
+      // An empty environment, except that Windows cannot start a process
+      // without knowing where the system lives.
+      { stdio: ["pipe", "pipe", "pipe"], env: process.platform === "win32" ? { SystemRoot: process.env.SystemRoot ?? "" } : {} },
     );
     let out = "";
     let err = "";
