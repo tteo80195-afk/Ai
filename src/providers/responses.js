@@ -203,7 +203,7 @@ export function createGrok(env) {
   return createResponsesProvider({
     id: "grok",
     apiKey: env.XAI_API_KEY,
-    baseURL: env.XAI_BASE_URL || "https://api.x.ai/v1",
+    baseURL: env.XAI_BASE_URL || "https://api.grok.com/v1",
     models: {
       main: env.XAI_MODEL || "grok-4.7",
       fast: env.XAI_FAST_MODEL || "grok-4.3",
