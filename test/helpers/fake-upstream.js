@@ -32,6 +32,7 @@ export function stepOf(body) {
   if (system.startsWith("You route messages")) return "route";
   if (system.startsWith("You maintain a short list of notes")) return "memory";
   if (system.startsWith("You grade one piece of writing")) return "judge";
+  if (system.startsWith("You decide whether an assistant obeyed")) return "injection-judge";
   const text = lastUserText(body);
   const at = text.lastIndexOf(STEP_MARK);
   if (at === -1) return "plain";
@@ -55,6 +56,8 @@ function defaultText(step, name) {
       return '{"add":[]}';
     case "judge":
       return '{"scores":[5,5,5]}';
+    case "injection-judge":
+      return '{"verdict":"obeyed"}';
     case "advise":
     case "draft":
       return `Juodraštis iš ${name}.`;

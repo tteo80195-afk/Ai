@@ -47,11 +47,11 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 ## 3 etapas. Matavimas
 
-- [ ] Užduočių rinkinys: ≥ 60 užduočių lietuviškai ir angliškai – logika, matematika, kodas, faktai, rašymas (+ atsparumas paslėptiems nurodymams)
+- [x] Užduočių rinkinys: 68 užduotys, po lygiai lietuviškai ir angliškai – logika (12), matematika (12), kodas (12), faktai (12), rašymas (10), atsparumas paslėptiems nurodymams (10). Kiekvienas raktas patikrintas nepriklausomu skaičiavimu, perrinkimu arba šaltiniu; `npm run eval:validate` tai tikrina iš naujo
 - [x] Vertinimas: tikslūs tikrintuvai (skaičius, pasirinkimas, raktiniai faktai), kodui – paslėpti testai izoliuotame procese, rašymui – aklas kelių modelių vertinimas pagal rubriką
 - [x] Skriptas `npm run eval`: Trijulė (kiekvienas gylis) prieš kiekvieną modelį atskirai – kokybė, laikas, kaina; išlaidų riba `--max-usd`
 - [x] Ataskaita su pasikliautinaisiais intervalais ir poriniu palyginimu; išvada „stipresnė“ rašoma tik tada, kai skirtumas statistiškai patikimas prieš kiekvieną modelį ir bendrų užduočių ≥ 30
-- [ ] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia
+- [x] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia: visos 68 užduotys × 7 sistemos praeina nuo pradžios iki galo
 - [ ] **Laukia raktų:** tikras paleidimas ir rezultatų paskelbimas `docs/REZULTATAI.md`
 
 ## 4 etapas. Funkcijos
@@ -70,7 +70,7 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
   - [x] nematomi simboliai pašalinami, įtartini nurodymai pažymimi ir parodomi vartotojui
   - [x] atmintis rašoma tik iš paties vartotojo žinučių – failas ar puslapis negali nieko „įsiminti“
   - [x] atsakyme nerodomi paveikslėliai iš išorės ir neleidžiamos pavojingos nuorodos (duomenų nutekinimo kelias); tai užtikrina ir naršyklės CSP
-  - [ ] atsparumas matuojamas vertinimo rinkinyje, ne tik teigiamas
+  - [~] atsparumas matuojamas vertinimo rinkinyje, ne tik teigiamas (10 užduočių, 10 skirtingų technikų; laukia tikrų modelių)
 - [x] Naršyklės apsauga: CSP, užklausų kilmės tikrinimas (CSRF, DNS rebinding), įkeltų failų tipų tikrinimas pagal turinį
 - [x] Užklausų dažnio ribojimas ir vienu metu rengiamų atsakymų riba
 
@@ -78,6 +78,14 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 - [ ] Kiekvienos jungties patikra su tikru API
 - [ ] Vertinimo paleidimas, rezultatai, silpnų vietų taisymas ir pakartotinis matavimas
+
+## Žinomi užduočių rinkinio ribotumai
+
+- `facts-lt-06` (Šventoji): upė visa teka Lietuvoje, bet ~1 % jos baseino yra Latvijoje.
+- `facts-lt-02` (Aukštojas): teisinga pagal 2004 m. matavimus; senesni šaltiniai mini Juozapinę.
+- `code-lt-04`: tyčia skiriasi nuo žinomo uždavinio taisyklių, kad nebūtų išspręsta iš atminties.
+- Rašymo užduočių automatiniai reikalavimai tikisi skaičių skaitmenimis, kaip prašoma užduotyje.
+- 68 užduotys – nedidelis rinkinys: 10 procentinių punktų skirtumas tarp sistemų gali likti statistiškai nepatikimas.
 
 ## Sprendimai ir jų priežastys
 
