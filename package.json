@@ -1,0 +1,18 @@
+{
+  "name": "trijule",
+  "version": "1.0.0",
+  "description": "Trijulė – vienas AI, sujungiantis ChatGPT, Claude ir Grok stiprybes",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "openai": "^7.71.0"
+  }
+}

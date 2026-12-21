@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Trijulė</title>
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15140f" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <button class="ghost icon" id="menu" type="button" aria-label="Pokalbiai">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <a class="brand" href="/" aria-label="Trijulė">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle class="m-a" cx="16" cy="10.5" r="7.5"/>
+          <circle class="m-b" cx="10.5" cy="20" r="7.5"/>
+          <circle class="m-c" cx="21.5" cy="20" r="7.5"/>
+        </svg>
+        <span>Trijulė</span>
+      </a>
+      <div class="modes" id="modes" role="tablist" aria-label="Režimas"></div>
+      <button class="ghost" id="new-chat" type="button">Naujas</button>
+    </div>
+  </header>
+
+  <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <h2 id="drawer-title">Pokalbiai</h2>
+      <button class="ghost icon" id="close-drawer" type="button" aria-label="Uždaryti">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <ul id="chats" class="chats"></ul>
+  </dialog>
+
+  <main id="scroll">
+    <div class="column">
+      <div id="notice" class="notice" hidden></div>
+      <section id="welcome" class="welcome">
+        <h1>Trys modeliai,<br>vienas atsakymas.</h1>
+        <p id="welcome-text"></p>
+        <ul class="providers" id="providers"></ul>
+        <div class="examples" id="examples"></div>
+      </section>
+      <ol id="thread" class="thread" aria-live="polite"></ol>
+    </div>
+  </main>
+
+  <footer class="composer">
+    <form class="column composer-form" id="form">
+      <textarea id="input" rows="1" placeholder="Rašykite žinutę…" aria-label="Žinutė" autocomplete="off"></textarea>
+      <button id="send" type="submit" aria-label="Siųsti">
+        <svg class="i-send" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M10 4l-5 5M10 4l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="i-stop" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor"/></svg>
+      </button>
+    </form>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

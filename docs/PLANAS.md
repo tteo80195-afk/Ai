@@ -1,0 +1,89 @@
+# Trijulės planas
+
+**Tikslas:** AI, kurio bendras atsakymas geresnis už bet kurio vieno modelio
+(ChatGPT, Claude, Grok) atsakymą – ir tai turi būti *pamatuota*, ne teigiama.
+
+**Taisyklės, kurių laikomės:**
+
+- Kol nėra tikrų matavimų su tikrais modeliais, niekur netvirtiname, kad Trijulė stipresnė.
+- Testai su pakaitalais tikrina tik tai, kad programa veikia teisingai, o ne atsakymų kokybę.
+- API raktai – tik serverio aplinkoje. Repozitorijoje ir naršyklėje jų nėra.
+- Po kiekvieno etapo: testai, commit, push. Šis failas atnaujinamas kartu.
+
+Žymėjimas: `[x]` padaryta ir patikrinta testais, `[ ]` dar ne, `[~]` padaryta, bet
+patikrinta tik su pakaitalais (reikia tikrų raktų).
+
+## 0 etapas. Perkėlimas
+
+- [x] Trijulė perkelta į šią repozitoriją (tik programos failai, be istorijos)
+- [x] Planas (`docs/PLANAS.md`)
+
+## 1 etapas. Kaina ir išlaidų riba
+
+Reikalinga anksti, nes gilus kelias kainuoja daugiau ir matavimui reikia kainos.
+
+- [ ] Kiekvienos užklausos žetonų (tokens) apskaita iš API atsakymų
+- [ ] Kainų lentelė (`prices.json`), keičiama be kodo; nežinomos kainos rodomos kaip nežinomos, ne spėjamos
+- [ ] Kaina prie kiekvieno atsakymo (iš viso ir pagal modelį)
+- [ ] Mėnesio išlaidų žurnalas serveryje ir riba `MONTHLY_BUDGET_USD`; pasiekus ribą – atsisakoma, artėjant – perspėjama
+
+## 2 etapas. Sujungimo kokybė
+
+Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
+
+| Gylis | Kas vyksta | Užklausų |
+|---|---|---|
+| Greitas | atsako vienas, režimui stipriausias modelis | 1 |
+| Įprastas | du juodraščiai → vedantysis rašo atsakymą | 3 |
+| Gilus | 3 nepriklausomi juodraščiai → kryžminė kritika → patikra → vedančiojo sprendimas | iki 8 |
+
+- [ ] Maršrutizatorius: taisyklės aiškiems atvejams, pigus modelis neaiškiems; rankinis pasirinkimas
+- [ ] Nepriklausomi juodraščiai: visi trys atsako savarankiškai, nematydami vienas kito
+- [ ] Kryžminė kritika: kiekvienas modelis tikrina kitų juodraščius (anonimiškai – A, B), žymi klaidas ir nesutarimus
+- [ ] Patikra: skaičiavimai perskaičiuojami, kodui parašomi ir paleidžiami testai tiekėjo izoliuotoje aplinkoje (hosted code execution), ginčytini faktai tikrinami paieška
+- [ ] Vedančiojo sprendimas: galutinis atsakymas + struktūruotas verdiktas (užtikrintumas, nesutarimai, kas patikrinta)
+- [ ] Puslapyje rodoma: eiga pagal etapus, užtikrintumas, nesutarimai, patikros rezultatai
+- [ ] Atsparumas: bet kuris etapas ar modelis gali nepavykti – atsakymas vis tiek pateikiamas, o kas praleista – parodoma
+
+## 3 etapas. Matavimas
+
+- [ ] Užduočių rinkinys: ≥ 60 užduočių lietuviškai ir angliškai – logika, matematika, kodas, faktai, rašymas (+ atsparumas paslėptiems nurodymams)
+- [ ] Vertinimas: tikslūs tikrintuvai (skaičius, pasirinkimas, raktiniai faktai), kodui – paslėpti testai izoliuotame procese, rašymui – aklas kelių modelių vertinimas pagal rubriką
+- [ ] Skriptas `npm run eval`: Trijulė (kiekvienas gylis) prieš kiekvieną modelį atskirai – kokybė, laikas, kaina
+- [ ] Ataskaita su pasikliautinaisiais intervalais ir poriniu palyginimu; išvada „stipresnė“ rašoma tik tada, kai skirtumas statistiškai patikimas
+- [ ] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia
+- [ ] **Laukia raktų:** tikras paleidimas ir rezultatų paskelbimas `docs/REZULTATAI.md`
+
+## 4 etapas. Funkcijos
+
+- [ ] Nuotraukų įkėlimas (visi trys modeliai mato tą patį)
+- [ ] Failų įkėlimas: tekstas, kodas, CSV, PDF
+- [ ] Ilgalaikė atmintis: saugoma serveryje, vartotojas ją mato, gali ištrinti po vieną ar visą, gali išjungti
+- [ ] Paieška su šaltiniais: šaltinių sąrašas prie atsakymo, nurodant, kuris modelis ką rado
+- [ ] Kaina prie atsakymo ir mėnesio likutis puslapyje (žr. 1 etapą)
+
+## 5 etapas. Saugumas
+
+- [ ] Raktai tik serveryje; automatinis repozitorijos tikrinimas, ar nėra raktų (`npm test` dalis)
+- [ ] Apsauga nuo paslėptų nurodymų įkeltuose failuose ir puslapiuose:
+  - [ ] įkeltas turinys ir paieškos rezultatai modeliams pateikiami kaip *duomenys* atskirtuose blokuose
+  - [ ] nematomi simboliai pašalinami, įtartini nurodymai pažymimi ir parodomi vartotojui
+  - [ ] atmintis rašoma tik iš paties vartotojo žinučių – failas ar puslapis negali nieko „įsiminti“
+  - [ ] atsakyme nerodomi paveikslėliai iš išorės ir neleidžiamos pavojingos nuorodos (duomenų nutekinimo kelias)
+  - [ ] atsparumas matuojamas vertinimo rinkinyje, ne tik teigiamas
+- [ ] Naršyklės apsauga: CSP, užklausų kilmės tikrinimas (CSRF, DNS rebinding), įkeltų failų tipų tikrinimas
+- [ ] Užklausų dažnio ribojimas
+
+## 6 etapas. Su tikrais raktais (laukia savininko)
+
+- [ ] Kiekvienos jungties patikra su tikru API
+- [ ] Vertinimo paleidimas, rezultatai, silpnų vietų taisymas ir pakartotinis matavimas
+
+## Sprendimai ir jų priežastys
+
+- **Kodo paleidimas – tiekėjų izoliuotose aplinkose**, ne šiame serveryje: modelio parašyto kodo
+  vykdymas savame serveryje be konteinerių būtų nesaugus.
+- **Verdiktas – atskiras struktūruotas blokas atsakymo gale**, kurį serveris atskiria nuo teksto:
+  veikia vienodai su visais trimis tiekėjais.
+- **Atmintis ir išlaidų žurnalas – failuose `data/` aplanke** (neįtrauktas į repozitoriją):
+  programa vieno vartotojo, duomenų bazė nereikalinga.
