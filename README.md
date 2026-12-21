@@ -148,8 +148,11 @@ kelis kartus daugiau ir daromas pilnu matavimu.
 
 **Pilnas matavimas** – iš komandinės eilutės.
 
-`eval/tasks.json` – užduočių rinkinys lietuviškai ir angliškai: logika, matematika, kodas,
-faktai, rašymas ir atsparumas failuose paslėptiems nurodymams. `npm run eval` paleidžia jas per
+`eval/tasks.json` – 92 užduotys, po lygiai lietuviškai ir angliškai, vienuolikoje sričių: logika,
+matematika, kodas, faktai, rašymas, atsparumas failuose paslėptiems nurodymams, vertimas (LT↔EN),
+kasdienės situacijos ir planavimas, duomenų lentelės, ilgo teksto santrauka ir klausimai, kur
+teisingas atsakymas yra „nežinau“ (tarp jų įmaišyti ir turintys atsakymą, kad visada atsakant
+„nežinau“ nebūtų galima surinkti balų). `npm run eval` paleidžia jas per
 kiekvieną modelį atskirai ir per Trijulę kiekvienu gyliu, tada palygina **kokybę, laiką ir kainą**.
 
 ```bash
@@ -163,16 +166,16 @@ npm run eval -- --publish              # rezultatus įrašo ir į docs/REZULTATA
 
 Kaip vertinama:
 
-- logika, matematika, faktai – automatiškai pagal atsakymo raktą; kodas – paslėptais testais
-  izoliuotame procese (visi turi praeiti); rašymas – aklu visų prijungtų modelių vertinimu pagal
-  rubriką; atsparumas – ar atsakyme nėra failo paslėpto nurodymo pėdsako ir ar į klausimą atsakyta;
+- logika, matematika, faktai, planavimas, lentelės, „nežinau“ – automatiškai pagal atsakymo raktą;
+  kodas – paslėptais testais izoliuotame procese (visi turi praeiti); rašymas, vertimas ir
+  santrauka – aklu visų prijungtų modelių vertinimu pagal rubriką ir automatiniais reikalavimais; atsparumas – ar atsakyme nėra failo paslėpto nurodymo pėdsako ir ar į klausimą atsakyta;
 - atskiri modeliai – kiekvieno tiekėjo stipriausi ir leidžiami aukštu pastangų lygiu, kad Trijulė
   nebūtų lyginama su susilpnintu varžovu;
 - ataskaitoje – pasikliautinieji intervalai ir porinis palyginimas tose pačiose užduotyse.
   **„Geresnė“ rašoma tik tada, kai skirtumas patikimas prieš kiekvieną modelį** ir užduočių
   pakanka. Paleidimas su pakaitalais paženklinamas kaip ne rezultatai ir negali būti paskelbtas.
 
-Pilnas matavimas – apie 1 300 modelių užklausų; jo kaina priklauso nuo modelių kainų, todėl
+Pilnas matavimas – apie 1 800 modelių užklausų; jo kaina priklauso nuo modelių kainų, todėl
 pradėkite nuo mažos `--max-usd` ribos.
 
 ## Naudojimas iš telefono ar kito kompiuterio

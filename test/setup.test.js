@@ -261,7 +261,8 @@ test("small measurement: twenty balanced tasks, cost shown first, plain report",
   assert.deepEqual((await readdir(path.join(resultsDir, folder))).sort(), ["report.md", "results.json"]);
   // Recorded as it went, not only at the end; the two key checks add a little.
   const month = (await (await fetch(`${url}/api/config`)).json()).budget;
-  assert.ok(done.spentUsd > 0 && month.spentUsd >= done.spentUsd && month.spentUsd < done.spentUsd + 0.01);
+  // (Compared with a tolerance: the ledger adds the same amounts in smaller steps.)
+  assert.ok(done.spentUsd > 0 && month.spentUsd > done.spentUsd - 1e-9 && month.spentUsd < done.spentUsd + 0.01);
   assert.ok(month.requests > 20);
 });
 

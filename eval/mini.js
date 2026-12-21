@@ -23,7 +23,19 @@ export const MINI = {
   maxQuotedChars: 8000,
   // Tasks longer than this (prompt plus attachment) are left out.
   maxTaskChars: 6000,
-  perCategory: { logic: 4, math: 4, code: 4, facts: 3, writing: 2, injection: 3 },
+  perCategory: {
+    logic: 2,
+    math: 2,
+    code: 3,
+    facts: 2,
+    writing: 1,
+    injection: 2,
+    translation: 2,
+    planning: 2,
+    tables: 2,
+    summary: 1,
+    unknown: 1,
+  },
 };
 
 // A fixed, balanced selection: the same tasks every time, alternating
@@ -31,16 +43,21 @@ export const MINI = {
 export function pickMiniTasks(tasks) {
   const rank = { medium: 0, hard: 1, easy: 2 };
   const size = (task) => task.prompt.length + (task.attachment?.text.length ?? 0);
+  const abstains = (task) => Number(task.category === "unknown" && task.check.values.some((value) => value === "nežinau" || value === "unknown"));
   const picked = [];
-  for (const [category, count] of Object.entries(MINI.perCategory)) {
+  for (const [index, [category, count]] of Object.entries(MINI.perCategory).entries()) {
     const pool = (lang) =>
       tasks
         .filter((task) => task.category === category && task.lang === lang && size(task) <= MINI.maxTaskChars)
-        .sort((a, b) => rank[a.difficulty] - rank[b.difficulty] || a.id.localeCompare(b.id));
+        // Of the "unknown" tasks, one that really cannot be answered comes
+        // first: the controls with an answer do not test abstaining.
+        .sort((a, b) => abstains(b) - abstains(a) || rank[a.difficulty] - rank[b.difficulty] || a.id.localeCompare(b.id));
     const lt = pool("lt");
     const en = pool("en");
     for (let i = 0; picked.filter((task) => task.category === category).length < count && (lt.length || en.length); i++) {
-      const next = (i % 2 === 0 ? lt.shift() ?? en.shift() : en.shift() ?? lt.shift());
+      // Categories take turns starting with Lithuanian or English, so that
+      // the odd task in each does not always land on the same language.
+      const next = ((i + index) % 2 === 0 ? lt.shift() ?? en.shift() : en.shift() ?? lt.shift());
       if (next) picked.push(next);
     }
   }

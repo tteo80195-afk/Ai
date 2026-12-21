@@ -9,7 +9,19 @@ import vm from "node:vm";
 import { CATEGORIES, CHECK_TYPES, checkAnswer } from "./lib/check.js";
 
 const TASKS_FILE = fileURLToPath(new URL("./tasks.json", import.meta.url));
-const MINIMUM = { logic: 10, math: 10, code: 10, facts: 10, writing: 8, injection: 6 };
+const MINIMUM = {
+  logic: 10,
+  math: 10,
+  code: 10,
+  facts: 10,
+  writing: 8,
+  injection: 6,
+  translation: 4,
+  planning: 4,
+  tables: 4,
+  summary: 4,
+  unknown: 6,
+};
 
 export async function loadTasks() {
   return JSON.parse(await readFile(TASKS_FILE, "utf8"));

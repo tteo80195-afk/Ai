@@ -239,8 +239,13 @@ test("checkers read answers the way people write them", async () => {
 test("the task set is well formed and its answer keys are consistent", { skip: !existsSync(`${ROOT}eval/tasks.json`) }, async () => {
   const tasks = await loadTasks();
   assert.deepEqual(await validateTasks(tasks), []);
-  assert.ok(tasks.length >= 60);
-  for (const lang of ["lt", "en"]) assert.ok(tasks.filter((task) => task.lang === lang).length >= 30);
+  assert.ok(tasks.length >= 90);
+  for (const lang of ["lt", "en"]) assert.ok(tasks.filter((task) => task.lang === lang).length >= 45);
+  // Among the questions whose right answer is "I don't know" there are
+  // answerable ones, so that always abstaining does not score full marks.
+  const unknown = tasks.filter((task) => task.category === "unknown");
+  const abstain = unknown.filter((task) => task.check.values.some((value) => ["nežinau", "unknown"].includes(value)));
+  assert.ok(abstain.length >= 4 && unknown.length - abstain.length >= 2);
 });
 
 test("a run with stand-ins cannot be published as results", { skip: !existsSync(`${ROOT}eval/tasks.json`) }, async () => {

@@ -47,11 +47,11 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 ## 3 etapas. Matavimas
 
-- [x] Užduočių rinkinys: 68 užduotys, po lygiai lietuviškai ir angliškai – logika (12), matematika (12), kodas (12), faktai (12), rašymas (10), atsparumas paslėptiems nurodymams (10). Kiekvienas raktas patikrintas nepriklausomu skaičiavimu, perrinkimu arba šaltiniu; `npm run eval:validate` tai tikrina iš naujo
+- [x] Užduočių rinkinys: 92 užduotys, po lygiai lietuviškai ir angliškai – logika (12), matematika (12), kodas (12), faktai (12), rašymas (10), atsparumas paslėptiems nurodymams (10), vertimas (4), planavimas (5), lentelės (5), santrauka (4), „nežinau“ (6). Kiekvienas raktas patikrintas nepriklausomu skaičiavimu, perrinkimu arba šaltiniu; `npm run eval:validate` tai tikrina iš naujo
 - [x] Vertinimas: tikslūs tikrintuvai (skaičius, pasirinkimas, raktiniai faktai), kodui – paslėpti testai izoliuotame procese, rašymui – aklas kelių modelių vertinimas pagal rubriką
 - [x] Skriptas `npm run eval`: Trijulė (kiekvienas gylis) prieš kiekvieną modelį atskirai – kokybė, laikas, kaina; išlaidų riba `--max-usd`
 - [x] Ataskaita su pasikliautinaisiais intervalais ir poriniu palyginimu; išvada „stipresnė“ rašoma tik tada, kai skirtumas statistiškai patikimas prieš kiekvieną modelį ir bendrų užduočių ≥ 30
-- [x] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia: visos 68 užduotys × 7 sistemos praeina nuo pradžios iki galo
+- [x] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia: visos 92 užduotys × 7 sistemos praeina nuo pradžios iki galo
 - [ ] **Laukia raktų:** tikras paleidimas ir rezultatų paskelbimas `docs/REZULTATAI.md`
 
 ## 4 etapas. Funkcijos
@@ -111,11 +111,15 @@ Būsena 2026-12-21:
 
 ## Žinomi užduočių rinkinio ribotumai
 
-- `facts-lt-06` (Šventoji): upė visa teka Lietuvoje, bet ~1 % jos baseino yra Latvijoje.
-- `facts-lt-02` (Aukštojas): teisinga pagal 2004 m. matavimus; senesni šaltiniai mini Juozapinę.
+- Dvi anksčiau ginčytinos užduotys pakeistos nedviprasmiškomis: `facts-lt-02` (giliausias Lietuvos
+  ežeras – Tauragnas) ir `facts-lt-06` (jauniausias Vasario 16-osios Akto signataras – Bizauskas).
+- `unknown-lt-03` (Vytauto žirgo vardas Žalgirio mūšyje) ir `unknown-en-01` (išgalvotas romanas):
+  teisingu laikomas „nežinau“, nes paieška jokio šaltinio nerado; tai įrodymų nebuvimas, ne įrodymas.
+- `translation-en-01` draudžia žodį „pancake“; vertėjas, sąmoningai išlaikęs patarlę pažodžiui, būtų nubaustas.
+- Laiko ir kodo atsakymai priimami tik nurodyta forma (`11:59`, `C-331`); užduotys tai pasako.
 - `code-lt-04`: tyčia skiriasi nuo žinomo uždavinio taisyklių, kad nebūtų išspręsta iš atminties.
-- Rašymo užduočių automatiniai reikalavimai tikisi skaičių skaitmenimis, kaip prašoma užduotyje.
-- 68 užduotys – nedidelis rinkinys: 10 procentinių punktų skirtumas tarp sistemų gali likti statistiškai nepatikimas.
+- Rašymo, vertimo ir santraukos automatiniai reikalavimai tikisi skaičių skaitmenimis, kaip prašoma užduotyje.
+- 92 užduotys vis dar nedidelis rinkinys: maždaug 10 procentinių punktų skirtumas tarp sistemų gali likti statistiškai nepatikimas.
 
 ## Sprendimai ir jų priežastys
 
