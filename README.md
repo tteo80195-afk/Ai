@@ -67,6 +67,7 @@ o kas praleista – parodoma.
    „Tikrinti“. Užtenka vieno; su trimis Trijulė sujungia visus tris modelius.
 
 Kol juodas langas atidarytas, Trijulė veikia; jį uždarius – sustoja.
+Išsamiau, žingsnis po žingsnio – [docs/PIRMAS-PALEIDIMAS.md](docs/PIRMAS-PALEIDIMAS.md).
 
 `paleisti.bat` rašytas ir peržiūrėtas, bet tikrame Windows kompiuteryje dar neišbandytas.
 
