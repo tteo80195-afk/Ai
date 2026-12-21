@@ -726,6 +726,7 @@ a.ghost { text-decoration: none; color: inherit; display: inline-block; }
 }
 
 .inline-form input[type="number"] { flex: none; width: 130px; }
+.inline-form input.masked { -webkit-text-security: disc; font-family: var(--mono); }
 .inline-form label { font-size: 15px; }
 .form-note { font-size: 14px; color: var(--muted); }
 

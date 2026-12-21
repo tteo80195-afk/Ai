@@ -129,6 +129,7 @@ Visi nustatymai – `.env` faile; paaiškinimai – `.env.example`.
 | `PORT`, `HOST` | `3000`, `127.0.0.1` | kur klausosi serveris |
 | `ACCESS_PASSWORD` | nėra | slaptažodis; būtinas, kai `HOST` nėra `127.0.0.1` |
 | `DATA_DIR` | `./data` | įkelti failai, atmintis, išlaidų žurnalas |
+| `SETUP_PAGE` | įjungta | `off` išjungia nustatymų puslapį (būtina už tarpinio serverio tame pačiame kompiuteryje) |
 
 Kainos skaičiuojamos pagal [`prices.json`](prices.json). Jei pasirenkate modelį, kurio ten nėra,
 jo kaina rodoma kaip nežinoma ir į mėnesio ribą neįskaičiuojama – pridėkite jį į failą.
@@ -137,10 +138,13 @@ Kainos keičiasi; faile įrašyta data, kada jos tikrintos.
 ## Matavimas
 
 **Mažas matavimas** paleidžiamas mygtuku nustatymų puslapyje: 20 atrinktų užduočių per kiekvieną
-prijungtą modelį atskirai ir per Trijulę (auto ir gilus). Išlaidų riba – 3 USD, tikrinama prieš
-kiekvieną užklausą; puslapis iš anksto parodo didžiausią galimą kainą (riba plius tai, ką dar gali
-pridėti tuo metu jau siunčiamos užklausos). Atsakymai ribojami iki 12 000 žetonų, paieška
-išjungta. Ataskaita aiškiai pasako, kad 20 užduočių pranašumo įrodyti negali.
+prijungtą modelį atskirai ir per Trijulės įprastą gylį, visur kasdieniais modeliais vidutiniu
+pastangų lygiu – tiek telpa į 3 USD. Riba tikrinama prieš kiekvieną užklausą ir niekada neviršija
+to, kas liko iš mėnesio ribos; puslapis iš anksto parodo didžiausią galimą kainą (riba plius tai,
+ką dar gali pridėti tuo metu jau siunčiamos užklausos), o eigoje – keliems uždaviniams ribos
+užteks. Atsakymai ribojami iki 12 000 žetonų, paieška išjungta. Ataskaita aiškiai pasako, kad
+20 užduočių pranašumo įrodyti negali. Stipriausių modelių ir gilaus kelio palyginimas kainuoja
+kelis kartus daugiau ir daromas pilnu matavimu.
 
 **Pilnas matavimas** – iš komandinės eilutės.
 

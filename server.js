@@ -1,5 +1,6 @@
 // Trijulė web server: serves the chat page, streams answers, and keeps the
 // user's uploads, memory and monthly spending in the data folder.
+import { isMain } from "./src/main.js";
 import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -219,7 +220,10 @@ export function createServer({
     for (const calls of inFlight) if (calls !== except) for (const call of calls) usd += call.usd ?? 0;
     return usd;
   };
-  const setup = envFile
+  // SETUP_PAGE=off removes the setup page altogether, for a server that sits
+  // behind a reverse proxy on the same machine: such a proxy makes every
+  // visitor look local.
+  const setup = envFile && env.SETUP_PAGE !== "off"
     ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env)) })
     : null;
   const diagnostics = createDiagnostics({ env, prices, ledger, timeoutMs: stepTimeoutMs });
@@ -495,12 +499,12 @@ export function createServer({
       sendJson(res, 200, report);
     } else if (action === "eval" && !id) {
       const mini = await getMiniEval();
-      if (req.method === "GET") sendJson(res, 200, mini.status());
+      if (req.method === "GET") sendJson(res, 200, await mini.status());
       else if (req.method === "POST") {
-        if (!mini.status().available) throw new HttpError(400, "Matavimui reikia bent vieno rakto.");
         if ((await ledger.month()).exhausted) throw new HttpError(402, "Pasiekta šio mėnesio išlaidų riba.");
-        sendJson(res, 200, mini.start());
-      } else if (req.method === "DELETE") sendJson(res, 200, mini.stop());
+        if (!(await mini.status()).available) throw new HttpError(400, "Matavimui reikia bent vieno rakto.");
+        sendJson(res, 200, await mini.start());
+      } else if (req.method === "DELETE") sendJson(res, 200, await mini.stop());
       else throw new HttpError(404, "Nerasta.");
     } else if (req.method === "PUT" && action === "budget") {
       const { usd } = await readFields(req);
@@ -570,7 +574,7 @@ function openBrowser(url) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   // Settings come from the local .env file; variables already set in the
   // environment take precedence.
   const envFile = path.join(ROOT_DIR, ".env");

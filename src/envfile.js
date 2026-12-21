@@ -1,7 +1,8 @@
 // Reads and edits the local .env file: KEY=VALUE lines, with comments and
 // everything else left exactly as it was.
 import { readFileSync } from "node:fs";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { replaceFile } from "./replace.js";
 
 const LINE = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
@@ -56,5 +57,5 @@ export async function updateEnvFile(file, changes) {
   for (const [key, value] of pending) if (value !== null) lines.push(`${key}=${value}`);
   const temporary = `${file}.${process.pid}.tmp`;
   await writeFile(temporary, lines.join(newline) + newline, { mode: 0o600 });
-  await rename(temporary, file);
+  await replaceFile(temporary, file);
 }

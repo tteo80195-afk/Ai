@@ -25,8 +25,14 @@ function keyCard(id, info, refresh) {
 
   const form = el("form", "inline-form");
   const input = el("input");
-  input.type = "password";
+  // A masked text field, not a password field: the browser would offer to
+  // save a password, and a key must not end up in its password store.
+  input.type = "text";
+  input.className = "masked";
   input.autocomplete = "off";
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("data-1p-ignore", "");
+  input.setAttribute("data-lpignore", "true");
   input.spellcheck = false;
   input.placeholder = info.set ? "Įklijuokite naują raktą, jei norite pakeisti" : "Įklijuokite raktą čia";
   input.setAttribute("aria-label", `${info.company} API raktas`);
@@ -145,7 +151,11 @@ function renderEval(status) {
     ? `Išlaidų riba – ${usd(status.limitUsd)}: ją pasiekus naujos užklausos nebepradedamos. Tuo metu jau siunčiamos užklausos dar gali pridėti iki ${usd(status.overshootUsd)}, todėl didžiausia galima kaina – ${usd(status.maxUsd)}. Dažniausiai išeina gerokai mažiau. Truks apie 10–30 minučių; langą galima palikti atidarytą.`
     : "Matavimui reikia bent vieno veikiančio rakto.";
   if (running) {
-    $("eval-progress").textContent = `Atlikta ${status.done} iš ${status.total} · išleista ${usd(status.spentUsd)}`;
+    // Once a few tasks are done, their cost shows how far the limit will go.
+    const perTask = status.finishedTasks > 0 ? status.spentUsd / status.finishedTasks : 0;
+    const reach = perTask > 0 ? Math.min(status.tasks, Math.floor(status.limitUsd / perTask)) : null;
+    const forecast = reach === null ? "" : reach >= status.tasks ? " · ribos turėtų užtekti visoms užduotims" : ` · ribos užteks maždaug ${reach} užduotims iš ${status.tasks}`;
+    $("eval-progress").textContent = `Atlikta užduočių: ${status.finishedTasks} iš ${status.tasks} · išleista ${usd(status.spentUsd)}${forecast}`;
   } else if (status.state === "done") {
     $("eval-progress").textContent = `Baigta · išleista ${usd(status.spentUsd)}`;
   } else if (status.state === "failed") {

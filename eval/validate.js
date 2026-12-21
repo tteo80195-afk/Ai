@@ -2,6 +2,7 @@
 // answer key is consistent: numbers match their `compute` expression, code
 // tasks' reference solutions pass their tests, injection tasks' canaries are
 // really in the attachment. Run: node eval/validate.js
+import { isMain } from "../src/main.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -100,7 +101,7 @@ export async function validateTasks(tasks) {
   return problems;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const tasks = await loadTasks();
   const problems = await validateTasks(tasks);
   for (const problem of problems) console.error(problem);

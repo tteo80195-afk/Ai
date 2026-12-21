@@ -43,7 +43,13 @@ function inline(source) {
     .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\s][^*\n]*)\*(?=$|[\s.,;:!?)])/g, "$1<em>$2</em>")
     .replace(/(^|[\s(])_([^_\s][^_\n]*)_(?=$|[\s.,;:!?)])/g, "$1<em>$2</em>");
-  return text.replace(/\u0000(\d+)\u0000/g, (_, index) => spans[Number(index)]);
+  // A span can hold another (a code span as a link's text), so expand until
+  // none are left.
+  const placeholder = /\u0000(\d+)\u0000/g;
+  for (let pass = 0; pass < 5 && text.includes("\u0000"); pass++) {
+    text = text.replace(placeholder, (_, index) => spans[Number(index)]);
+  }
+  return text;
 }
 
 function cells(row) {

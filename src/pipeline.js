@@ -9,13 +9,15 @@
 // whatever succeeded, and what was skipped is reported.
 import { createClaude } from "./providers/claude.js";
 import { createChatGPT, createGrok } from "./providers/responses.js";
-import { costOfCall } from "./cost.js";
+import { costOfCall, emptyUsage } from "./cost.js";
 import { CHECKS_MARK, DEPTHS, MODES, STEPS, VERDICT_MARK, buildSystem, withStep } from "./modes.js";
 import { parseJson, route } from "./router.js";
 
 // Longest answer or review passed on to a later step, in characters.
 const MAX_QUOTED_CHARS = 24000;
 const EMPTY_REPLY = "grąžino tuščią atsakymą";
+// Failures after which the provider charges nothing.
+const NOT_BILLED = new Set(["auth", "funds", "permission", "model", "rate"]);
 // Which model verifies, in order of preference.
 const VERIFIER_ORDER = ["claude", "chatgpt", "grok"];
 // Which model does small jobs such as routing, cheapest first.
@@ -155,6 +157,12 @@ function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeou
       }
       return { text: result.text, truncated: result.truncated };
     } catch (err) {
+      // A request the provider turned away at the door costs nothing. One
+      // that was cut short may well have been billed for what it had done,
+      // by an amount nobody reported; it is counted as a call of unknown cost.
+      if (!NOT_BILLED.has(err.kind)) {
+        calls.push({ step, id: provider.id, model: provider.models[tier], usage: emptyUsage(), usd: null, failed: true, ms: Date.now() - started });
+      }
       return {
         error: timedOut ? "neatsakė per skirtą laiką" : err.message,
         // What a model wrote before running out of time is still usable.
@@ -423,12 +431,13 @@ export function summariseCost(calls) {
   let usd = 0;
   let unpricedCalls = 0;
   for (const call of calls) {
-    const entry = byModel.get(call.model) ?? { id: call.id, model: call.model, usd: 0, priced: true, calls: 0, inputTokens: 0, outputTokens: 0 };
+    const entry = byModel.get(call.model) ?? { id: call.id, model: call.model, usd: 0, priced: true, unpriced: 0, calls: 0, inputTokens: 0, outputTokens: 0 };
     entry.calls += 1;
     entry.inputTokens += call.usage.inputTokens + call.usage.cachedInputTokens + call.usage.cacheWriteTokens;
     entry.outputTokens += call.usage.outputTokens;
     if (call.usd === null) {
       entry.priced = false;
+      entry.unpriced += 1;
       unpricedCalls += 1;
     } else {
       entry.usd += call.usd;

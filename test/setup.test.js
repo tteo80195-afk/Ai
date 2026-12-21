@@ -129,9 +129,10 @@ test("setup: Grok's own wording for a bad key, and an unreachable provider", asy
   assert.deepEqual([grok.status, grok.saved], ["auth", false]);
   assert.match(grok.message, /^Raktas netinka: xAI jo nepriima\./);
 
+  // The key itself was not rejected, so it is kept and can be checked later.
   const offline = await save(url, "chatgpt", KEYS.good);
-  assert.deepEqual([offline.status, offline.saved], ["network", false]);
-  assert.match(offline.message, /^Nepavyko pasiekti OpenAI\. Patikrinkite interneto ryšį/);
+  assert.deepEqual([offline.status, offline.saved], ["network", true]);
+  assert.match(offline.message, /^Nepavyko pasiekti OpenAI, todėl raktas nepatikrintas\..*Raktas išsaugotas\.$/);
 });
 
 test("setup: removing a key and changing the monthly limit", async (t) => {
@@ -229,8 +230,18 @@ test("small measurement: twenty balanced tasks, cost shown first, plain report",
   assert.equal(started.state, "running");
   const done = await finished(url);
   assert.equal(done.state, "done");
-  // Two keys: each model alone, Trijulė on auto and on deep.
-  assert.equal(done.total, 20 * 4);
+  // Two keys: each model alone, and Trijulė's balanced path.
+  assert.equal(done.total, 20 * 3);
+  assert.deepEqual([done.tasks, done.finishedTasks], [20, 20]);
+  assert.match(done.report, /Atskiri modeliai: kasdieniai \(ne stipriausi\), pastangų lygis \(effort\) – medium/);
+  // The models alone are the everyday ones at medium effort, and the judges
+  // are capped like every other request of the run.
+  // (The very first request to each provider is the key check, on the cheap model.)
+  const keyCheck = (r) => r.body.model === "gpt-6-luna" || r.body.model === "claude-haiku-5-5";
+  const alone = upstream.requests.openai.find((r) => r.step === "plain" && !keyCheck(r)).body;
+  assert.deepEqual([alone.model, alone.reasoning.effort, alone.max_output_tokens], ["gpt-6.2-sol", "medium", MINI.maxOutputTokens]);
+  assert.ok(upstream.requests.openai.filter((r) => r.step === "judge").every((r) => r.body.max_output_tokens === MINI.maxOutputTokens));
+  assert.ok(upstream.requests.openai.every((r) => r.body.model !== "gpt-6.2-astra"));
   assert.match(done.report, /\*\*Mažas bandymas, ne įrodymas\.\*\* 20 užduočių per mažai/);
   assert.match(done.report, /## Trumpai/);
   assert.match(done.report, /tokio dydžio skirtumas išvadai nepakankamas/);
@@ -239,17 +250,19 @@ test("small measurement: twenty balanced tasks, cost shown first, plain report",
   assert.doesNotMatch(JSON.stringify(done), /sk-good/);
 
   // Bounded: no search, capped replies, and no request to a model without a key.
-  const sent = [...upstream.requests.openai, ...upstream.requests.anthropic].filter((r) => r.step !== "route" && r.step !== "plain" || r.body.max_tokens || r.body.max_output_tokens);
+  const sent = [...upstream.requests.openai, ...upstream.requests.anthropic];
   assert.ok(sent.every((r) => !r.body.tools?.some((tool) => /search/.test(tool.type ?? tool.name))));
-  assert.ok(upstream.requests.anthropic.filter((r) => r.step === "draft").every((r) => r.body.max_tokens === MINI.maxOutputTokens));
+  assert.ok(upstream.requests.anthropic.filter((r) => !keyCheck(r)).every((r) => r.body.max_tokens === MINI.maxOutputTokens));
   assert.equal(upstream.requests.xai.length, 0);
 
   // Saved to disk and counted in the month's spending.
   const [folder] = await readdir(resultsDir);
   assert.match(folder, /-mazas$/);
   assert.deepEqual((await readdir(path.join(resultsDir, folder))).sort(), ["report.md", "results.json"]);
+  // Recorded as it went, not only at the end; the two key checks add a little.
   const month = (await (await fetch(`${url}/api/config`)).json()).budget;
-  assert.ok(done.spentUsd > 0 && month.spentUsd >= done.spentUsd);
+  assert.ok(done.spentUsd > 0 && month.spentUsd >= done.spentUsd && month.spentUsd < done.spentUsd + 0.01);
+  assert.ok(month.requests > 20);
 });
 
 test("small measurement: stops at its spending limit and says so", async (t) => {
@@ -339,4 +352,38 @@ test("full check: a reply that does not prove the feature worked is flagged, and
   const broke = await (await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "claude" }))).json();
   assert.deepEqual(broke.results.map((r) => r.state), ["fail"]);
   assert.match(broke.results[0].detail, /paskyroje nėra lėšų/);
+});
+
+test("setup: a key is kept when the trial request fails for a reason that is not the key", async (t) => {
+  const upstream = await startFakeUpstream({
+    openai: () => ({ status: 400, errorBody: { error: { message: "Unsupported parameter: 'reasoning.effort' is not supported with this model.", type: "invalid_request_error" } } }),
+    anthropic: () => ({ status: 529, errorBody: { type: "error", error: { type: "overloaded_error", message: "Overloaded" } } }),
+  });
+  t.after(upstream.close);
+  const dir = await mkdtemp(path.join(os.tmpdir(), "trijule-env-"));
+  const { OPENAI_BASE_URL, ANTHROPIC_BASE_URL } = upstream.env;
+  const url = await startApp(t, { OPENAI_BASE_URL, ANTHROPIC_BASE_URL, API_MAX_RETRIES: "0" }, { envFile: path.join(dir, ".env") });
+
+  const odd = await save(url, "chatgpt", KEYS.good);
+  assert.deepEqual([odd.status, odd.saved], ["other", true]);
+  assert.match(odd.message, /^Rakto OpenAI neatmetė, bet bandomoji užklausa nepavyko: API klaida 400: Unsupported parameter.*Išsamią patikrą.*Raktas išsaugotas\.$/);
+  const busy = await save(url, "claude", KEYS.good);
+  assert.deepEqual([busy.status, busy.saved], ["provider", true]);
+  // With the key kept, the fuller check can be run and shows what fails.
+  const report = await (await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "chatgpt" }))).json();
+  assert.ok(report.results.every((r) => r.state === "fail" && /Unsupported parameter/.test(r.detail)));
+});
+
+test("small measurement never plans to spend more than is left of the month", async (t) => {
+  const resultsDir = await mkdtemp(path.join(os.tmpdir(), "trijule-results-"));
+  const { url } = await startSetup(t, { env: { MONTHLY_BUDGET_USD: "1" }, options: { miniEvalOptions: { resultsDir } } });
+  await save(url, "chatgpt", KEYS.good);
+  const before = await (await fetch(`${url}/api/setup/eval`)).json();
+  assert.ok(before.limitUsd <= 1 && before.limitUsd > 0.9);
+  assert.ok(Math.abs(before.maxUsd - (before.limitUsd + before.overshootUsd)) < 0.011);
+  await fetch(`${url}/api/setup/eval`, json("POST", {}));
+  const done = await finished(url);
+  const month = (await (await fetch(`${url}/api/config`)).json()).budget;
+  assert.ok(month.spentUsd <= 1 + before.overshootUsd, String(month.spentUsd));
+  assert.equal(done.state, "done");
 });

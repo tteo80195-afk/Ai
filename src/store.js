@@ -1,7 +1,8 @@
 // A JSON file that is read once, kept in memory and rewritten atomically.
 // Enough for a single-user app; no database needed.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { replaceFile } from "./replace.js";
 
 export function createJsonStore(file, initial) {
   let data = null;
@@ -28,7 +29,7 @@ export function createJsonStore(file, initial) {
       await mkdir(path.dirname(file), { recursive: true });
       const temporary = `${file}.${process.pid}.tmp`;
       await writeFile(temporary, JSON.stringify(current, null, 2), { mode: 0o600 });
-      await rename(temporary, file);
+      await replaceFile(temporary, file);
       return value;
     });
     writing = result.catch(() => {});

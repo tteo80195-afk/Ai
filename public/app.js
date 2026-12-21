@@ -344,7 +344,11 @@ function renderCost(turn) {
       parts.push(`${cost.unpricedCalls} be žinomos kainos`);
     }
     line.title = cost.models
-      .map((m) => `${m.model}: ${m.priced ? usd(m.usd) : "kaina nežinoma"} (${m.calls}×, ${m.inputTokens} + ${m.outputTokens} žetonų)`)
+      .map((m) => {
+        const known = m.calls > m.unpriced ? usd(m.usd) : "kaina nežinoma";
+        const unknown = m.unpriced && m.calls > m.unpriced ? ` + ${m.unpriced} užkl. be žinomos kainos` : "";
+        return `${m.model}: ${known}${unknown} (${m.calls}×, ${m.inputTokens} + ${m.outputTokens} žetonų)`;
+      })
       .join("\n");
   }
   if (turn.ms) parts.push(`${(turn.ms / 1000).toLocaleString("lt-LT", { maximumFractionDigits: 1 })} s`);

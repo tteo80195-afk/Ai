@@ -43,7 +43,9 @@ export function baselineMessages(task) {
 // `limits` are for bounded runs: `maxOutputTokens` caps each reply and
 // `allowSearch: false` keeps Trijulė from searching. Every system's run()
 // takes `canSpend`, a function that says whether money may still be spent.
-export function buildSystems({ providers, prices, names, baselineEffort = "high", stepTimeoutMs = 300000, limits = {} }) {
+// `baselineTier` picks which of a provider's models stands alone: "deep", its
+// strongest, for the real comparison, or "main" for a cheap trial run.
+export function buildSystems({ providers, prices, names, baselineEffort = "high", baselineTier = "deep", stepTimeoutMs = 300000, limits = {} }) {
   const systems = [];
   for (const name of names) {
     const [kind, variant] = name.split(":");
@@ -52,7 +54,7 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
       if (!provider) continue;
       systems.push({
         id: name,
-        label: `${PROVIDER_LABELS[variant]} vienas (${provider.models.deep})`,
+        label: `${PROVIDER_LABELS[variant]} vienas (${provider.models[baselineTier]})`,
         trijule: false,
         async run(task, signal, canSpend = () => true) {
           const started = Date.now();
@@ -62,7 +64,7 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
               system: BASELINE_SYSTEM,
               messages: baselineMessages(task),
               effort: baselineEffort,
-              tier: "deep",
+              tier: baselineTier,
               maxOutputTokens: limits.maxOutputTokens,
               signal,
             });

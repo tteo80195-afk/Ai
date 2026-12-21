@@ -72,36 +72,57 @@ export function worstCaseOvershoot(providers, prices) {
   return Math.ceil(total * 100) / 100;
 }
 
+// What is compared: each configured model on its own, and Trijulė's
+// balanced path, all on the everyday models at medium effort. That is what
+// 3 USD can pay for across twenty tasks; the strongest models and the deep
+// path cost several times more per task and belong to the full measurement.
 export function miniSystems(providers) {
   const configured = Object.entries(providers).filter(([, provider]) => provider).map(([id]) => id);
-  return [...configured.map((id) => `single:${id}`), "trijule:auto", "trijule:deep"];
+  return [...configured.map((id) => `single:${id}`), "trijule:balanced"];
 }
 
 export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks = loadTasks, limitUsd = MINI.limitUsd, onProgress = () => {} }) {
   let state = { state: "idle", done: 0, total: 0, spentUsd: 0, report: null, error: null };
   let controller = null;
 
-  function status() {
+  // The run's own limit, or what is left of the month if that is less.
+  async function effectiveLimit() {
+    const { remainingUsd } = await ledger.month();
+    return remainingUsd === null ? limitUsd : Math.max(0, Math.min(limitUsd, Math.round(remainingUsd * 100) / 100));
+  }
+
+  async function status() {
     const providers = getProviders();
     const overshootUsd = worstCaseOvershoot(providers, prices);
+    const limit = state.state === "running" || state.state === "done" ? (state.limitUsd ?? limitUsd) : await effectiveLimit();
     const { finished, ...visible } = state;
     return {
       ...visible,
-      available: Object.values(providers).some(Boolean),
-      limitUsd,
+      available: Object.values(providers).some(Boolean) && limit > 0,
+      limitUsd: limit,
       overshootUsd,
-      maxUsd: Math.round((limitUsd + overshootUsd) * 100) / 100,
+      maxUsd: Math.round((limit + overshootUsd) * 100) / 100,
     };
   }
 
-  function start() {
+  async function start() {
     if (state.state === "running") return status();
     const providers = getProviders();
+    const limit = await effectiveLimit();
     controller = new AbortController();
-    state = { state: "running", done: 0, total: 0, spentUsd: 0, report: null, error: null };
+    state = { state: "running", done: 0, total: 0, tasks: 0, finishedTasks: 0, spentUsd: 0, limitUsd: limit, report: null, error: null };
 
     state.finished = (async () => {
-      let spent = 0;
+      // Spending is written to the ledger as it happens, so that closing the
+      // window in the middle of a run does not lose it.
+      let recorded = 0;
+      const record = async (spent) => {
+        const delta = spent - recorded;
+        if (delta > 0) {
+          recorded = spent;
+          await ledger.record({ usd: delta }).catch(() => {});
+        }
+      };
       try {
         let selected = pickMiniTasks(await tasks());
         let note = "";
@@ -110,6 +131,7 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
           note = "\n**Kodo užduotys praleistos:** šiame kompiuteryje nepavyko paleisti izoliuoto testų vykdymo, todėl jų įvertinti nebūtų galima.\n";
         }
         const systemNames = miniSystems(providers);
+        state.tasks = selected.length;
         state.total = selected.length * systemNames.length;
         const results = await runEval({
           tasks: selected,
@@ -117,27 +139,34 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
           prices,
           systemNames,
           concurrency: 1,
-          maxUsd: limitUsd,
+          maxUsd: limit,
+          baselineTier: "main",
+          baselineEffort: "medium",
           limits: { maxOutputTokens: MINI.maxOutputTokens, maxQuotedChars: MINI.maxQuotedChars, allowSearch: false },
           signal: controller.signal,
           onProgress: (progress) => {
             state.done = progress.done;
-            state.spentUsd = spent = progress.spent;
+            state.spentUsd = progress.spent;
+            state.finishedTasks = progress.finishedTasks;
+            record(progress.spent);
             onProgress(progress);
           },
         });
-        spent = results.meta.spentUsd;
-        const report = buildReport(results, { small: true });
-        const dir = path.join(resultsDir, `${results.meta.started.replace(/[:.]/g, "-").slice(0, 19)}-mazas`);
-        await mkdir(dir, { recursive: true });
-        await writeFile(path.join(dir, "results.json"), JSON.stringify(results, null, 1));
-        await writeFile(path.join(dir, "report.md"), report);
-        state = { ...state, state: "done", spentUsd: spent, report: `${report}${note}\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n` };
+        await record(results.meta.spentUsd);
+        const report = `${buildReport(results, { small: true })}${note}`;
+        // The report is kept even if it cannot be written to disk.
+        state = { ...state, state: "done", spentUsd: results.meta.spentUsd, report };
+        try {
+          const dir = path.join(resultsDir, `${results.meta.started.replace(/[:.]/g, "-").slice(0, 19)}-mazas`);
+          await mkdir(dir, { recursive: true });
+          await writeFile(path.join(dir, "results.json"), JSON.stringify(results, null, 1));
+          await writeFile(path.join(dir, "report.md"), report);
+          state.report += `\nAtaskaita išsaugota aplanke \`${path.relative(path.dirname(path.dirname(resultsDir)), dir)}\`.\n`;
+        } catch (err) {
+          state.report += `\nAtaskaitos nepavyko išsaugoti į diską (${err.code ?? err.message}); ji rodoma tik čia.\n`;
+        }
       } catch (err) {
         state = { ...state, state: "failed", error: String(err?.message ?? err).slice(0, 300) };
-      } finally {
-        // The measurement's cost counts towards the month like any other.
-        if (spent > 0) await ledger.record({ usd: spent }).catch(() => {});
       }
     })();
     return status();

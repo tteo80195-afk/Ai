@@ -90,6 +90,9 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [x] Gedimų testai (`test/failures.test.js`, 23 nauji): lėtas tiekėjas, nutrūkęs ryšys per vidurį, tuščias atsakymas, pasibaigusios lėšos, du klausimai vienu metu prie išlaidų ribos, išėjęs skaitytojas, sugadintas PDF, du raktai vienu metu, netinkamas duomenų aplankas, tuščias matavimas
 - [x] Testų rasta ir pataisyta: nutrūkęs ar per ilgai užtrukęs ChatGPT / Grok srautas buvo laikomas baigtu atsakymu; tuščias vedančiojo atsakymas buvo rodomas kaip atsakymas; vienu metu rengiami atsakymai nematė vienas kito išlaidų; du vienu metu saugomi raktai galėjo perrašyti vienas kitą; matavimo ataskaita su 0 užduočių rodė „NaN“
 
+- [x] Nepriklausoma kodo peržiūra ir jos radiniai: kodo užduočių tikrinimas neveikė su Node 24 ir naujesne (būtent ją įdiegtų savininkas); raktas nebuvo išsaugomas, jei bandomoji užklausa nepavykdavo ne dėl rakto; mažas matavimas su stipriausiais modeliais į 3 USD sutalpindavo vos 2–4 užduotis; nutrūkusios užklausos ir matavimo išlaidos galėjo likti neįrašytos; vertintojų užklausos neturėjo ilgio ribos; serveris tyliai nepasileisdavo per nuorodą pasiektame aplanke; neįvertinti atsakymai dingdavo iš ataskaitos; `**Answer**: 42` nebuvo perskaitomas
+- [x] Automatiniai testai „GitHub Actions“ dabar leidžiami ir tikrame Windows su Node 24, o `paleisti.bat` ten paleidžiamas iš tikrųjų (įdiegia dalis, paleidžia serverį, atsako nustatymų puslapis)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

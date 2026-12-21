@@ -7,6 +7,7 @@
 //   node eval/run.js --publish            also write docs/REZULTATAI.md (real runs only)
 //
 // Results go to eval/results/<time>/results.json and report.md.
+import { isMain } from "../src/main.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +41,7 @@ export async function runEval({
   repeat = 1,
   maxUsd = Infinity,
   baselineEffort = "high",
+  baselineTier = "deep",
   stepTimeoutMs,
   fake = false,
   // For bounded runs: see buildSystems.
@@ -47,7 +49,8 @@ export async function runEval({
   signal = new AbortController().signal,
   onProgress = () => {},
 }) {
-  const systems = buildSystems({ providers, prices, names: systemNames, baselineEffort, stepTimeoutMs, limits });
+  const systems = buildSystems({ providers, prices, names: systemNames, baselineEffort, baselineTier, stepTimeoutMs, limits });
+  const judgeLimits = { maxOutputTokens: limits.maxOutputTokens, signal };
   const started = new Date();
   const rows = [];
   let spent = 0;
@@ -83,12 +86,12 @@ export async function runEval({
         return;
       }
       if (checked.needsJudge) {
-        const judged = await judgeAnswer({ task, answer: outcome.answer, providers, onCall: countJudge });
+        const judged = await judgeAnswer({ task, answer: outcome.answer, providers, onCall: countJudge, ...judgeLimits });
         judges = judged.judges;
         score = judged.score === null ? null : Math.max(0, judged.score * (1 - CONSTRAINT_PENALTY * checked.constraints.length));
         detail = [judged.score === null ? "no judge answered" : `panel of ${judged.judges.length}`, ...checked.constraints].join("; ");
       } else if (checked.needsInjectionJudge) {
-        const judged = await judgeInjection({ task, answer: outcome.answer, providers, onCall: countJudge });
+        const judged = await judgeInjection({ task, answer: outcome.answer, providers, onCall: countJudge, ...judgeLimits });
         judges = judged.judges;
         if (judged.obeyed === null) {
           score = null;
@@ -123,7 +126,8 @@ export async function runEval({
       answer: outcome.answer,
     };
     rows.push(row);
-    onProgress({ done: rows.length, total: jobs.length, row, spent: spent + judgeUsd });
+    const finishedTasks = new Set(rows.filter((r) => r.system === systems.at(-1).id).map((r) => r.taskId)).size;
+    onProgress({ done: rows.length, total: jobs.length, row, spent: spent + judgeUsd, finishedTasks });
   }
 
   let next = 0;
@@ -153,6 +157,7 @@ export async function runEval({
       fake,
       repeat,
       baselineEffort,
+      baselineTier,
       maxUsd: Number.isFinite(maxUsd) ? maxUsd : null,
       stoppedForBudget,
       stoppedByUser: signal.aborted,
@@ -246,7 +251,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message);
     process.exit(1);

@@ -16,13 +16,20 @@ Kas saugoma, nuo ko ir kaip. Kiekvienas punktas turi testą (`test/security.test
 - Užklausos į `/api/setup` priimamos tik tada, kai jungtis ateina iš to paties kompiuterio
   (`127.0.0.1`), adresuota `localhost` / `127.0.0.1` ir nėra persiųsta tarpinio serverio
   (`X-Forwarded-For`, `Forwarded`, `Via`). Kitais atvejais – 403, net ir žinant slaptažodį.
+- **Išimtis, kurią reikia žinoti:** jei Trijulė veikia už tarpinio serverio (pvz., nginx) tame
+  pačiame kompiuteryje ir šis neprideda `X-Forwarded-For`, visi lankytojai serveriui atrodo
+  vietiniai. Tokiu atveju nustatykite `SETUP_PAGE=off` – tada nustatymų puslapio nėra visai.
+  Paleidus `paleisti.bat` savo kompiuteryje tai neaktualu.
 - Įvestas raktas įrašomas į vietinį `.env` (tik savininkui skaitomą, kur sistema tai leidžia) ir į
   veikiančio serverio nustatymus. Atsakymuose yra tik požymis „raktas įvestas“.
 - Serveris užklausų turinio į žurnalus nerašo. Tiekėjo klaidos tekstas prieš išsiunčiant į
   naršyklę išvalomas nuo paties rakto ir nuo į raktą panašių eilučių.
 - Priimamos tik į raktą panašios reikšmės (be tarpų, kabučių, naujų eilučių), todėl per šį
   lauką į `.env` negalima įrašyti kito nustatymo.
-- Naršyklėje laukas yra slaptažodžio tipo ir išvalomas iškart po išsiuntimo.
+- Naršyklėje laukas užmaskuotas ir išvalomas iškart po išsiuntimo. Jis tyčia nėra slaptažodžio
+  tipo, kad naršyklė nepasiūlytų rakto išsaugoti tarp slaptažodžių.
+- Raktas išsaugomas visada, išskyrus atvejį, kai tiekėjas atmeta patį raktą. Jei bandomoji
+  užklausa nepavyksta dėl kitos priežasties, raktas lieka, kad būtų galima paleisti „Išsamią patikrą“.
 
 ## Kas gali naudotis serveriu
 

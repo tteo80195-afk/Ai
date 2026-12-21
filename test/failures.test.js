@@ -8,7 +8,14 @@ import os from "node:os";
 import path from "node:path";
 import { createProviders, runPipeline } from "../src/pipeline.js";
 import { loadPrices } from "../src/cost.js";
+import { execFile } from "node:child_process";
+import { symlink } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { dataDirProblem } from "../server.js";
+import { summariseCost } from "../src/pipeline.js";
+import { PERMISSION_FLAG } from "../eval/lib/sandbox.js";
+import { checkAnswer } from "../eval/lib/check.js";
+import { renderMarkdown } from "../public/markdown.js";
 import { runEval } from "../eval/run.js";
 import { buildReport, summarise } from "../eval/report.js";
 import { parseEnv } from "../src/envfile.js";
@@ -327,4 +334,72 @@ test("measurement: a provider that fails every call is counted as errors, and an
   const report = buildReport(none, { small: true });
   assert.match(report, /Nė viena užduotis neatlikta iki galo: pasiekta išlaidų riba \(0 USD\)\. Lyginti nėra ko\./);
   assert.doesNotMatch(report, /NaN|undefined|geresnė|\|/);
+});
+
+// ---------- found by review ----------
+
+test("a call that was cut short is counted as a call of unknown cost", async (t) => {
+  const r = await run(t, { anthropic: on("advise", { delayMs: 2000 }) }, "chat", { stepTimeoutMs: 200 });
+  const cost = summariseCost(r.result.calls);
+  // Three requests reached the providers; the one that timed out may have
+  // been billed, so it is reported instead of silently left out.
+  assert.deepEqual([cost.calls, cost.unpricedCalls], [3, 1]);
+  const claude = cost.models.find((m) => m.id === "claude");
+  assert.deepEqual([claude.model, claude.unpriced, claude.usd], ["claude-sonnet-5-5", 1, 0]);
+  assert.ok(Math.abs(cost.usd - 0.0072) < 1e-9);
+});
+
+test("the server starts when its folder is reached through a link", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "trijule-link-"));
+  const link = path.join(dir, "nuoroda");
+  // A junction needs no special rights on Windows; elsewhere it is a symlink.
+  await symlink(fileURLToPath(new URL("..", import.meta.url)), link, "junction");
+  const child = execFile(process.execPath, [path.join(link, "server.js")], {
+    env: { ...process.env, PORT: "0", DATA_DIR: path.join(dir, "data"), HOST: "", ACCESS_PASSWORD: "" },
+  });
+  t.after(() => child.kill());
+  const output = await new Promise((resolve) => {
+    let text = "";
+    const done = () => resolve(text);
+    child.stdout.on("data", (chunk) => {
+      text += chunk;
+      if (text.includes("Trijulė veikia")) done();
+    });
+    child.on("exit", done);
+    setTimeout(done, 5000);
+  });
+  assert.match(output, /Trijulė veikia/);
+});
+
+test("the code runner uses a permission switch this Node accepts", async () => {
+  assert.ok(process.allowedNodeEnvironmentFlags.has(PERMISSION_FLAG));
+  const code = { check: { type: "code", entry: "f", tests: [{ args: [2], expect: 4 }] } };
+  assert.equal((await checkAnswer(code, "```js\nfunction f(x) { return x * 2; }\n```")).score, 1);
+});
+
+test("answers written with emphasis around the word are still read", async () => {
+  const number = { check: { type: "number", value: 42, tolerance: 0 } };
+  for (const line of ["**Answer**: 42", "**Atsakymas**: 42", "_Answer_: 42", "**Answer:** 42", "Atsakymas : 42"]) {
+    assert.equal((await checkAnswer(number, `Skaičiuoju.\n${line}`)).score, 1, line);
+  }
+});
+
+test("a link whose text is code is rendered as a link", () => {
+  const html = renderMarkdown("Žr. [`fs.rename`](https://nodejs.org/api/fs.html) ir `x`.");
+  assert.match(html, /<a href="https:\/\/nodejs\.org\/api\/fs\.html"[^>]*><code>fs\.rename<\/code><\/a>/);
+  assert.doesNotMatch(html, /\u0000|>0</);
+});
+
+test("measurement: answers no judge scored are reported, not silently dropped", async (t) => {
+  const task = {
+    id: "writing-en-01", category: "writing", lang: "en", difficulty: "easy",
+    prompt: "Write a two-sentence thank-you note to a colleague.",
+    check: { type: "rubric", criteria: ["Warm", "Specific", "Two sentences"] },
+  };
+  const upstream = await startFakeUpstream({ openai: (step) => (step === "judge" ? { status: 429, errorBody: { error: { message: "Rate limit reached", type: "rate_limit_error" } } } : { text: "Thank you. It helped." }) });
+  t.after(upstream.close);
+  const { OPENAI_API_KEY, OPENAI_BASE_URL } = upstream.env;
+  const results = await runEval({ tasks: [task], providers: createProviders({ OPENAI_API_KEY, OPENAI_BASE_URL, API_MAX_RETRIES: "0" }), prices, systemNames: ["single:chatgpt"] });
+  assert.equal(results.rows[0].score, null);
+  assert.match(buildReport(results), /\*\*ChatGPT vienas \(gpt-6\.2-astra\): 1 atsakymų liko neįvertinta\*\*, nes neatsakė nė vienas vertintojas/);
 });

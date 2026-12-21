@@ -9,14 +9,18 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const RUNNER = fileURLToPath(new URL("./sandbox-runner.js", import.meta.url));
+const RUNNER = fileURLToPath(new URL("./sandbox-runner.mjs", import.meta.url));
+
+// The permission model's switch lost its "experimental" prefix in newer Node
+// versions, which then reject the old spelling.
+export const PERMISSION_FLAG = process.allowedNodeEnvironmentFlags.has("--permission") ? "--permission" : "--experimental-permission";
 
 export function runTests({ code, entry, tests }, { timeoutMs = 10000 } = {}) {
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
       [
-        "--experimental-permission",
+        PERMISSION_FLAG,
         `--allow-fs-read=${RUNNER}`,
         "--max-old-space-size=128",
         "--no-warnings",

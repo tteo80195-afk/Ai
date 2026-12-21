@@ -21,7 +21,7 @@ export const CATEGORIES = [
 export const CHECK_TYPES = ["number", "choice", "exact", "code", "rubric", "injection"];
 
 // The line a checkable task asks every answer to end with.
-const FINAL_LINE = /^[\s>*_#-]*(?:galutinis\s+)?(?:atsakymas|final\s+answer|answer)\s*[:：]\s*(.+?)\s*$/gimu;
+const FINAL_LINE = /^[\s>*_#-]*(?:galutinis\s+)?(?:atsakymas|final\s+answer|answer)[*_`]*\s*[:：]\s*(.+?)\s*$/gimu;
 
 export function finalLine(answer) {
   let last = null;

@@ -37,8 +37,6 @@ export const KEY_SETTINGS = {
 // Printable, no spaces, quotes or characters that mean something in .env.
 const KEY_SHAPE = /^[A-Za-z0-9._\-+/=:~]{10,400}$/;
 
-// Kinds of failure that still show the provider recognised the key.
-const KEY_ACCEPTED = new Set(["funds", "permission", "model", "rate"]);
 
 // Removes the key itself, and anything shaped like a key, from text that is
 // about to leave the server.
@@ -64,11 +62,11 @@ function explain(kind, { setting, model, saved, detail }) {
     case "rate":
       return `Raktas tinkamas, bet šiuo metu viršytas užklausų dažnis. Pabandykite po minutės. ${kept}`;
     case "network":
-      return `Nepavyko pasiekti ${setting.company}. Patikrinkite interneto ryšį ir bandykite dar kartą. ${kept}`;
+      return `Nepavyko pasiekti ${setting.company}, todėl raktas nepatikrintas. Patikrinkite interneto ryšį ir spauskite „Tikrinti“ dar kartą. ${kept}`;
     case "provider":
-      return `${setting.company} serveriai šiuo metu neatsako. Pabandykite vėliau. ${kept}`;
+      return `${setting.company} serveriai šiuo metu neatsako, todėl raktas nepatikrintas. Pabandykite vėliau. ${kept}`;
     default:
-      return `Nepavyko patikrinti: ${detail} ${kept}`;
+      return `Rakto ${setting.company} neatmetė, bet bandomoji užklausa nepavyko: ${detail} Paleiskite „Išsamią patikrą“ ir nukopijuokite jos rezultatus tam, kas prižiūri programą. ${kept}`;
   }
 }
 
@@ -131,7 +129,11 @@ export function createSetup({ env, envFile, prices, ledger, onChange }) {
     }
     const value = key.trim();
     const result = await probe(id, value);
-    const saved = result.kind === "ok" || KEY_ACCEPTED.has(result.kind);
+    // Kept unless the provider rejected the key itself. A check that failed
+    // for another reason (no connection, a request the provider did not
+    // like) says nothing against the key, and without a saved key the fuller
+    // check that would explain the failure could not be run.
+    const saved = result.kind !== "auth";
     if (saved) {
       await writeEnv({ [setting.variable]: value });
       env[setting.variable] = value;

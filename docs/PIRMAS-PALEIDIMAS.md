@@ -64,9 +64,11 @@ Spauskite **Į pokalbį**.
 ## 6. Mažas matavimas (neprivaloma)
 
 Nustatymų puslapio apačioje – mygtukas **Mažas matavimas**. Jis paleidžia 20 užduočių per
-kiekvieną modelį atskirai ir per Trijulę, tada parodo, kas atsakė teisingiau, greičiau ir pigiau.
+kiekvieną modelį atskirai ir per Trijulę (įprastu gyliu, kasdieniais modeliais), tada parodo, kas
+atsakė teisingiau, greičiau ir pigiau.
 
-- Prieš pradedant parodoma didžiausia galima kaina. Riba – 3 USD.
+- Prieš pradedant parodoma didžiausia galima kaina. Riba – 3 USD arba tiek, kiek liko iš mėnesio
+  ribos, jei liko mažiau. Eigoje rodoma, keliems uždaviniams ribos užteks.
 - Trunka apie 10–30 minučių; langą galima palikti atidarytą.
 - **20 užduočių negali įrodyti, kad viena sistema geresnė už kitą** – ataskaita tai ir parašo.
   Šis bandymas parodo, ar viskas veikia ir kiek kainuoja.

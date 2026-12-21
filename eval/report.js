@@ -142,7 +142,7 @@ export function buildReport(results, options) {
   out(`- Paleista: ${results.meta.started}`);
   out(`- Užduočių: ${results.meta.taskCount}${results.meta.repeat > 1 ? ` × ${results.meta.repeat} kartai` : ""}`);
   out(`- Modeliai: ${Object.entries(results.meta.models).map(([id, model]) => `${id} = ${model}`).join("; ") || "nėra"}`);
-  out(`- Atskirų modelių pastangų lygis (effort): ${results.meta.baselineEffort}`);
+  out(`- Atskiri modeliai: ${results.meta.baselineTier === "main" ? "kasdieniai (ne stipriausi)" : "stipriausi"}, pastangų lygis (effort) – ${results.meta.baselineEffort}`);
   if (results.meta.stoppedForBudget) {
     out(`- **Nutraukta pasiekus išlaidų ribą** (${results.meta.maxUsd} USD): iš ${results.meta.plannedTasks} numatytų užduočių iki galo atlikta ${results.meta.taskCount}.`);
   }
@@ -170,6 +170,10 @@ export function buildReport(results, options) {
     out(
       `| ${system.label} | ${percent(system.score.mean)} (${percent(system.score.low)} – ${percent(system.score.high)}) | ${system.medianSeconds.toFixed(1)} s | ${money(system.meanUsd)} USD | ${cost} | ${system.errors} |`,
     );
+  }
+  for (const system of systems.filter((candidate) => candidate.unjudged > 0)) {
+    out();
+    out(`**${system.label}: ${system.unjudged} atsakymų liko neįvertinta**, nes neatsakė nė vienas vertintojas. Į šios sistemos vidurkį jie neįskaičiuoti.`);
   }
   out();
 
