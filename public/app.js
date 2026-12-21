@@ -39,9 +39,11 @@ const els = {
   drawer: $("drawer"),
   chats: $("chats"),
   closeDrawer: $("close-drawer"),
+  depth: $("depth"),
+  budget: $("budget"),
 };
 
-let config = { modes: [], providers: [] };
+let config = { modes: [], providers: [], depths: [], budget: null };
 let labels = {};
 let state = load();
 let activeRequest = null;
@@ -53,7 +55,7 @@ function load() {
   } catch {
     // Unreadable saved state: start fresh.
   }
-  return { mode: "chat", current: null, chats: [] };
+  return { mode: "chat", depth: "auto", current: null, chats: [] };
 }
 
 function save() {
@@ -210,21 +212,153 @@ function renderWelcome() {
   }
 }
 
-function chipState(turn, id) {
-  return turn.chips?.[id] ?? "idle";
+const STAGE_TEXT = {
+  route: "Vertinamas klausimo sudėtingumas…",
+  drafts: "Modeliai rašo atsakymus…",
+  critique: "Modeliai tikrina vieni kitų atsakymus…",
+  verify: "Teiginiai tikrinami skaičiavimais ir kodu…",
+  final: "Rašomas atsakymas…",
+};
+const STAGE_NAME = { drafts: "Atsakymai", critique: "Kritika", verify: "Patikra", final: "Atsakymas" };
+const DEPTH_LABEL = { fast: "Greitas", balanced: "Įprastas", deep: "Gilus" };
+const CONFIDENCE = { high: "aukštas", medium: "vidutinis", low: "žemas" };
+const METHOD = { computed: "perskaičiuota", tested: "paleisti testai", searched: "ieškota internete", reasoned: "samprotauta" };
+const RESULT = { confirmed: "✓", refuted: "✗", inconclusive: "?" };
+const RESULT_LABEL = { confirmed: "patvirtinta", refuted: "paneigta", inconclusive: "nepavyko patikrinti" };
+
+function usd(amount) {
+  const digits = amount < 0.1 ? 4 : 2;
+  return `${amount.toLocaleString("lt-LT", { minimumFractionDigits: digits, maximumFractionDigits: digits })} USD`;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function modelTag(id) {
+  const tag = el("span", "who", labels[id] ?? id);
+  tag.dataset.p = id;
+  return tag;
+}
+
+// A collapsible block whose open state survives re-rendering.
+function fold(turn, key, title, className) {
+  const details = el("details", `fold ${className ?? ""}`);
+  details.open = Boolean(turn.open?.[key]);
+  details.addEventListener("toggle", () => {
+    (turn.open ??= {})[key] = details.open;
+  });
+  details.append(el("summary", "", title));
+  return details;
+}
+
+function modelTexts(turn, key, title, texts) {
+  const entries = Object.entries(texts ?? {}).filter(([, text]) => text.trim());
+  if (entries.length === 0) return null;
+  const details = fold(turn, key, `${title} (${entries.length})`);
+  for (const [id, text] of entries) {
+    const block = el("div", "draft");
+    block.dataset.p = id;
+    block.append(el("h4", "", labels[id] ?? id));
+    const body = el("div", "md");
+    body.innerHTML = renderMarkdown(text);
+    block.append(body);
+    details.append(block);
+  }
+  return details;
+}
+
+function renderVerdict(verdict) {
+  const box = el("div", `verdict ${verdict.confidence}`);
+  const head = el("p", "verdict-head");
+  head.append(el("strong", "", `Užtikrintumas: ${CONFIDENCE[verdict.confidence]}`));
+  if (verdict.reason) head.append(el("span", "", ` – ${verdict.reason}`));
+  box.append(head);
+  for (const item of verdict.disagreements) {
+    const block = el("div", "dispute");
+    block.append(el("p", "dispute-topic", `Modeliai nesutarė: ${item.topic}`));
+    const list = el("ul");
+    for (const position of item.positions) {
+      const line = el("li");
+      line.append(modelTag(position.id), el("span", "", ` ${position.claim}`));
+      list.append(line);
+    }
+    block.append(list);
+    if (item.resolution) block.append(el("p", "dispute-resolution", item.resolution));
+    box.append(block);
+  }
+  return box;
+}
+
+function renderChecks(turn) {
+  const details = fold(turn, "checks", `Patikra: ${turn.checks.length} ${turn.checks.length === 1 ? "teiginys" : "teiginiai"} · tikrino ${labels[turn.checksBy] ?? ""}`, "checks");
+  details.open = turn.open?.checks ?? true;
+  const list = el("ul");
+  for (const check of turn.checks) {
+    const item = el("li", check.result);
+    item.append(el("span", "mark", RESULT[check.result]));
+    const body = el("div");
+    body.append(el("p", "claim", check.claim));
+    body.append(el("p", "how", `${RESULT_LABEL[check.result]} · ${METHOD[check.method]}${check.detail ? ` · ${check.detail}` : ""}`));
+    item.append(body);
+    list.append(item);
+  }
+  details.append(list);
+  return details;
+}
+
+function renderSources(turn) {
+  const details = fold(turn, "sources", `Šaltiniai (${turn.sources.length})`, "sources");
+  const list = el("ol");
+  for (const source of turn.sources) {
+    const item = el("li");
+    const link = el("a", "", source.title || hostOf(source.url));
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(link, el("small", "", ` ${hostOf(source.url)} · ${source.by.map((id) => labels[id] ?? id).join(", ")}`));
+    list.append(item);
+  }
+  details.append(list);
+  return details;
+}
+
+function renderCost(turn) {
+  const line = el("p", "cost");
+  const parts = [];
+  if (turn.depthUsed) parts.push(DEPTH_LABEL[turn.depthUsed]);
+  if (turn.cost) {
+    const { cost } = turn;
+    parts.push(cost.unpricedCalls === cost.calls ? "kaina nežinoma" : usd(cost.usd));
+    parts.push(`${cost.calls} ${cost.calls === 1 ? "užklausa" : "užklausos"}`);
+    if (cost.unpricedCalls > 0 && cost.unpricedCalls < cost.calls) {
+      parts.push(`${cost.unpricedCalls} be žinomos kainos`);
+    }
+    line.title = cost.models
+      .map((m) => `${m.model}: ${m.priced ? usd(m.usd) : "kaina nežinoma"} (${m.calls}×, ${m.inputTokens} + ${m.outputTokens} žetonų)`)
+      .join("\n");
+  }
+  if (turn.ms) parts.push(`${(turn.ms / 1000).toLocaleString("lt-LT", { maximumFractionDigits: 1 })} s`);
+  line.textContent = parts.join(" · ");
+  return parts.length ? line : null;
 }
 
 function renderTurn(turn, node) {
-  const order = [turn.lead, ...(turn.advisors ?? [])].filter(Boolean);
+  const status = turn.status ?? {};
+  const order = [...new Set([turn.lead, ...(turn.members ?? [])].filter(Boolean))];
 
   const chips = el("div", "chips");
   for (const id of order) {
-    const status = chipState(turn, id);
-    const chip = el("span", `chip ${status}${id === turn.lead ? " lead" : ""}`);
+    const state = status[id] ?? "idle";
+    const chip = el("span", `chip ${state}${id === turn.lead ? " lead" : ""}`);
     chip.dataset.p = id;
     chip.append(el("span", "dot"), el("span", "", labels[id] ?? id));
     if (id === turn.lead) chip.append(el("em", "", "· atsako"));
-    if (status === "error") {
+    if (state === "error") {
       chip.append(el("em", "", "· nepavyko"));
       chip.title = turn.errors?.[id] ?? "";
     }
@@ -235,20 +369,25 @@ function renderTurn(turn, node) {
   if (turn.answer) {
     answer.innerHTML = renderMarkdown(turn.answer);
   } else if (turn.pending) {
-    const waitingOnAdvisors = (turn.advisors ?? []).some((id) => chipState(turn, id) === "working");
-    answer.append(
-      el("p", "waiting", waitingOnAdvisors ? "Modeliai rašo juodraščius…" : "Rašomas atsakymas…"),
-    );
+    answer.append(el("p", "waiting", STAGE_TEXT[turn.stage ?? "route"]));
   }
 
   node.replaceChildren(chips, answer);
+  const add = (child) => child && node.append(child);
 
-  if (turn.truncated) {
-    node.append(el("p", "error-line", "Atsakymas pasiekė ilgio ribą ir buvo nutrauktas."));
+  if (turn.truncated) add(el("p", "error-line", "Atsakymas pasiekė ilgio ribą ir buvo nutrauktas."));
+  if (turn.error) add(el("p", "error-line", turn.error));
+  if (turn.verdict) add(renderVerdict(turn.verdict));
+  if (turn.checks?.length) add(renderChecks(turn));
+  for (const note of turn.notes ?? []) {
+    add(el("p", "note", `${STAGE_NAME[note.stage]}: ${note.state === "skipped" ? "praleista" : "nepavyko"} – ${note.reason}`));
   }
-  if (turn.error) node.append(el("p", "error-line", turn.error));
+  if (turn.sources?.length) add(renderSources(turn));
+  add(modelTexts(turn, "drafts", "Modelių atsakymai", turn.drafts));
+  add(modelTexts(turn, "critiques", "Kryžminė kritika", turn.critiques));
 
   if (!turn.pending) {
+    add(renderCost(turn));
     const actions = el("div", "actions");
     if (turn.answer) {
       const copy = el("button", "", "Kopijuoti");
@@ -262,26 +401,17 @@ function renderTurn(turn, node) {
     actions.append(retry);
     node.append(actions);
   }
+}
 
-  const drafts = Object.entries(turn.drafts ?? {}).filter(([, text]) => text.trim());
-  if (drafts.length) {
-    const details = el("details", "drafts");
-    details.open = Boolean(turn.draftsOpen);
-    details.addEventListener("toggle", () => {
-      turn.draftsOpen = details.open;
-    });
-    details.append(el("summary", "", `Kitų modelių juodraščiai (${drafts.length})`));
-    for (const [id, text] of drafts) {
-      const draft = el("div", "draft");
-      draft.dataset.p = id;
-      draft.append(el("h4", "", labels[id] ?? id));
-      const body = el("div", "md");
-      body.innerHTML = renderMarkdown(text);
-      draft.append(body);
-      details.append(draft);
-    }
-    node.append(details);
-  }
+function renderBudget() {
+  const { budget } = config;
+  if (!budget) return;
+  const limit = budget.limitUsd === null ? "" : ` iš ${usd(budget.limitUsd)}`;
+  els.budget.textContent = `Šį mėnesį išleista ${usd(budget.spentUsd)}${limit}`;
+  els.budget.classList.toggle("warn", budget.limitUsd !== null && budget.remainingUsd < budget.limitUsd * 0.2);
+  els.budget.title = budget.unpricedCalls
+    ? `${budget.unpricedCalls} užklausų kaina nežinoma ir į sumą neįskaičiuota (modelio nėra prices.json).`
+    : "";
 }
 
 function renderThread() {
@@ -369,7 +499,16 @@ async function send(text) {
 
   const chat = currentChat();
   const messages = [...history(chat), { role: "user", content }];
-  const turn = { user: content, mode: state.mode, answer: "", drafts: {}, chips: {}, pending: true };
+  const turn = {
+    user: content,
+    mode: state.mode,
+    answer: "",
+    pending: true,
+    status: {},
+    drafts: {},
+    critiques: {},
+    notes: [],
+  };
   chat.turns.push(turn);
   chat.title ||= content.length > 60 ? `${content.slice(0, 60)}…` : content;
   chat.updated = Date.now();
@@ -391,69 +530,101 @@ async function send(text) {
   };
 
   const controller = new AbortController();
+  const started = performance.now();
   activeRequest = controller;
   setBusy(true);
+
+  const handlers = {
+    route(data) {
+      turn.route = data;
+    },
+    plan(data) {
+      turn.lead = data.lead;
+      turn.members = data.members;
+      turn.depthUsed = data.depth;
+    },
+    stage(data) {
+      if (data.state === "start") {
+        turn.stage = data.stage;
+        if (data.stage === "final") turn.status[turn.lead] = "working";
+      } else if (data.state === "skipped" || data.state === "error") {
+        turn.notes.push({ stage: data.stage, state: data.state, reason: data.reason });
+      }
+    },
+    draft(data) {
+      turn.status[data.id] = data.state === "start" ? "working" : data.state;
+      if (data.state === "error") (turn.errors ??= {})[data.id] = data.error;
+    },
+    draft_delta(data) {
+      turn.drafts[data.id] = (turn.drafts[data.id] ?? "") + data.text;
+    },
+    critique(data) {
+      turn.status[data.id] = data.state === "start" ? "working" : "done";
+      if (data.state === "done") turn.critiques[data.id] = data.text;
+    },
+    checks(data) {
+      turn.checks = data.checks;
+      turn.checksBy = data.by;
+    },
+    lead(data) {
+      turn.members = [...new Set([turn.lead, ...turn.members])].filter((id) => id !== data.id);
+      turn.lead = data.id;
+      turn.status[data.id] = "working";
+    },
+    lead_failed(data) {
+      turn.status[data.id] = "error";
+      (turn.errors ??= {})[data.id] = data.error;
+    },
+    final_delta(data) {
+      turn.answer += data.text;
+    },
+    verdict(data) {
+      turn.verdict = data;
+    },
+    sources(data) {
+      turn.sources = data.sources;
+    },
+    done(data) {
+      turn.status[data.lead] = "done";
+      turn.truncated = data.truncated;
+    },
+    cost(data) {
+      const { month, ...cost } = data;
+      turn.cost = cost;
+      config.budget = month;
+      renderBudget();
+    },
+    error(data) {
+      turn.error = data.message;
+    },
+  };
 
   try {
     const response = await api("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: turn.mode, messages }),
+      body: JSON.stringify({ mode: turn.mode, depth: state.depth, messages }),
       signal: controller.signal,
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error ?? `Serverio klaida (${response.status}).`);
     }
-
     await readEvents(response, (name, data) => {
-      switch (name) {
-        case "plan":
-          turn.lead = data.lead;
-          turn.advisors = data.advisors;
-          if (data.advisors.length === 0) turn.chips[data.lead] = "working";
-          break;
-        case "advisor":
-          turn.chips[data.id] = data.state === "start" ? "working" : data.state;
-          if (data.state === "error") (turn.errors ??= {})[data.id] = data.error;
-          if (turn.advisors.every((id) => ["done", "error"].includes(turn.chips[id]))) {
-            turn.chips[turn.lead] = "working";
-          }
-          break;
-        case "advisor_delta":
-          turn.drafts[data.id] = (turn.drafts[data.id] ?? "") + data.text;
-          break;
-        case "lead":
-          turn.advisors = [turn.lead, ...turn.advisors.filter((id) => id !== data.id)];
-          turn.lead = data.id;
-          turn.chips[data.id] = "working";
-          break;
-        case "lead_failed":
-          turn.chips[data.id] = "error";
-          (turn.errors ??= {})[data.id] = data.error;
-          break;
-        case "final_delta":
-          turn.answer += data.text;
-          break;
-        case "done":
-          turn.chips[data.lead] = "done";
-          turn.truncated = data.truncated;
-          break;
-        case "error":
-          turn.error = data.message;
-          break;
-      }
+      handlers[name]?.(data);
       repaint();
     });
   } catch (err) {
     if (err.name !== "AbortError") turn.error = err.message;
   } finally {
     turn.pending = false;
-    for (const id of Object.keys(turn.chips)) {
-      if (turn.chips[id] === "working") turn.chips[id] = turn.answer ? "done" : "idle";
+    turn.ms = performance.now() - started;
+    for (const id of Object.keys(turn.status)) {
+      if (turn.status[id] === "working") turn.status[id] = turn.answer ? "done" : "idle";
     }
-    // The lead's own advisor draft is superseded by its final answer.
-    if (turn.lead) delete turn.drafts[turn.lead];
+    // A model that took over as lead in the balanced path wrote a draft
+    // first; its final answer supersedes it.
+    if (turn.lead && turn.depthUsed !== "deep") delete turn.drafts[turn.lead];
     if (!turn.answer && !turn.error) turn.error = "Sustabdyta.";
     activeRequest = null;
     setBusy(false);
@@ -492,6 +663,11 @@ els.form.addEventListener("submit", (event) => {
 els.newChat.addEventListener("click", () => {
   if (currentChat().turns.length > 0 || activeRequest) openChat(null);
   els.input.focus();
+});
+
+els.depth.addEventListener("change", () => {
+  state.depth = els.depth.value;
+  save();
 });
 
 els.menu.addEventListener("click", () => {
@@ -552,6 +728,16 @@ async function start() {
   }
   labels = Object.fromEntries(config.providers.map((p) => [p.id, p.label]));
   if (!config.modes.some((m) => m.id === state.mode)) state.mode = "chat";
+  if (!config.depths.some((d) => d.id === state.depth)) state.depth = "auto";
+  els.depth.replaceChildren(
+    ...config.depths.map((depth) => {
+      const option = el("option", "", depth.label);
+      option.value = depth.id;
+      return option;
+    }),
+  );
+  els.depth.value = state.depth;
+  renderBudget();
   renderModes();
   renderThread();
   updateSend();

@@ -22,10 +22,10 @@ patikrinta tik su pakaitalais (reikia tikrų raktų).
 
 Reikalinga anksti, nes gilus kelias kainuoja daugiau ir matavimui reikia kainos.
 
-- [ ] Kiekvienos užklausos žetonų (tokens) apskaita iš API atsakymų
-- [ ] Kainų lentelė (`prices.json`), keičiama be kodo; nežinomos kainos rodomos kaip nežinomos, ne spėjamos
-- [ ] Kaina prie kiekvieno atsakymo (iš viso ir pagal modelį)
-- [ ] Mėnesio išlaidų žurnalas serveryje ir riba `MONTHLY_BUDGET_USD`; pasiekus ribą – atsisakoma, artėjant – perspėjama
+- [~] Kiekvienos užklausos žetonų (tokens) apskaita iš API atsakymų
+- [x] Kainų lentelė (`prices.json`), keičiama be kodo; nežinomos kainos rodomos kaip nežinomos, ne spėjamos
+- [x] Kaina prie kiekvieno atsakymo (iš viso ir pagal modelį)
+- [x] Mėnesio išlaidų žurnalas serveryje ir riba `MONTHLY_BUDGET_USD`; pasiekus ribą – atsisakoma, artėjant – perspėjama, o gilaus kelio papildomi žingsniai praleidžiami
 
 ## 2 etapas. Sujungimo kokybė
 
@@ -37,13 +37,13 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 | Įprastas | du juodraščiai → vedantysis rašo atsakymą | 3 |
 | Gilus | 3 nepriklausomi juodraščiai → kryžminė kritika → patikra → vedančiojo sprendimas | iki 8 |
 
-- [ ] Maršrutizatorius: taisyklės aiškiems atvejams, pigus modelis neaiškiems; rankinis pasirinkimas
-- [ ] Nepriklausomi juodraščiai: visi trys atsako savarankiškai, nematydami vienas kito
-- [ ] Kryžminė kritika: kiekvienas modelis tikrina kitų juodraščius (anonimiškai – A, B), žymi klaidas ir nesutarimus
-- [ ] Patikra: skaičiavimai perskaičiuojami, kodui parašomi ir paleidžiami testai tiekėjo izoliuotoje aplinkoje (hosted code execution), ginčytini faktai tikrinami paieška
-- [ ] Vedančiojo sprendimas: galutinis atsakymas + struktūruotas verdiktas (užtikrintumas, nesutarimai, kas patikrinta)
-- [ ] Puslapyje rodoma: eiga pagal etapus, užtikrintumas, nesutarimai, patikros rezultatai
-- [ ] Atsparumas: bet kuris etapas ar modelis gali nepavykti – atsakymas vis tiek pateikiamas, o kas praleista – parodoma
+- [~] Maršrutizatorius: taisyklės aiškiems atvejams, pigus modelis neaiškiems; rankinis pasirinkimas
+- [~] Nepriklausomi juodraščiai: visi trys atsako savarankiškai, nematydami vienas kito
+- [~] Kryžminė kritika: kiekvienas modelis tikrina kitų juodraščius (anonimiškai – A, B), žymi klaidas ir nesutarimus
+- [~] Patikra: skaičiavimai perskaičiuojami, kodui parašomi ir paleidžiami testai tiekėjo izoliuotoje aplinkoje (hosted code execution), ginčytini faktai tikrinami paieška
+- [~] Vedančiojo sprendimas: galutinis atsakymas + struktūruotas verdiktas (užtikrintumas, nesutarimai, kas patikrinta)
+- [x] Puslapyje rodoma: eiga pagal etapus, užtikrintumas, nesutarimai, patikros rezultatai, kaina
+- [x] Atsparumas: bet kuris etapas ar modelis gali nepavykti – atsakymas vis tiek pateikiamas, o kas praleista – parodoma
 
 ## 3 etapas. Matavimas
 
@@ -60,7 +60,7 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [ ] Failų įkėlimas: tekstas, kodas, CSV, PDF
 - [ ] Ilgalaikė atmintis: saugoma serveryje, vartotojas ją mato, gali ištrinti po vieną ar visą, gali išjungti
 - [ ] Paieška su šaltiniais: šaltinių sąrašas prie atsakymo, nurodant, kuris modelis ką rado
-- [ ] Kaina prie atsakymo ir mėnesio likutis puslapyje (žr. 1 etapą)
+- [x] Kaina prie atsakymo ir mėnesio likutis puslapyje (žr. 1 etapą)
 
 ## 5 etapas. Saugumas
 
@@ -80,6 +80,14 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [ ] Vertinimo paleidimas, rezultatai, silpnų vietų taisymas ir pakartotinis matavimas
 
 ## Sprendimai ir jų priežastys
+
+- **Visi vieno atsakymo žingsniai turi tą patį užklausos pradmenį** (sistemos nurodymai + pokalbis),
+  o žingsnio užduotis pridedama gale. Todėl tiekėjai pokalbį ir įkeltus failus gali imti iš
+  talpyklos (cache), ir gilus kelias su ilgu pokalbiu kainuoja gerokai mažiau.
+- **Atsakymai kritikams ir vedančiajam pateikiami raidėmis (A, B, C)**, ne modelių vardais,
+  kad sprendimo nelemtų prekės ženklas. Puslapyje raidės vėl paverčiamos vardais.
+- **Numatytieji modeliai** – stipriausi kiekvieno tiekėjo (gpt-6.2-astra, claude-opus-5-5, grok-4.7);
+  smulkiems darbams (maršrutui, atminčiai) – pigiausi (gpt-6-luna, claude-haiku-5-5, grok-4.3).
 
 - **Kodo paleidimas – tiekėjų izoliuotose aplinkose**, ne šiame serveryje: modelio parašyto kodo
   vykdymas savame serveryje be konteinerių būtų nesaugus.

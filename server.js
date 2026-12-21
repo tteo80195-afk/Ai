@@ -4,10 +4,13 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createProviders, runFusion } from "./src/fusion.js";
-import { MODES, PROVIDER_LABELS } from "./src/modes.js";
+import { createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
+import { DEPTHS, MODES, PROVIDER_LABELS } from "./src/modes.js";
+import { loadPrices } from "./src/cost.js";
+import { createLedger } from "./src/ledger.js";
 
-const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_CONVERSATION_CHARS = 600000;
 
@@ -62,6 +65,9 @@ async function readJson(req) {
 function validateChat(body) {
   if (!body || typeof body !== "object") return "Netinkama užklausa.";
   if (!Object.hasOwn(MODES, body.mode)) return "Nežinomas režimas.";
+  if (body.depth !== undefined && body.depth !== "auto" && !Object.hasOwn(DEPTHS, body.depth)) {
+    return "Nežinomas gylis.";
+  }
   const { messages } = body;
   if (!Array.isArray(messages) || messages.length === 0) return "Nėra žinučių.";
   let chars = 0;
@@ -85,11 +91,18 @@ function validateChat(body) {
 
 export function createServer({
   env = process.env,
-  advisorTimeoutMs,
+  stepTimeoutMs,
   wrongPasswordDelayMs = WRONG_PASSWORD_DELAY_MS,
+  random,
 } = {}) {
   const providers = createProviders(env);
   const password = env.ACCESS_PASSWORD || "";
+  const prices = loadPrices(env.PRICES_FILE || undefined);
+  const limitUsd = Number(env.MONTHLY_BUDGET_USD);
+  const ledger = createLedger({
+    dataDir: env.DATA_DIR || path.join(ROOT_DIR, "data"),
+    limitUsd: Number.isFinite(limitUsd) && limitUsd > 0 ? limitUsd : null,
+  });
 
   function authorized(req) {
     if (!password) return true;
@@ -117,8 +130,10 @@ export function createServer({
     }
   }
 
-  function config() {
+  async function config() {
     return {
+      depths: [{ id: "auto", label: "Auto" }, ...Object.values(DEPTHS).map(({ id, label }) => ({ id, label }))],
+      budget: await ledger.month(),
       modes: Object.values(MODES).map(({ id, label, hint, leadOrder }) => ({
         id,
         label,
@@ -130,6 +145,7 @@ export function createServer({
         label: PROVIDER_LABELS[id],
         configured: Boolean(providers[id]),
         model: providers[id]?.model ?? null,
+        priced: providers[id] ? Boolean(prices.models[providers[id].model]) : null,
       })),
     };
   }
@@ -139,6 +155,13 @@ export function createServer({
     const problem = validateChat(body);
     if (problem) {
       sendJson(res, 400, { error: problem });
+      return;
+    }
+    const month = await ledger.month();
+    if (month.exhausted) {
+      sendJson(res, 402, {
+        error: `Pasiekta šio mėnesio išlaidų riba (${month.limitUsd.toFixed(2)} USD). Ją galima pakeisti kintamuoju MONTHLY_BUDGET_USD.`,
+      });
       return;
     }
 
@@ -160,19 +183,34 @@ export function createServer({
       }
     };
 
+    const calls = [];
     try {
-      await runFusion({
+      await runPipeline({
         providers,
+        prices,
         modeId: body.mode,
+        depth: body.depth ?? "auto",
         messages: body.messages.map(({ role, content }) => ({ role, content })),
         emit,
         signal: controller.signal,
-        advisorTimeoutMs,
+        stepTimeoutMs,
+        budgetLeftUsd: month.remainingUsd,
+        random,
+        calls,
       });
     } catch (err) {
       console.error(err);
       emit("error", { message: "Vidinė serverio klaida." });
     } finally {
+      // Money already spent is recorded even if the reader has gone away.
+      try {
+        if (calls.length) {
+          const cost = summariseCost(calls);
+          emit("cost", { ...cost, month: await ledger.record(cost) });
+        }
+      } catch (err) {
+        console.error(err);
+      }
       clearInterval(heartbeat);
       res.end();
     }
@@ -188,7 +226,7 @@ export function createServer({
           }
           sendJson(res, 401, { error: "Reikalingas slaptažodis." });
         } else if (pathname === "/api/config" && req.method === "GET") {
-          sendJson(res, 200, config());
+          sendJson(res, 200, await config());
         } else if (pathname === "/api/chat" && req.method === "POST") {
           await chat(req, res);
         } else {

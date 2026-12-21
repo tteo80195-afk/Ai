@@ -5,6 +5,7 @@
 //   /openai/v1/responses     OpenAI Responses API (streaming)
 //   /xai/v1/responses        xAI Responses API (streaming)
 import http from "node:http";
+import { STEP_MARK } from "../src/modes.js";
 
 function sse(res, events) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -18,7 +19,52 @@ function pieces(text) {
   return text.match(/.{1,12}/gs) ?? [];
 }
 
-function anthropicEvents(text, stopReason = "end_turn") {
+// The text of the latest user message in either API's request shape.
+export function lastUserText(body) {
+  const { content } = (body.messages ?? body.input).at(-1);
+  if (typeof content === "string") return content;
+  return content.map((part) => part.text ?? "").join("");
+}
+
+// Which pipeline step a request belongs to.
+export function stepOf(body) {
+  if ((body.system ?? body.instructions ?? "").startsWith("You route messages")) return "route";
+  const text = lastUserText(body);
+  const at = text.lastIndexOf(STEP_MARK);
+  if (at === -1) return "plain";
+  const step = text.slice(at + STEP_MARK.length).trim();
+  if (step.startsWith("For this message you are an advisor")) return "advise";
+  if (step.startsWith("Answer the user's latest message yourself")) return "draft";
+  if (step.startsWith("Below are answers")) return "critique";
+  if (step.startsWith("You are the verifier")) return "verify";
+  if (step.includes("You have the candidate answers")) return "decide";
+  if (step.includes("Below are drafts from other models")) return "fuse";
+  return "solo";
+}
+
+const VERDICT = '\n<<<VERDIKTAS>>>\n{"confidence":"high","reason":"Atsakymai sutampa.","disagreements":[]}';
+
+function defaultText(step, name) {
+  switch (step) {
+    case "route":
+      return '{"depth":"balanced","kind":"fact","search":false}';
+    case "advise":
+    case "draft":
+      return `Juodraštis iš ${name}.`;
+    case "critique":
+      return `Kritika iš ${name}.`;
+    case "verify":
+      return 'Tikrinu.\n===PATIKRA===\n[{"claim":"2+2=4","method":"computed","result":"confirmed","detail":"Paleistas kodas.","answers":{"A":"right","B":"wrong"}}]';
+    case "decide":
+    case "fuse":
+      return `Atsakymas iš ${name}.${VERDICT}`;
+    default:
+      return `Atsakymas iš ${name}.`;
+  }
+}
+
+function anthropicEvents(reply, body) {
+  const searched = (body.tools ?? []).some((tool) => tool.name === "web_search");
   return [
     {
       type: "message_start",
@@ -26,45 +72,89 @@ function anthropicEvents(text, stopReason = "end_turn") {
         id: "msg_test",
         type: "message",
         role: "assistant",
-        model: "claude-test",
+        model: body.model,
         content: [],
         stop_reason: null,
         stop_sequence: null,
-        usage: { input_tokens: 1, output_tokens: 0 },
+        usage: { input_tokens: reply.inputTokens, output_tokens: 0 },
       },
     },
-    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-    ...pieces(text).map((piece) => ({
+    ...(searched
+      ? [
+          {
+            type: "content_block_start",
+            index: 0,
+            content_block: {
+              type: "web_search_tool_result",
+              tool_use_id: "srvtoolu_test",
+              content: [{ type: "web_search_result", url: "https://example.com/bendras", title: "Bendras šaltinis" }],
+            },
+          },
+          { type: "content_block_stop", index: 0 },
+        ]
+      : []),
+    { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
+    ...pieces(reply.text).map((piece) => ({
       type: "content_block_delta",
-      index: 0,
+      index: 1,
       delta: { type: "text_delta", text: piece },
     })),
-    { type: "content_block_stop", index: 0 },
+    { type: "content_block_stop", index: 1 },
     {
       type: "message_delta",
-      delta: { stop_reason: stopReason, stop_sequence: null },
-      usage: { output_tokens: 5 },
+      delta: { stop_reason: reply.stopReason ?? "end_turn", stop_sequence: null },
+      usage: {
+        input_tokens: reply.inputTokens,
+        output_tokens: reply.outputTokens,
+        cache_read_input_tokens: reply.cachedTokens,
+        ...(searched ? { server_tool_use: { web_search_requests: 1 } } : {}),
+      },
     },
     { type: "message_stop" },
   ];
 }
 
-function responsesEvents(text) {
+function responsesEvents(reply, body, name) {
+  const searched = (body.tools ?? []).some((tool) => tool.type === "web_search");
+  const response = {
+    id: "resp_test",
+    status: "completed",
+    model: body.model,
+    output: [
+      ...(searched
+        ? [
+            {
+              type: "web_search_call",
+              action: { sources: [{ type: "url", url: "https://example.com/bendras" }, { type: "url", url: `https://example.com/${name}` }] },
+            },
+          ]
+        : []),
+      { type: "message", content: [{ type: "output_text", text: reply.text, annotations: [] }] },
+    ],
+    usage: {
+      input_tokens: reply.inputTokens + reply.cachedTokens,
+      input_tokens_details: { cached_tokens: reply.cachedTokens },
+      output_tokens: reply.outputTokens,
+      ...(reply.costTicks ? { cost_in_usd_ticks: reply.costTicks } : {}),
+    },
+  };
   return [
     { type: "response.created", response: { id: "resp_test", status: "in_progress" } },
-    ...pieces(text).map((piece) => ({
+    ...pieces(reply.text).map((piece) => ({
       type: "response.output_text.delta",
       item_id: "item_test",
       output_index: 0,
       content_index: 0,
       delta: piece,
     })),
-    { type: "response.completed", response: { id: "resp_test", status: "completed" } },
+    { type: "response.completed", response },
   ];
 }
 
-// `behaviour[name]` may be { status } to fail the call, { delayMs } to stall
-// it, { text } to set the reply, or { stopReason } (Anthropic only).
+// `behaviour[name]` describes how that API replies. It is either a rule
+// object or a function (step, body) => rule. A rule may set: text, status
+// (fail with that HTTP status), delayMs, stopReason (Anthropic only),
+// inputTokens, outputTokens, cachedTokens, costTicks (xAI's own cost field).
 export async function startFakeUpstream(behaviour = {}) {
   const requests = { anthropic: [], openai: [], xai: [] };
 
@@ -77,9 +167,11 @@ export async function startFakeUpstream(behaviour = {}) {
       res.writeHead(404).end();
       return;
     }
-    requests[name].push({ url: req.url, headers: req.headers, body });
+    const step = stepOf(body);
+    requests[name].push({ url: req.url, headers: req.headers, body, step });
 
-    const rule = behaviour[name] ?? {};
+    const configured = behaviour[name] ?? {};
+    const rule = (typeof configured === "function" ? configured(step, body) : configured) ?? {};
     if (rule.delayMs) await new Promise((resolve) => setTimeout(resolve, rule.delayMs));
     if (rule.status) {
       res.writeHead(rule.status, { "Content-Type": "application/json" });
@@ -93,11 +185,14 @@ export async function startFakeUpstream(behaviour = {}) {
       return;
     }
 
-    const text = rule.text ?? `Atsakymas iš ${name}.`;
-    sse(
-      res,
-      name === "anthropic" ? anthropicEvents(text, rule.stopReason) : responsesEvents(text),
-    );
+    const reply = {
+      text: defaultText(step, name),
+      inputTokens: 1000,
+      outputTokens: 200,
+      cachedTokens: 0,
+      ...rule,
+    };
+    sse(res, name === "anthropic" ? anthropicEvents(reply, body) : responsesEvents(reply, body, name));
   });
 
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -105,6 +200,7 @@ export async function startFakeUpstream(behaviour = {}) {
 
   return {
     requests,
+    steps: (name) => requests[name].map((request) => request.step),
     env: {
       ANTHROPIC_API_KEY: "test-key",
       ANTHROPIC_BASE_URL: `${base}/anthropic`,

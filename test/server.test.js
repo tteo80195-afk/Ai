@@ -1,13 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, readFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { createServer, startupProblem } from "../server.js";
 import { startFakeUpstream } from "./fake-upstream.js";
 
 async function startApp(t, env) {
-  const server = createServer({ env, wrongPasswordDelayMs: 0 });
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), "trijule-test-"));
+  const server = createServer({ env: { DATA_DIR: dataDir, ...env }, wrongPasswordDelayMs: 0, random: () => 0.999 });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  return `http://127.0.0.1:${server.address().port}`;
+  const url = `http://127.0.0.1:${server.address().port}`;
+  return Object.assign(url, { dataDir });
+}
+
+async function readEvents(response) {
+  return (await response.text())
+    .split("\n\n")
+    .filter((block) => block.startsWith("event: "))
+    .map((block) => {
+      const [first, second] = block.split("\n");
+      return { name: first.slice(7), data: JSON.parse(second.slice(6)) };
+    });
 }
 
 function post(url, body, headers = {}) {
@@ -48,31 +63,52 @@ test("serves the page and reports which models are connected", async (t) => {
   );
 });
 
-test("streams a fused answer as server-sent events", async (t) => {
+test("streams a fused answer with its cost and records it in the month's ledger", async (t) => {
   const upstream = await startFakeUpstream();
   t.after(upstream.close);
-  const url = await startApp(t, upstream.env);
+  const url = await startApp(t, { ...upstream.env, MONTHLY_BUDGET_USD: "5" });
 
   const response = await post(url, {
     mode: "code",
+    depth: "balanced",
     messages: [{ role: "user", content: "Parašyk funkciją" }],
   });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /text\/event-stream/);
 
-  const events = (await response.text())
-    .split("\n\n")
-    .filter((block) => block.startsWith("event: "))
-    .map((block) => {
-      const [first, second] = block.split("\n");
-      return { name: first.slice(7), data: JSON.parse(second.slice(6)) };
-    });
-  const answer = events
-    .filter((e) => e.name === "final_delta")
-    .map((e) => e.data.text)
-    .join("");
+  const events = await readEvents(response);
+  const answer = events.filter((e) => e.name === "final_delta").map((e) => e.data.text).join("");
   assert.equal(answer, "Atsakymas iš anthropic.");
-  assert.deepEqual(events.at(-1), { name: "done", data: { lead: "claude", truncated: false } });
+  assert.deepEqual(events.find((e) => e.name === "done").data, { lead: "claude", depth: "balanced", truncated: false });
+
+  // 3 calls of 1000 in + 200 out: opus 0.008, astra 0.016, grok 0.0032
+  const cost = events.at(-1);
+  assert.equal(cost.name, "cost");
+  assert.equal(cost.data.calls, 3);
+  assert.ok(Math.abs(cost.data.usd - 0.0272) < 1e-9);
+  assert.ok(Math.abs(cost.data.month.spentUsd - 0.0272) < 1e-9);
+  assert.equal(cost.data.month.limitUsd, 5);
+
+  const ledger = JSON.parse(await readFile(path.join(url.dataDir, "ledger.json"), "utf8"));
+  const [month] = Object.values(ledger.months);
+  assert.equal(month.requests, 1);
+  const config = await (await fetch(`${url}/api/config`)).json();
+  assert.ok(Math.abs(config.budget.remainingUsd - (5 - 0.0272)) < 1e-9);
+});
+
+test("refuses new questions once the month's limit is reached", async (t) => {
+  const upstream = await startFakeUpstream();
+  t.after(upstream.close);
+  const url = await startApp(t, { ...upstream.env, MONTHLY_BUDGET_USD: "0.02" });
+  const ask = () => post(url, { mode: "chat", depth: "balanced", messages: [{ role: "user", content: "Klausimas" }] });
+
+  const first = await ask();
+  assert.equal(first.status, 200);
+  await first.text(); // the cost is recorded when the answer ends
+  const refused = await ask();
+  assert.equal(refused.status, 402);
+  assert.match((await refused.json()).error, /išlaidų riba \(0\.02 USD\)/);
+  assert.equal(upstream.requests.openai.length, 1);
 });
 
 test("rejects malformed requests", async (t) => {
@@ -85,6 +121,7 @@ test("rejects malformed requests", async (t) => {
     { mode: "chat", messages: [{ role: "user", content: "  " }] },
     { mode: "chat", messages: [{ role: "assistant", content: "x" }] },
     { mode: "constructor", messages: [{ role: "user", content: "x" }] },
+    { mode: "chat", depth: "bottomless", messages: [{ role: "user", content: "x" }] },
   ];
   for (const body of cases) {
     const response = await post(url, body);
