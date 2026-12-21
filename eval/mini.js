@@ -133,12 +133,16 @@ export function createMiniEval({ getProviders, prices, ledger, resultsDir, tasks
       // Spending is written to the ledger as it happens, so that closing the
       // window in the middle of a run does not lose it.
       let recorded = 0;
-      const record = async (spent) => {
+      let recording = Promise.resolve();
+      const record = (spent) => {
         const delta = spent - recorded;
         if (delta > 0) {
           recorded = spent;
-          await ledger.record({ usd: delta }).catch(() => {});
+          recording = recording
+            .then(() => ledger.record({ usd: delta }))
+            .catch((err) => console.error(`Nepavyko įrašyti matavimo išlaidų: ${err.message}`));
         }
+        return recording;
       };
       try {
         let selected = pickMiniTasks(await tasks());

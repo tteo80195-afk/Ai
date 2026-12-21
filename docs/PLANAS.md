@@ -76,7 +76,7 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 ## 5a etapas. Paleidimas Windows kompiuteryje be komandinės eilutės
 
-- [~] `paleisti.bat`: tikrina Node, įdiegia priklausomybes, paleidžia serverį, atidaro naršyklę (parašytas ir peržiūrėtas; tikrame Windows neišbandytas)
+- [x] `paleisti.bat`: tikrina Node, įdiegia priklausomybes, paleidžia serverį, atidaro naršyklę. Išbandytas tikrame Windows (GitHub Actions, Windows Server 2025, Node 24): pats įdiegė dalis, paleido serverį, nustatymų puslapis atsakė, lietuviškos raidės lange rodomos teisingai. Su įprastu Windows 10/11 namų kompiuteriu ir naršyklės atidarymu neišbandyta
 - [x] Nustatymų puslapis, pasiekiamas tik iš to paties kompiuterio: trys raktų laukai, „Tikrinti“ su lietuvišku paaiškinimu, nuorodos į tiekėjų puslapius; raktai rašomi tik į vietinį `.env` ir daugiau nerodomi
 - [x] Veikia su vienu, dviem ar trimis raktais
 - [x] „Mažas matavimas“: 20 užduočių, 3 USD riba prieš kiekvieną užklausą, didžiausia galima kaina parodoma iš anksto, ataskaita su įspėjimu apie mažą rinkinį

@@ -74,7 +74,9 @@ o kas praleista – parodoma.
 Kol juodas langas atidarytas, Trijulė veikia; jį uždarius – sustoja.
 Išsamiau, žingsnis po žingsnio – [docs/PIRMAS-PALEIDIMAS.md](docs/PIRMAS-PALEIDIMAS.md).
 
-`paleisti.bat` rašytas ir peržiūrėtas, bet tikrame Windows kompiuteryje dar neišbandytas.
+`paleisti.bat` automatiškai tikrinamas tikrame Windows (GitHub Actions, Windows Server 2025):
+ten jis pats įdiegia dalis ir paleidžia serverį. Namų kompiuteryje su Windows 10 ar 11 ir
+naršyklės atidarymu jis dar neišbandytas.
 
 ### Kitur
 
