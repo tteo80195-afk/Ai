@@ -48,9 +48,9 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 ## 3 etapas. Matavimas
 
 - [ ] Užduočių rinkinys: ≥ 60 užduočių lietuviškai ir angliškai – logika, matematika, kodas, faktai, rašymas (+ atsparumas paslėptiems nurodymams)
-- [ ] Vertinimas: tikslūs tikrintuvai (skaičius, pasirinkimas, raktiniai faktai), kodui – paslėpti testai izoliuotame procese, rašymui – aklas kelių modelių vertinimas pagal rubriką
-- [ ] Skriptas `npm run eval`: Trijulė (kiekvienas gylis) prieš kiekvieną modelį atskirai – kokybė, laikas, kaina
-- [ ] Ataskaita su pasikliautinaisiais intervalais ir poriniu palyginimu; išvada „stipresnė“ rašoma tik tada, kai skirtumas statistiškai patikimas
+- [x] Vertinimas: tikslūs tikrintuvai (skaičius, pasirinkimas, raktiniai faktai), kodui – paslėpti testai izoliuotame procese, rašymui – aklas kelių modelių vertinimas pagal rubriką
+- [x] Skriptas `npm run eval`: Trijulė (kiekvienas gylis) prieš kiekvieną modelį atskirai – kokybė, laikas, kaina; išlaidų riba `--max-usd`
+- [x] Ataskaita su pasikliautinaisiais intervalais ir poriniu palyginimu; išvada „stipresnė“ rašoma tik tada, kai skirtumas statistiškai patikimas prieš kiekvieną modelį ir bendrų užduočių ≥ 30
 - [ ] Paleidimas su pakaitalais (aiškiai pažymėtas kaip *ne rezultatai*) – įrodo tik, kad matavimo grandinė veikia
 - [ ] **Laukia raktų:** tikras paleidimas ir rezultatų paskelbimas `docs/REZULTATAI.md`
 

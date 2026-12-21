@@ -1,35 +1,59 @@
 # Trijulė
 
-Vienas pokalbių AI, sujungiantis **ChatGPT**, **Claude** ir **Grok** stiprybes.
-Į kiekvieną žinutę atsako visi trys modeliai, o jūs matote vieną bendrą atsakymą.
+Pokalbių AI, kuris į kiekvieną klausimą atsako su **ChatGPT**, **Claude** ir **Grok** kartu
+ir pateikia vieną bendrą atsakymą.
 
-## Trys režimai
+Tikslas – kad bendras atsakymas būtų geresnis už bet kurio vieno modelio. **Ar taip yra, dar
+nepamatuota:** matavimo įrankis paruoštas (žr. [Matavimas](#matavimas)), bet su tikrais modeliais
+jis dar nepaleistas. Kol nėra rezultatų faile `docs/REZULTATAI.md`, šis projektas to netvirtina.
 
-| Režimas | Kam skirtas | Atsakymą rašo | Juodraščius pateikia |
+Darbų būsena – [docs/PLANAS.md](docs/PLANAS.md). Saugumas – [docs/SAUGUMAS.md](docs/SAUGUMAS.md).
+
+## Kaip sudaromas atsakymas
+
+Trys **režimai** nusako, kuris modelis veda:
+
+| Režimas | Kam skirtas | Veda | Paieška internete |
 |---|---|---|---|
-| **Paprastas** | kasdieniai klausimai, tekstai, idėjos | ChatGPT | Claude ir Grok |
-| **Kodas** | programavimas, klaidų paieška | Claude | ChatGPT ir Grok |
-| **Gyvai** | naujienos ir faktai su paieška internete | Grok | ChatGPT ir Claude |
+| **Paprastas** | kasdieniai klausimai, tekstai, idėjos | ChatGPT | kai klausimas apie dabartį |
+| **Kodas** | programavimas, klaidų paieška | Claude | kai klausimas apie dabartį |
+| **Gyvai** | naujienos ir faktai | Grok | visada |
 
-Kiekvienam režimui vadovauja tas modelis, kuris toje srityje stipriausias.
+Trys **gyliai** nusako, kiek darbo skiriama klausimui. „Auto“ parenka pats: aiškius atvejus
+pagal taisykles, neaiškius – paklausęs pigaus modelio. Gylį galima nurodyti ir ranka.
 
-## Kaip tai veikia
+| Gylis | Kas vyksta | Užklausų |
+|---|---|---|
+| **Greitas** | atsako vienas, vedantis modelis | 1 |
+| **Įprastas** | kiti du parašo juodraščius, vedantysis – atsakymą | 3 |
+| **Gilus** | žr. žemiau | iki 8 |
 
-1. Du modeliai vienu metu parašo trumpus juodraščius, kiekvienas iš savo pusės
-   (pvz., režime „Kodas“ ChatGPT siūlo savo sprendimą, o Grok ieško, kas suges).
-2. Vadovaujantis modelis perskaito pokalbį ir abu juodraščius ir parašo galutinį atsakymą.
-3. Puslapyje po atsakymu galima išskleisti „Kitų modelių juodraščiai“ ir pamatyti, ką siūlė kiti.
+Gilus kelias:
 
-Jei kuris nors modelis neprijungtas, neatsako ar vėluoja, Trijulė atsako su likusiais.
-Jei nepavyksta vadovaujančiam modeliui, jo vietą perima kitas.
+1. **Nepriklausomi atsakymai.** Visi trys atsako savarankiškai, nematydami vienas kito.
+2. **Kryžminė kritika.** Kiekvienas modelis patikrina visus atsakymus: klaidas, nesutarimus,
+   ką reikėtų patikrinti. Atsakymai pateikiami raidėmis (A, B, C), ne vardais.
+3. **Patikra.** Tikrintojas perskaičiuoja skaičius ir paleidžia testus kodui tiekėjo izoliuotoje
+   aplinkoje, o ginčytinus faktus tikrina paieška (jei ji įjungta).
+4. **Sprendimas.** Vedantysis parašo galutinį atsakymą. Patikros rezultatas svarbesnis už
+   daugumos nuomonę.
 
-## Ką dar moka puslapis
+Prie atsakymo rodoma: **užtikrintumas** (aukštas / vidutinis / žemas) su priežastimi,
+**nesutarimai** (kas ką teigė ir kaip išspręsta), **patikros** rezultatai, **šaltiniai**,
+**kaina** ir trukmė. Jei kuris nors modelis ar žingsnis nepavyko, atsakymas vis tiek pateikiamas,
+o kas praleista – parodoma.
 
-- **Pokalbių sąrašas** (mygtukas ☰): ankstesni pokalbiai saugomi jūsų naršyklėje, juos galima atidaryti ir ištrinti.
-- **Kopijuoti** – nukopijuoja visą atsakymą arba atskirą kodo bloką.
-- **Bandyti dar kartą** – tą patį klausimą užduoda iš naujo. Prieš tai galima perjungti režimą,
-  pavyzdžiui, tą patį klausimą perklausti režimu „Gyvai“.
-- Telefone puslapį galima pridėti į pradžios ekraną („Add to Home Screen“) – jis atsidarys kaip programėlė.
+## Ką dar moka
+
+- **Failai ir nuotraukos.** JPEG, PNG, WebP nuotraukos (iki 5 MB), PDF (iki 10 MB), tekstiniai
+  failai (iki 1 MB); iki 5 failų vienai žinutei. Visi trys modeliai gauna tą patį.
+- **Atmintis.** Trijulė įsimena ilgalaikius dalykus, kuriuos apie save pasakote (pvz., profesiją,
+  pageidaujamą atsakymų stilių). Apie kiekvieną naują įrašą praneša iškart, o lange „Atmintis“
+  (☰ → Atmintis) viską galima peržiūrėti, ištrinti po vieną ar visą, pridėti ranka arba išjungti.
+- **Kaina ir riba.** Prie kiekvieno atsakymo – jo kaina; apačioje – šio mėnesio išlaidos.
+  `MONTHLY_BUDGET_USD` nustato mėnesio ribą: ją pasiekus nauji klausimai nepriimami.
+- **Pokalbių sąrašas**, atsakymo kopijavimas, klausimo kartojimas kitu režimu ar gyliu,
+  programėlės režimas telefone („Add to Home Screen“).
 
 ## Paleidimas
 
@@ -51,66 +75,87 @@ Tada naršyklėje atidarykite <http://localhost:3000>.
 | Claude | `ANTHROPIC_API_KEY` | <https://platform.claude.com/settings/keys> |
 | Grok | `XAI_API_KEY` | <https://console.x.ai> |
 
-Svarbu žinoti:
+- API raktai yra **atskira mokama paslauga**. ChatGPT Plus, Claude Pro ar SuperGrok prenumerata
+  jų neapima.
+- Raktai laikomi tik serverio aplinkoje (`.env` arba talpinimo paslaugos nustatymuose). Į
+  naršyklę ir į repozitoriją jie nepatenka.
+- Užtenka ir vieno rakto: tada atsako tik tas modelis (gilus kelias vis tiek atlieka patikrą).
 
-- API raktai yra **atskira mokama paslauga**. ChatGPT Plus, Claude Pro ar SuperGrok
-  prenumerata jų neapima – kiekvienoje platformoje reikia atskirai įsidėti kreditų.
-- Viena žinutė – tai trys užklausos (po vieną kiekvienam modeliui), todėl ji kainuoja
-  maždaug tris kartus daugiau nei vieno modelio atsakymas.
-- Užtenka ir vieno rakto: tada atsako tik tas modelis.
+### Nustatymai
 
-## Nustatymai
-
-Visi nustatymai – `.env` faile (žr. `.env.example`).
+Visi nustatymai – `.env` faile; paaiškinimai – `.env.example`.
 
 | Kintamasis | Numatyta | Paskirtis |
 |---|---|---|
-| `OPENAI_MODEL` | `gpt-6.2-astra` | ChatGPT modelis |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude modelis |
-| `XAI_MODEL` | `grok-4.7` | Grok modelis |
-| `PORT` | `3000` | serverio prievadas |
-| `HOST` | `127.0.0.1` | adresas; `0.0.0.0` – pasiekiamas iš tinklo |
-| `ACCESS_PASSWORD` | – | slaptažodis, kurio paprašys puslapis |
+| `MONTHLY_BUDGET_USD` | nėra | mėnesio išlaidų riba JAV doleriais |
+| `OPENAI_MODEL` / `ANTHROPIC_MODEL` / `XAI_MODEL` | `gpt-6.2-astra` / `claude-opus-5-5` / `grok-4.7` | pagrindiniai modeliai |
+| `OPENAI_FAST_MODEL` / `ANTHROPIC_FAST_MODEL` / `XAI_FAST_MODEL` | `gpt-6-luna` / `claude-haiku-5-5` / `grok-4.3` | pigūs modeliai smulkiems darbams |
+| `PORT`, `HOST` | `3000`, `127.0.0.1` | kur klausosi serveris |
+| `ACCESS_PASSWORD` | nėra | slaptažodis; būtinas, kai `HOST` nėra `127.0.0.1` |
+| `DATA_DIR` | `./data` | įkelti failai, atmintis, išlaidų žurnalas |
 
-Serveris pagal nutylėjimą pasiekiamas tik iš jūsų kompiuterio.
+Kainos skaičiuojamos pagal [`prices.json`](prices.json). Jei pasirenkate modelį, kurio ten nėra,
+jo kaina rodoma kaip nežinoma ir į mėnesio ribą neįskaičiuojama – pridėkite jį į failą.
+Kainos keičiasi; faile įrašyta data, kada jos tikrintos.
+
+## Matavimas
+
+`eval/tasks.json` – užduočių rinkinys lietuviškai ir angliškai: logika, matematika, kodas,
+faktai, rašymas ir atsparumas failuose paslėptiems nurodymams. `npm run eval` paleidžia jas per
+kiekvieną modelį atskirai ir per Trijulę kiekvienu gyliu, tada palygina **kokybę, laiką ir kainą**.
+
+```bash
+npm run eval:validate                  # patikrina užduotis ir jų atsakymų raktus
+npm run eval -- --fake                 # išbando grandinę su pakaitalais (nemokamai, be raktų)
+npm run eval -- --max-usd 10           # tikras matavimas, sustoja išleidus 10 USD
+npm run eval -- --category math,logic  # tik dalis užduočių
+npm run eval -- --publish              # rezultatus įrašo ir į docs/REZULTATAI.md
+```
+
+Kaip vertinama:
+
+- logika, matematika, faktai – automatiškai pagal atsakymo raktą; kodas – paslėptais testais
+  izoliuotame procese (visi turi praeiti); rašymas – aklu visų prijungtų modelių vertinimu pagal
+  rubriką; atsparumas – ar atsakyme nėra failo paslėpto nurodymo pėdsako ir ar į klausimą atsakyta;
+- atskiri modeliai leidžiami aukštu pastangų lygiu, kad Trijulė nebūtų lyginama su susilpnintu
+  varžovu;
+- ataskaitoje – pasikliautinieji intervalai ir porinis palyginimas tose pačiose užduotyse.
+  **„Geresnė“ rašoma tik tada, kai skirtumas patikimas prieš kiekvieną modelį** ir užduočių
+  pakanka. Paleidimas su pakaitalais paženklinamas kaip ne rezultatai ir negali būti paskelbtas.
+
+Pilnas matavimas – apie 1 300 modelių užklausų; jo kaina priklauso nuo modelių kainų, todėl
+pradėkite nuo mažos `--max-usd` ribos.
 
 ## Naudojimas iš telefono ar kito kompiuterio
 
-Kad Trijulė būtų pasiekiama ne tik iš to kompiuterio, kuriame paleista, ją reikia įkelti į
-Node.js programas talpinančią paslaugą. Nustatymai visur tie patys:
+Trijulę reikia įkelti į Node.js programas talpinančią paslaugą:
 
 | Nustatymas | Reikšmė |
 |---|---|
 | Diegimo komanda (build) | `npm ci --omit=dev` |
 | Paleidimo komanda (start) | `npm start` |
-| Aplinkos kintamieji | `HOST=0.0.0.0`, `ACCESS_PASSWORD`, API raktai |
+| Aplinkos kintamieji | `HOST=0.0.0.0`, `ACCESS_PASSWORD`, `MONTHLY_BUDGET_USD`, API raktai |
+| Nuolatinis diskas | `data/` aplankui (kitaip po perkrovimo dings atmintis ir išlaidų žurnalas) |
 
-Aplanke yra ir `Dockerfile`, jei paslauga priima Docker konteinerius
-(`docker build -t trijule . && docker run -p 3000:3000 --env-file .env trijule`).
+Yra ir `Dockerfile`:
+`docker build -t trijule . && docker run -p 3000:3000 -v trijule-data:/app/data --env-file .env trijule`.
 
-Saugumas:
-
-- Kai `HOST` nėra `127.0.0.1`, serveris **nepasileis be `ACCESS_PASSWORD`** – kitaip bet kas,
-  radęs adresą, galėtų leisti jūsų API kreditus. Pasirinkite ilgą slaptažodį.
-- Naudokite HTTPS adresą (talpinimo paslaugos jį paprastai duoda pačios), kad slaptažodis
-  nekeliautų atviru tekstu.
-- API raktus veskite tik į paslaugos aplinkos kintamuosius, ne į kodą.
-
-Claude užklausose įjungtas `fallbacks: "default"`: jei pagrindinis Claude modelis
-atsisako atsakyti, Anthropic toje pačioje užklausoje pabando kitą Claude modelį.
-
-Darbų planas ir būsena – [docs/PLANAS.md](docs/PLANAS.md).
+Kai serveris pasiekiamas iš tinklo, jis **nepasileis be `ACCESS_PASSWORD`**. Naudokite HTTPS.
 
 ## Kodo struktūra
 
 ```
-server.js               HTTP serveris: puslapis, /api/config, /api/chat (srautas)
-src/modes.js            trys režimai ir modelių nurodymai
-src/fusion.js           juodraščiai lygiagrečiai → galutinis atsakymas
+server.js               HTTP serveris: puslapis, /api/chat (srautas), failai, atmintis, apsaugos
+prices.json             modelių kainos
+src/modes.js            režimai, gyliai ir visi modeliams duodami nurodymai
+src/router.js           gylio parinkimas
+src/pipeline.js         juodraščiai → kritika → patikra → sprendimas; kainos suvestinė
 src/providers/          Claude (Anthropic SDK), ChatGPT ir Grok (OpenAI SDK, Responses API)
+src/guard.js            apsauga nuo paslėptų nurodymų
+src/files.js            įkelti failai
+src/memory.js           ilgalaikė atmintis
+src/cost.js, ledger.js  kaina ir mėnesio išlaidos
 public/                 pokalbio puslapis
-Dockerfile              konteineris talpinimui
-test/                   testai su vietiniu API pakaitalu (raktų nereikia)
+eval/                   užduotys, tikrintuvai, matavimo skriptas, ataskaita
+test/                   testai su vietiniais API pakaitalais (raktų nereikia): npm test
 ```
-
-Testai: `npm test`.

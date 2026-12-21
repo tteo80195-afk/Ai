@@ -31,6 +31,7 @@ export function stepOf(body) {
   const system = body.system ?? body.instructions ?? "";
   if (system.startsWith("You route messages")) return "route";
   if (system.startsWith("You maintain a short list of notes")) return "memory";
+  if (system.startsWith("You grade one piece of writing")) return "judge";
   const text = lastUserText(body);
   const at = text.lastIndexOf(STEP_MARK);
   if (at === -1) return "plain";
@@ -52,6 +53,8 @@ function defaultText(step, name) {
       return '{"depth":"balanced","kind":"fact","search":false}';
     case "memory":
       return '{"add":[]}';
+    case "judge":
+      return '{"scores":[5,5,5]}';
     case "advise":
     case "draft":
       return `Juodraštis iš ${name}.`;

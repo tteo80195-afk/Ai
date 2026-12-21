@@ -187,7 +187,7 @@ export async function runPipeline({
   memory = [],
   emit,
   signal,
-  stepTimeoutMs = 180000,
+  stepTimeoutMs = 300000,
   routerTimeoutMs = 10000,
   budgetLeftUsd = null,
   random = Math.random,

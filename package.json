@@ -9,7 +9,9 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "eval": "node --env-file-if-exists=.env eval/run.js",
+    "eval:validate": "node eval/validate.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

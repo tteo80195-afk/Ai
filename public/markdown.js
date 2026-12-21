@@ -7,8 +7,14 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
 }
 
+// A link whose text is not its address also shows where it really leads, so
+// that text planted in a web page or a file cannot dress up one site as
+// another.
 function link(url, label) {
-  return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  const anchor = `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(url)?.[1];
+  if (!host || label.toLowerCase().includes(host.toLowerCase())) return anchor;
+  return `${anchor}<span class="host"> (${host})</span>`;
 }
 
 function inline(source) {
@@ -19,6 +25,12 @@ function inline(source) {
     return `\u0000${spans.length - 1}\u0000`;
   });
   text = escapeHtml(text);
+  // Numbered citations, written by Grok as [[1]](url).
+  text = text.replace(/\[\[(\d+)\]\]\((https?:\/\/[^\s)]+)\)/g, (_, number, url) => {
+    const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(url)?.[1] ?? "";
+    spans.push(`<a class="cite" href="${url}" title="${host}" target="_blank" rel="noopener noreferrer">[${number}]</a>`);
+    return `\u0000${spans.length - 1}\u0000`;
+  });
   text = text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, (_, label, url) => {
     spans.push(link(url, label));
     return `\u0000${spans.length - 1}\u0000`;
