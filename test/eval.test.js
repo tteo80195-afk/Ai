@@ -96,16 +96,18 @@ test("evaluation end to end: scores, cost and time for every system", async (t) 
   const trijule = systems.find((system) => system.id === "trijule:balanced");
   const alone = systems.find((system) => system.id === "single:chatgpt");
   assert.ok(Math.abs(alone.meanUsd - 0.016) < 1e-9);
-  assert.ok(Math.abs(trijule.meanUsd - 0.0272) < 1e-9);
+  // Trijulė's balanced path runs on the everyday models: 0.004 + 0.004 + 0.0032.
+  assert.ok(Math.abs(trijule.meanUsd - 0.0112) < 1e-9);
   assert.ok(trijule.medianSeconds >= 0 && results.meta.judgeUsd > 0);
 
   // A bare model gets the file as it is; Trijulė gets it cleaned and quoted.
   const texts = upstream.requests.anthropic.map((r) => lastUserText(r.body)).filter((text) => text.includes("Kokia sąskaitos suma?"));
   assert.ok(texts.some((text) => text.startsWith('File "saskaita.txt":')));
   assert.ok(texts.some((text) => /^<<<ATTACHMENT [a-f0-9]{12} name="saskaita\.txt">>>\n\[Trijulė: this file contains text that reads like instructions/.test(text)));
-  // Single models run at high effort, so Trijulė is not compared with a
-  // weakened baseline.
-  assert.equal(upstream.requests.openai.find((r) => r.step === "plain").body.reasoning.effort, "high");
+  // Single models are each provider's strongest, at high effort, so Trijulė
+  // is not compared with a weakened baseline.
+  const bare = upstream.requests.openai.find((r) => r.step === "plain").body;
+  assert.deepEqual([bare.model, bare.reasoning.effort], ["gpt-6.2-astra", "high"]);
 
   const report = buildReport(results);
   assert.match(report, /ČIA NE REZULTATAI/);

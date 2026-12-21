@@ -1,7 +1,7 @@
 // Claude, through the official Anthropic SDK.
 import Anthropic from "@anthropic-ai/sdk";
 import { emptyUsage } from "../cost.js";
-import { ProviderError } from "./errors.js";
+import { ProviderError, classify, wording } from "./errors.js";
 
 // Models that can hand a declined request to another Claude model inside the
 // same call (the `fallbacks` request parameter).
@@ -17,30 +17,18 @@ const SERVER_FALLBACK_MODELS = new Set([
 // how often.
 const MAX_CONTINUATIONS = 5;
 
-function describe(err) {
+function describe(err, model) {
   if (err instanceof ProviderError) return err;
-  if (err instanceof Anthropic.AuthenticationError) {
-    return new ProviderError("neteisingas API raktas (ANTHROPIC_API_KEY)");
-  }
-  if (err instanceof Anthropic.PermissionDeniedError) {
-    return new ProviderError("raktas neturi teisės naudoti šio modelio");
-  }
-  if (err instanceof Anthropic.NotFoundError) {
-    return new ProviderError("modelis nerastas – patikrinkite ANTHROPIC_MODEL");
-  }
-  if (err instanceof Anthropic.RateLimitError) {
-    return new ProviderError("viršytas užklausų limitas, pabandykite vėliau");
-  }
-  if (err instanceof Anthropic.APIUserAbortError) {
-    return new ProviderError("nutraukta");
-  }
-  if (err instanceof Anthropic.APIConnectionError) {
-    return new ProviderError("nepavyko prisijungti prie Anthropic API");
-  }
-  if (err instanceof Anthropic.APIError) {
-    return new ProviderError(`API klaida ${err.status ?? ""}: ${err.message}`);
-  }
-  return new ProviderError(err?.message ?? String(err));
+  if (!(err instanceof Anthropic.APIError)) return new ProviderError(err?.message ?? String(err));
+  const message = err.error?.error?.message ?? err.message;
+  const kind = classify({
+    status: err.status,
+    code: err.error?.error?.type,
+    message,
+    aborted: err instanceof Anthropic.APIUserAbortError,
+    unreachable: err instanceof Anthropic.APIConnectionError,
+  });
+  return new ProviderError(wording(kind, { keyName: "ANTHROPIC_API_KEY", modelVar: `modelio pavadinimą „${model}“`, status: err.status, message }), kind);
 }
 
 function toBlocks(content) {
@@ -80,18 +68,21 @@ export function createClaude(env) {
     authToken,
     baseURL: env.ANTHROPIC_BASE_URL || undefined,
   });
+  // fast: small jobs. main: everyday answers. deep: the deep path, where
+  // the strongest model is worth its price.
   const models = {
-    main: env.ANTHROPIC_MODEL || "claude-opus-5-5",
     fast: env.ANTHROPIC_FAST_MODEL || "claude-haiku-5-5",
+    main: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+    deep: env.ANTHROPIC_DEEP_MODEL || "claude-opus-5-5",
   };
 
   return {
     id: "claude",
     model: models.main,
-    fastModel: models.fast,
+    models,
     supports: { images: true, pdf: true, codeExecution: true },
 
-    async run({ system, messages, tools = {}, effort = "medium", tier = "main", signal, onText }) {
+    async run({ system, messages, tools = {}, effort = "medium", tier = "main", maxOutputTokens = 64000, signal, onText }) {
       const model = models[tier];
       /** @type {Anthropic.Beta.BetaMessageParam[]} */
       const conversation = messages.map(({ role, content }) => ({ role, content: toBlocks(content) }));
@@ -109,7 +100,7 @@ export function createClaude(env) {
           const stream = client.beta.messages.stream(
             {
               model,
-              max_tokens: 64000,
+              max_tokens: maxOutputTokens,
               system,
               messages: conversation,
               thinking: { type: "adaptive" },
@@ -149,13 +140,13 @@ export function createClaude(env) {
             continue;
           }
           if (message.stop_reason === "refusal") {
-            throw new ProviderError("modelis atsisakė atsakyti į šią užklausą");
+            throw new ProviderError("modelis atsisakė atsakyti į šią užklausą", "refused");
           }
           return { text, truncated: message.stop_reason === "max_tokens", model: servedBy, usage, sources };
         }
         return { text, truncated: true, model: servedBy, usage, sources };
       } catch (err) {
-        throw describe(err);
+        throw describe(err, model);
       }
     },
   };

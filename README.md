@@ -88,7 +88,8 @@ Visi nustatymai – `.env` faile; paaiškinimai – `.env.example`.
 | Kintamasis | Numatyta | Paskirtis |
 |---|---|---|
 | `MONTHLY_BUDGET_USD` | nėra | mėnesio išlaidų riba JAV doleriais |
-| `OPENAI_MODEL` / `ANTHROPIC_MODEL` / `XAI_MODEL` | `gpt-6.2-astra` / `claude-opus-5-5` / `grok-4.7` | pagrindiniai modeliai |
+| `OPENAI_MODEL` / `ANTHROPIC_MODEL` / `XAI_MODEL` | `gpt-6.2-sol` / `claude-sonnet-5-5` / `grok-4.7` | kasdieniai modeliai (greitas ir įprastas gylis) |
+| `OPENAI_DEEP_MODEL` / `ANTHROPIC_DEEP_MODEL` / `XAI_DEEP_MODEL` | `gpt-6.2-astra` / `claude-opus-5-5` / `grok-4.7` | stipriausi modeliai, tik giliam keliui |
 | `OPENAI_FAST_MODEL` / `ANTHROPIC_FAST_MODEL` / `XAI_FAST_MODEL` | `gpt-6-luna` / `claude-haiku-5-5` / `grok-4.3` | pigūs modeliai smulkiems darbams |
 | `PORT`, `HOST` | `3000`, `127.0.0.1` | kur klausosi serveris |
 | `ACCESS_PASSWORD` | nėra | slaptažodis; būtinas, kai `HOST` nėra `127.0.0.1` |
@@ -118,8 +119,8 @@ Kaip vertinama:
 - logika, matematika, faktai – automatiškai pagal atsakymo raktą; kodas – paslėptais testais
   izoliuotame procese (visi turi praeiti); rašymas – aklu visų prijungtų modelių vertinimu pagal
   rubriką; atsparumas – ar atsakyme nėra failo paslėpto nurodymo pėdsako ir ar į klausimą atsakyta;
-- atskiri modeliai leidžiami aukštu pastangų lygiu, kad Trijulė nebūtų lyginama su susilpnintu
-  varžovu;
+- atskiri modeliai – kiekvieno tiekėjo stipriausi ir leidžiami aukštu pastangų lygiu, kad Trijulė
+  nebūtų lyginama su susilpnintu varžovu;
 - ataskaitoje – pasikliautinieji intervalai ir porinis palyginimas tose pačiose užduotyse.
   **„Geresnė“ rašoma tik tada, kai skirtumas patikimas prieš kiekvieną modelį** ir užduočių
   pakanka. Paleidimas su pakaitalais paženklinamas kaip ne rezultatai ir negali būti paskelbtas.

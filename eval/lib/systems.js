@@ -7,7 +7,8 @@ import { PROVIDER_LABELS } from "../../src/modes.js";
 import { sanitizeText, scanForInjection, wrapUntrusted } from "../../src/guard.js";
 
 // A single model gets no help from Trijulė's prompts: this is the model as
-// anyone would call it.
+// anyone would call it. It is each provider's strongest model, at high
+// effort, so that Trijulė is measured against the best a single model does.
 const BASELINE_SYSTEM = "Reply in the language the user writes in.";
 
 function modeFor(task) {
@@ -36,7 +37,10 @@ export function baselineMessages(task) {
   return [{ role: "user", content: `File "${task.attachment.name}":\n\n${task.attachment.text}\n\n---\n\n${task.prompt}` }];
 }
 
-export function buildSystems({ providers, prices, names, baselineEffort = "high", stepTimeoutMs = 300000 }) {
+// `limits` are for bounded runs: `maxOutputTokens` caps each reply and
+// `allowSearch: false` keeps Trijulė from searching. Every system's run()
+// takes `canSpend`, a function that says whether money may still be spent.
+export function buildSystems({ providers, prices, names, baselineEffort = "high", stepTimeoutMs = 300000, limits = {} }) {
   const systems = [];
   for (const name of names) {
     const [kind, variant] = name.split(":");
@@ -45,15 +49,18 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
       if (!provider) continue;
       systems.push({
         id: name,
-        label: `${PROVIDER_LABELS[variant]} vienas (${provider.model})`,
+        label: `${PROVIDER_LABELS[variant]} vienas (${provider.models.deep})`,
         trijule: false,
-        async run(task, signal) {
+        async run(task, signal, canSpend = () => true) {
           const started = Date.now();
+          if (!canSpend()) return { answer: "", ms: 0, usd: 0, unpricedCalls: 0, calls: 0, error: "pasiekta išlaidų riba" };
           try {
             const result = await provider.run({
               system: BASELINE_SYSTEM,
               messages: baselineMessages(task),
               effort: baselineEffort,
+              tier: "deep",
+              maxOutputTokens: limits.maxOutputTokens,
               signal,
             });
             const usd = costOfCall(prices, { providerId: provider.id, model: result.model, usage: result.usage });
@@ -69,9 +76,10 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
         id: name,
         label: `Trijulė (${{ fast: "greitas", balanced: "įprastas", deep: "gilus", auto: "auto" }[variant]})`,
         trijule: true,
-        async run(task, signal) {
+        async run(task, signal, canSpend = () => true) {
           const started = Date.now();
           const calls = [];
+          const spentHere = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
           const seen = { answer: "", error: null, depth: null, confidence: null };
           const emit = (event, data) => {
             if (event === "final_delta") seen.answer += data.text;
@@ -80,7 +88,20 @@ export function buildSystems({ providers, prices, names, baselineEffort = "high"
             else if (event === "verdict") seen.confidence = data.confidence;
           };
           try {
-            await runPipeline({ providers, prices, modeId: modeFor(task), depth: variant, messages: trijuleMessages(task), emit, signal, stepTimeoutMs, calls });
+            await runPipeline({
+              providers,
+              prices,
+              modeId: modeFor(task),
+              depth: variant,
+              messages: trijuleMessages(task),
+              emit,
+              signal,
+              stepTimeoutMs,
+              calls,
+              allowSearch: limits.allowSearch ?? true,
+              maxOutputTokens: limits.maxOutputTokens,
+              canSpend: () => canSpend(spentHere()),
+            });
           } catch (err) {
             seen.error = err.message;
           }

@@ -238,7 +238,8 @@ export function createServer({
         label: PROVIDER_LABELS[id],
         configured: Boolean(providers[id]),
         model: providers[id]?.model ?? null,
-        priced: providers[id] ? Boolean(prices.models[providers[id].model]) : null,
+        deepModel: providers[id]?.models.deep ?? null,
+        priced: providers[id] ? Object.values(providers[id].models).every((model) => Boolean(prices.models[model])) : null,
       })),
     };
   }

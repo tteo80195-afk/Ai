@@ -105,8 +105,10 @@ Būsena 2026-12-21:
   talpyklos (cache), ir gilus kelias su ilgu pokalbiu kainuoja gerokai mažiau.
 - **Atsakymai kritikams ir vedančiajam pateikiami raidėmis (A, B, C)**, ne modelių vardais,
   kad sprendimo nelemtų prekės ženklas. Puslapyje raidės vėl paverčiamos vardais.
-- **Numatytieji modeliai** – stipriausi kiekvieno tiekėjo (gpt-6.2-astra, claude-opus-5-5, grok-4.7);
-  smulkiems darbams (maršrutui, atminčiai) – pigiausi (gpt-6-luna, claude-haiku-5-5, grok-4.3).
+- **Modeliai trimis pakopomis.** Kasdieniam naudojimui (greitas ir įprastas gylis) – maždaug
+  2 USD / mln. įvesties žetonų klasė: gpt-6.2-sol, claude-sonnet-5-5, grok-4.7. Giliam keliui –
+  stipriausi: gpt-6.2-astra, claude-opus-5-5, grok-4.7. Smulkiems darbams (maršrutui, atminčiai) –
+  pigiausi: gpt-6-luna, claude-haiku-5-5, grok-4.3. Matavime atskiri modeliai visada stipriausi.
 
 - **Kodo paleidimas – tiekėjų izoliuotose aplinkose**, ne šiame serveryje: modelio parašyto kodo
   vykdymas savame serveryje be konteinerių būtų nesaugus.

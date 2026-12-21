@@ -115,8 +115,10 @@ function cleanChecks(raw, idOf) {
 // Makes the function that performs one model call: it runs the call under a
 // time limit, records what it cost in `calls` and which pages it cited in
 // `sources`, and never throws; a failure comes back as { error }.
-function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeoutMs }) {
+function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeoutMs, canSpend, maxOutputTokens }) {
   return async function call(step, provider, { system, messages: input, tools, effort, tier = "main", onText, timeoutMs = defaultTimeoutMs }) {
+    // A hard spending limit: once it is reached no further call is started.
+    if (canSpend && !canSpend()) return { error: "pasiekta išlaidų riba", text: "" };
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal.addEventListener("abort", abort, { once: true });
@@ -134,6 +136,7 @@ function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeou
         tools,
         effort,
         tier,
+        maxOutputTokens,
         signal: controller.signal,
         onText: (delta) => {
           partial += delta;
@@ -165,10 +168,10 @@ function createCaller({ prices, calls, sources, signal, timeoutMs: defaultTimeou
 
 // A small job for the cheapest model: routing, memory. Resolves to the
 // model's reply, or null if it failed.
-export async function askUtility({ providers, prices, calls, signal, step, system, text, timeoutMs = 10000 }) {
+export async function askUtility({ providers, prices, calls, signal, step, system, text, timeoutMs = 10000, canSpend }) {
   const provider = UTILITY_ORDER.map((id) => providers[id]).find(Boolean);
   if (!provider) return null;
-  const call = createCaller({ prices, calls, sources: new Map(), signal, timeoutMs });
+  const call = createCaller({ prices, calls, sources: new Map(), signal, timeoutMs, canSpend });
   const reply = await call(step, provider, {
     system,
     messages: [{ role: "user", content: text }],
@@ -194,6 +197,11 @@ export async function runPipeline({
   // Every model call made is appended here, so the caller can account for
   // the cost even if this function throws.
   calls = [],
+  // Limits used by measurement runs: no web search, a cap on each reply's
+  // length, and a function that says whether money may still be spent.
+  allowSearch = true,
+  maxOutputTokens,
+  canSpend,
 }) {
   const mode = MODES[modeId];
   const order = mode.leadOrder.filter((id) => providers[id]);
@@ -208,7 +216,7 @@ export async function runPipeline({
   const spent = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
   const overBudget = () => budgetLeftUsd !== null && spent() >= budgetLeftUsd;
 
-  const call = createCaller({ prices, calls, sources, signal, timeoutMs: stepTimeoutMs });
+  const call = createCaller({ prices, calls, sources, signal, timeoutMs: stepTimeoutMs, canSpend, maxOutputTokens });
 
   // --- route ---------------------------------------------------------------
 
@@ -217,14 +225,18 @@ export async function runPipeline({
     messages,
     requested: requestedDepth,
     askModel: ({ system, text: question }) =>
-      askUtility({ providers, prices, calls, signal, step: "route", system, text: question, timeoutMs: routerTimeoutMs }),
+      askUtility({ providers, prices, calls, signal, step: "route", system, text: question, timeoutMs: routerTimeoutMs, canSpend }),
   });
+  if (!allowSearch) plan.search = false;
   if (signal.aborted) return { calls, answered: false };
 
   // With one model there is nobody to draft or review; deep still verifies.
   let depth = plan.depth;
   if (order.length === 1 && depth === "balanced") depth = "fast";
   const { effort } = DEPTHS[depth];
+  // The deep path is where the strongest, most expensive models earn their
+  // price; everything else runs on the everyday ones.
+  const tier = depth === "deep" ? "deep" : "main";
   const system = buildSystem({ memory, search: plan.search });
   const baseTools = { webSearch: plan.search };
   const [leadId] = order;
@@ -251,6 +263,7 @@ export async function runPipeline({
             messages: withStep(messages, step),
             tools: baseTools,
             effort,
+            tier,
             onText: (delta) => emit("draft_delta", { id, text: delta }),
           });
           const usable = reply.text.trim().length > 0;
@@ -287,6 +300,7 @@ export async function runPipeline({
               system,
               messages: withStep(messages, STEPS.critique(answersFor(id))),
               effort,
+              tier,
             });
             const usable = !reply.error && reply.text.trim().length > 0;
             emit("critique", { id, state: usable ? "done" : "error", error: reply.error, text: usable ? reply.text : "" });
@@ -317,6 +331,7 @@ export async function runPipeline({
         messages: withStep(messages, STEPS.verify({ answers: answersFor(null), reviews, search: plan.search })),
         tools: { webSearch: plan.search, codeExecution: true },
         effort,
+        tier,
       });
       const at = reply.text.lastIndexOf(CHECKS_MARK);
       checks = at === -1 ? null : cleanChecks(parseJson(reply.text.slice(at + CHECKS_MARK.length)), idOf);
@@ -359,6 +374,7 @@ export async function runPipeline({
       messages: withStep(messages, step),
       tools: baseTools,
       effort,
+      tier,
       onText: (delta) => splitter.push(delta),
     });
     if (signal.aborted) return { calls, answered: false };

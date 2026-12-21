@@ -199,7 +199,11 @@ function renderWelcome() {
       const item = el("li", provider.configured ? "" : "off");
       item.dataset.p = provider.id;
       item.append(el("span", "dot"), el("span", "", provider.label));
-      item.append(el("small", "", provider.configured ? provider.model : "neprijungtas"));
+      const models =
+        provider.deepModel && provider.deepModel !== provider.model
+          ? `${provider.model}, giliam – ${provider.deepModel}`
+          : provider.model;
+      item.append(el("small", "", provider.configured ? models : "neprijungtas"));
       return item;
     }),
   );

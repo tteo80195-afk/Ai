@@ -59,6 +59,11 @@ test("balanced: two advisors draft, the lead fuses and gives a verdict", async (
   assert.equal(r.draft("grok"), "Juodraštis iš xai.");
   assert.deepEqual(r.upstream.steps("openai"), ["fuse"]);
   assert.deepEqual(r.upstream.steps("anthropic"), ["advise"]);
+  // Everyday depths run on the everyday models.
+  assert.deepEqual(
+    [r.upstream.requests.openai[0].body.model, r.upstream.requests.anthropic[0].body.model, r.upstream.requests.xai[0].body.model],
+    ["gpt-6.2-sol", "claude-sonnet-5-5", "grok-4.7"],
+  );
 
   // The verdict is cut out of the visible answer, even though the marker
   // arrives split across stream chunks.
@@ -118,6 +123,9 @@ test("deep: independent answers, cross-review, verification, decision", async (t
   assert.match(lastUserText(requests.verify), /<review by="B">\nKritika iš openai\.\n<\/review>/);
   assert.deepEqual(requests.verify.tools, [{ type: "code_execution_20260521", name: "code_execution" }]);
   assert.deepEqual(requests.verify.output_config, { effort: "high" });
+  // The deep path uses each provider's strongest model for every step.
+  assert.deepEqual([...new Set(r.upstream.requests.anthropic.map((q) => q.body.model))], ["claude-opus-5-5"]);
+  assert.deepEqual([...new Set(r.upstream.requests.openai.map((q) => q.body.model))], ["gpt-6.2-astra"]);
   assert.equal(requests.draft.tools, undefined);
   // The decider gets answers, reviews and the check results.
   const decide = lastUserText(requests.decide);
@@ -334,14 +342,14 @@ test("cost: tokens are priced per model, unknown models are counted as unpriced"
   });
   const cost = summariseCost(r.result.calls);
   const by = Object.fromEntries(cost.models.map((m) => [m.id, m]));
-  // gpt-6.2-astra: 1000 in × $8/M + 200 out × $40/M
-  assert.ok(Math.abs(by.chatgpt.usd - 0.016) < 1e-12);
+  // gpt-6.2-sol: 1000 in × $2/M + 200 out × $10/M
+  assert.ok(Math.abs(by.chatgpt.usd - 0.004) < 1e-12);
   // Grok reports its own cost: 123e6 ticks / 1e10
   assert.ok(Math.abs(by.grok.usd - 0.0123) < 1e-12);
   assert.equal(by.claude.priced, false);
   assert.equal(by.claude.inputTokens, 1500);
   assert.equal(cost.unpricedCalls, 1);
-  assert.ok(Math.abs(cost.usd - 0.0283) < 1e-12);
+  assert.ok(Math.abs(cost.usd - 0.0163) < 1e-12);
 });
 
 test("the verdict splitter never shows a partial marker", () => {
@@ -358,4 +366,17 @@ test("the verdict splitter never shows a partial marker", () => {
   plain.push("Be verdikto <<<");
   assert.equal(plain.finish(), null);
   assert.equal(shown.join(""), "Be verdikto <<<");
+});
+
+test("a spending limit stops further calls, and replies can be capped in length", async (t) => {
+  let allowed = 3;
+  const r = await run(t, {}, "chat", { depth: "deep", messages: SUM, canSpend: () => allowed-- > 0, maxOutputTokens: 6000, allowSearch: false });
+  // Three drafts were started; nothing after them was.
+  assert.equal(r.upstream.requests.openai.length + r.upstream.requests.anthropic.length + r.upstream.requests.xai.length, 3);
+  assert.match(r.find("error").message, /pasiekta išlaidų riba/);
+  assert.equal(r.upstream.requests.anthropic[0].body.max_tokens, 6000);
+  assert.equal(r.upstream.requests.openai[0].body.max_output_tokens, 6000);
+
+  const live = await run(t, {}, "live", { allowSearch: false });
+  assert.equal(live.upstream.requests.xai[0].body.tools, undefined);
 });

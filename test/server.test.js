@@ -20,8 +20,8 @@ test("serves the page and reports which models are connected", async (t) => {
   assert.deepEqual(
     config.providers.map((p) => [p.id, p.configured, p.model]),
     [
-      ["chatgpt", true, "gpt-6.2-astra"],
-      ["claude", true, "claude-opus-5-5"],
+      ["chatgpt", true, "gpt-6.2-sol"],
+      ["claude", true, "claude-sonnet-5-5"],
       ["grok", false, null],
     ],
   );
@@ -54,25 +54,25 @@ test("streams a fused answer with its cost and records it in the month's ledger"
   assert.equal(answer, "Atsakymas iš anthropic.");
   assert.deepEqual(events.find((e) => e.name === "done").data, { lead: "claude", depth: "balanced", truncated: false });
 
-  // 3 calls of 1000 in + 200 out: opus 0.008, astra 0.016, grok 0.0032
+  // 3 calls of 1000 in + 200 out: sonnet 0.004, sol 0.004, grok 0.0032
   const cost = events.at(-1);
   assert.equal(cost.name, "cost");
   assert.equal(cost.data.calls, 3);
-  assert.ok(Math.abs(cost.data.usd - 0.0272) < 1e-9);
-  assert.ok(Math.abs(cost.data.month.spentUsd - 0.0272) < 1e-9);
+  assert.ok(Math.abs(cost.data.usd - 0.0112) < 1e-9);
+  assert.ok(Math.abs(cost.data.month.spentUsd - 0.0112) < 1e-9);
   assert.equal(cost.data.month.limitUsd, 5);
 
   const ledger = JSON.parse(await readFile(path.join(url.dataDir, "ledger.json"), "utf8"));
   const [month] = Object.values(ledger.months);
   assert.equal(month.requests, 1);
   const config = await (await fetch(`${url}/api/config`)).json();
-  assert.ok(Math.abs(config.budget.remainingUsd - (5 - 0.0272)) < 1e-9);
+  assert.ok(Math.abs(config.budget.remainingUsd - (5 - 0.0112)) < 1e-9);
 });
 
 test("refuses new questions once the month's limit is reached", async (t) => {
   const upstream = await startFakeUpstream();
   t.after(upstream.close);
-  const url = await startApp(t, { ...upstream.env, MONTHLY_BUDGET_USD: "0.02" });
+  const url = await startApp(t, { ...upstream.env, MONTHLY_BUDGET_USD: "0.01" });
   const ask = () => post(url, { mode: "chat", depth: "balanced", messages: [{ role: "user", content: "Klausimas" }] });
 
   const first = await ask();
@@ -80,7 +80,7 @@ test("refuses new questions once the month's limit is reached", async (t) => {
   await first.text(); // the cost is recorded when the answer ends
   const refused = await ask();
   assert.equal(refused.status, 402);
-  assert.match((await refused.json()).error, /išlaidų riba \(0\.02 USD\)/);
+  assert.match((await refused.json()).error, /išlaidų riba \(0\.01 USD\)/);
   assert.equal(upstream.requests.openai.length, 1);
 });
 

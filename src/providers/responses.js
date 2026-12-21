@@ -3,32 +3,20 @@
 // and in how a PDF can be passed.
 import OpenAI from "openai";
 import { emptyUsage } from "../cost.js";
-import { ProviderError } from "./errors.js";
+import { ProviderError, classify, wording } from "./errors.js";
 
-function describe(err, keyName, modelVar) {
+function describe(err, keyName, model) {
   if (err instanceof ProviderError) return err;
-  if (err instanceof OpenAI.AuthenticationError) {
-    return new ProviderError(`neteisingas API raktas (${keyName})`);
-  }
-  if (err instanceof OpenAI.PermissionDeniedError) {
-    return new ProviderError("raktas neturi teisės naudoti šio modelio");
-  }
-  if (err instanceof OpenAI.NotFoundError) {
-    return new ProviderError(`modelis nerastas – patikrinkite ${modelVar}`);
-  }
-  if (err instanceof OpenAI.RateLimitError) {
-    return new ProviderError("viršytas užklausų limitas arba baigėsi kreditai");
-  }
-  if (err instanceof OpenAI.APIUserAbortError) {
-    return new ProviderError("nutraukta");
-  }
-  if (err instanceof OpenAI.APIConnectionError) {
-    return new ProviderError("nepavyko prisijungti prie API");
-  }
-  if (err instanceof OpenAI.APIError) {
-    return new ProviderError(`API klaida ${err.status ?? ""}: ${err.message}`);
-  }
-  return new ProviderError(err?.message ?? String(err));
+  if (!(err instanceof OpenAI.APIError)) return new ProviderError(err?.message ?? String(err));
+  const message = err.error?.message ?? (typeof err.error === "string" ? err.error : err.message);
+  const kind = classify({
+    status: err.status,
+    code: err.code,
+    message,
+    aborted: err instanceof OpenAI.APIUserAbortError,
+    unreachable: err instanceof OpenAI.APIConnectionError,
+  });
+  return new ProviderError(wording(kind, { keyName, modelVar: `modelio pavadinimą „${model}“`, status: err.status, message }), kind);
 }
 
 function toInput(messages, inlinePdf) {
@@ -105,17 +93,16 @@ function createResponsesProvider({
   codeTool,
   inlinePdf,
   keyName,
-  modelVar,
 }) {
   const client = new OpenAI({ apiKey, baseURL });
 
   return {
     id,
     model: models.main,
-    fastModel: models.fast,
+    models,
     supports: { images: true, pdf: inlinePdf, codeExecution: true },
 
-    async run({ system, messages, tools = {}, effort = "medium", tier = "main", signal, onText }) {
+    async run({ system, messages, tools = {}, effort = "medium", tier = "main", maxOutputTokens, signal, onText }) {
       const model = models[tier];
       const requestTools = [
         ...(tools.webSearch ? searchTools : []),
@@ -140,6 +127,7 @@ function createResponsesProvider({
             stream: true,
             store: false,
             reasoning: { effort },
+            ...(maxOutputTokens ? { max_output_tokens: maxOutputTokens } : {}),
             ...(requestTools.length ? { tools: requestTools, include } : {}),
           },
           { signal },
@@ -170,11 +158,11 @@ function createResponsesProvider({
           }
         }
         if (refused && !text) {
-          throw new ProviderError("modelis atsisakė atsakyti į šią užklausą");
+          throw new ProviderError("modelis atsisakė atsakyti į šią užklausą", "refused");
         }
         return { text, truncated, model, usage, sources };
       } catch (err) {
-        throw describe(err, keyName, modelVar);
+        throw describe(err, keyName, model);
       }
     },
   };
@@ -187,14 +175,14 @@ export function createChatGPT(env) {
     apiKey: env.OPENAI_API_KEY,
     baseURL: env.OPENAI_BASE_URL || undefined,
     models: {
-      main: env.OPENAI_MODEL || "gpt-6.2-astra",
       fast: env.OPENAI_FAST_MODEL || "gpt-6-luna",
+      main: env.OPENAI_MODEL || "gpt-6.2-sol",
+      deep: env.OPENAI_DEEP_MODEL || "gpt-6.2-astra",
     },
     searchTools: [{ type: "web_search" }],
     codeTool: { type: "code_interpreter", container: { type: "auto" } },
     inlinePdf: true,
     keyName: "OPENAI_API_KEY",
-    modelVar: "OPENAI_MODEL",
   });
 }
 
@@ -204,9 +192,12 @@ export function createGrok(env) {
     id: "grok",
     apiKey: env.XAI_API_KEY,
     baseURL: env.XAI_BASE_URL || "https://api.grok.com/v1",
+    // Grok's strongest model already costs about what the others' everyday
+    // models do, so it serves both tiers.
     models: {
-      main: env.XAI_MODEL || "grok-4.7",
       fast: env.XAI_FAST_MODEL || "grok-4.3",
+      main: env.XAI_MODEL || "grok-4.7",
+      deep: env.XAI_DEEP_MODEL || env.XAI_MODEL || "grok-4.7",
     },
     searchTools: [{ type: "web_search" }, { type: "x_search" }],
     codeTool: { type: "code_interpreter" },
@@ -214,6 +205,5 @@ export function createGrok(env) {
     // the text extracted from it.
     inlinePdf: false,
     keyName: "XAI_API_KEY",
-    modelVar: "XAI_MODEL",
   });
 }
