@@ -14,6 +14,7 @@ import { LIMITS, UploadError, createFileStore } from "./src/files.js";
 import { createMemory } from "./src/memory.js";
 import { readEnvFileSync } from "./src/envfile.js";
 import { KEY_SETTINGS, createSetup } from "./src/setup.js";
+import { createDiagnostics } from "./src/diagnose.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -190,6 +191,7 @@ export function createServer({
   const setup = envFile
     ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env)) })
     : null;
+  const diagnostics = createDiagnostics({ env, prices, ledger, timeoutMs: stepTimeoutMs });
 
   function authorized(req) {
     if (!password) return true;
@@ -449,6 +451,11 @@ export function createServer({
     } else if (req.method === "DELETE" && action === "key" && Object.hasOwn(KEY_SETTINGS, id ?? "")) {
       await setup.removeKey(id);
       sendJson(res, 200, setup.status());
+    } else if (req.method === "POST" && action === "diagnose") {
+      const { provider } = await readJson(req);
+      const report = Object.hasOwn(KEY_SETTINGS, provider ?? "") ? await diagnostics.run(provider) : null;
+      if (!report) throw new HttpError(400, "Pirma įveskite šio tiekėjo raktą.");
+      sendJson(res, 200, report);
     } else if (action === "eval" && !id) {
       const mini = await getMiniEval();
       if (req.method === "GET") sendJson(res, 200, mini.status());

@@ -90,6 +90,9 @@ Pasiekiamas tik iš to paties kompiuterio, kuriame veikia Trijulė.
   įrašomas į vietinį `.env` failą. Atgal į naršyklę jis nebegrąžinamas ir niekur nerodomas.
   „Tikrinti“ paaiškina rezultatą: veikia, raktas netinka, nėra lėšų, nėra teisės naudoti modelio,
   nepavyko pasiekti tiekėjo.
+- **Išsami patikra.** Su įvestu raktu išbando kiekvieną funkciją atskirai – pigų, kasdienį ir
+  stipriausią modelį, nuotraukas, PDF, paiešką internete, kodo vykdymą – ir parodo, kas veikia.
+  Rezultatus (be raktų) galima nukopijuoti ir persiųsti tam, kas prižiūri programą. Kainuoja kelis centus.
 - **Mėnesio išlaidų riba.**
 - **Mažas matavimas** – žr. [Matavimas](#matavimas).
 

@@ -81,6 +81,7 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [x] Veikia su vienu, dviem ar trimis raktais
 - [x] „Mažas matavimas“: 20 užduočių, 3 USD riba prieš kiekvieną užklausą, didžiausia galima kaina parodoma iš anksto, ataskaita su įspėjimu apie mažą rinkinį
 - [x] Pigesni kasdieniai modeliai, stipriausi – tik giliam keliui
+- [x] „Išsami patikra“ nustatymų puslapyje: kiekviena funkcija išbandoma atskirai su tikru raktu, rezultatai kopijuojami be raktų
 
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 

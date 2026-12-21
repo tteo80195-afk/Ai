@@ -35,7 +35,13 @@ function keyCard(id, info, refresh) {
   const remove = el("button", "ghost danger", "Pašalinti");
   remove.type = "button";
   remove.hidden = !info.set;
-  form.append(input, check, remove);
+  const deep = el("button", "ghost", "Išsami patikra");
+  deep.type = "button";
+  deep.hidden = !info.set;
+  deep.title = "Išbando kiekvieną funkciją atskirai: modelius, nuotraukas, PDF, paiešką, kodo vykdymą. Kainuoja kelis centus.";
+  form.append(input, check, deep, remove);
+
+  const details = el("div", "probe-list");
 
   const note = el("p", "key-note");
   note.setAttribute("role", "status");
@@ -74,6 +80,7 @@ function keyCard(id, info, refresh) {
         state.textContent = "raktas įvestas";
         state.classList.add("set");
         remove.hidden = false;
+        deep.hidden = false;
         input.placeholder = "Įklijuokite naują raktą, jei norite pakeisti";
         refresh();
       }
@@ -91,7 +98,38 @@ function keyCard(id, info, refresh) {
     load();
   });
 
-  card.append(head, form, note, links);
+  deep.addEventListener("click", async () => {
+    deep.disabled = true;
+    details.replaceChildren(el("p", "form-note", "Tikrinama kiekviena funkcija. Tai gali užtrukti kelias minutes…"));
+    try {
+      const response = await api("/api/setup/diagnose", json("POST", { provider: id }));
+      const report = await response.json();
+      if (!response.ok) throw new Error(report.error ?? "Nepavyko patikrinti.");
+      const list = el("ul");
+      for (const result of report.results) {
+        const item = el("li", result.state);
+        item.append(el("span", "mark", { ok: "✓", warn: "!", fail: "✗" }[result.state]));
+        const body = el("div");
+        body.append(el("p", "claim", result.name), el("p", "how", `${result.detail} · ${result.seconds.toLocaleString("lt-LT", { maximumFractionDigits: 1 })} s`));
+        item.append(body);
+        list.append(item);
+      }
+      const copy = el("button", "ghost", "Kopijuoti rezultatus");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        const text = [`${report.label}:`, ...report.results.map((r) => `${{ ok: "veikia", warn: "abejotina", fail: "NEVEIKIA" }[r.state]} – ${r.name}: ${r.detail}`)].join("\n");
+        await navigator.clipboard.writeText(text).catch(() => {});
+        copy.textContent = "Nukopijuota";
+      });
+      details.replaceChildren(list, el("p", "form-note", `Patikra kainavo ${usd(report.usd)}. Jei kas nors neveikia, nukopijuokite rezultatus tam, kas prižiūri programą: juose raktų nėra.`), copy);
+    } catch (err) {
+      details.replaceChildren(el("p", "key-note bad", err.message));
+    } finally {
+      deep.disabled = false;
+    }
+  });
+
+  card.append(head, form, note, details, links);
   return card;
 }
 

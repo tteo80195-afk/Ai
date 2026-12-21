@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
+import zlib from "node:zlib";
 import path from "node:path";
 import { startFakeUpstream } from "./helpers/fake-upstream.js";
 import { post, readEvents, startApp } from "./helpers/app.js";
 import { parseEnv } from "../src/envfile.js";
 import { scrub } from "../src/setup.js";
+import { redSquarePng } from "../src/diagnose.js";
 import { MINI, pickMiniTasks } from "../eval/mini.js";
 import { loadTasks } from "../eval/validate.js";
 
@@ -274,4 +276,67 @@ test("small measurement can be stopped by hand", async (t) => {
   const done = await finished(url);
   assert.equal(done.state, "done");
   assert.match(done.report, /Sustabdyta rankiniu būdu/);
+});
+
+test("full check: every feature is tried separately and reported on its own", async (t) => {
+  const upstream = await startFakeUpstream({
+    openai: (step, body) => {
+      const text = JSON.stringify(body.input);
+      if (body.tools?.some((tool) => tool.type === "code_interpreter")) {
+        return { status: 400, errorBody: { error: { message: "Unsupported tool for key sk-live-abcdef123456: code_interpreter", type: "invalid_request_error" } } };
+      }
+      if (text.includes("input_image")) return { text: "Red." };
+      if (text.includes("input_file")) return { text: "1284.50" };
+      return { text: "OK" };
+    },
+  });
+  t.after(upstream.close);
+  const dir = await mkdtemp(path.join(os.tmpdir(), "trijule-env-"));
+  const url = await startApp(t, { OPENAI_BASE_URL: upstream.env.OPENAI_BASE_URL }, { envFile: path.join(dir, ".env") });
+  assert.equal((await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "chatgpt" }))).status, 400);
+  await save(url, "chatgpt", KEYS.good);
+
+  const report = await (await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "chatgpt" }))).json();
+  assert.deepEqual(
+    report.results.map((r) => [r.name, r.state]),
+    [
+      ["Pigus modelis smulkiems darbams (gpt-6-luna)", "ok"],
+      ["Kasdienis modelis (gpt-6.2-sol)", "ok"],
+      ["Stipriausias modelis giliam keliui (gpt-6.2-astra)", "ok"],
+      ["Nuotraukos", "ok"],
+      ["PDF failai", "ok"],
+      ["Paieška internete", "ok"],
+      ["Kodo vykdymas (naudojamas atsakymams tikrinti)", "fail"],
+    ],
+  );
+  // The provider's own words are passed on, minus anything key-like.
+  assert.equal(report.results.at(-1).detail, "API klaida 400: Unsupported tool for key •••: code_interpreter");
+  assert.ok(report.usd > 0);
+  assert.doesNotMatch(JSON.stringify(report), /sk-good|sk-live/);
+
+  // The picture sent to the models really is a PNG of the stated size.
+  const png = redSquarePng();
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [64, 64]);
+  const idatLength = png.readUInt32BE(33);
+  assert.equal(zlib.inflateSync(png.subarray(41, 41 + idatLength)).length, 64 * (1 + 64 * 3));
+  assert.equal(png.readUInt32BE(29), zlib.crc32(png.subarray(12, 29)));
+});
+
+test("full check: a reply that does not prove the feature worked is flagged, and a dead key stops early", async (t) => {
+  const { url } = await startSetup(t);
+  await save(url, "grok", KEYS.good);
+  // The stand-in answers every request with the same sentence.
+  const vague = await (await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "grok" }))).json();
+  const states = Object.fromEntries(vague.results.map((r) => [r.name, r.state]));
+  assert.equal(states["Nuotraukos"], "warn");
+  assert.equal(states["Paieška internete"], "ok");
+  assert.match(vague.results.find((r) => r.name === "Nuotraukos").detail, /spalvos neatpažino \(atsakymas: „Atsakymas iš xai\.“\)/);
+  // Grok uses one model for both tiers, so it is checked once.
+  assert.equal(vague.results.filter((r) => r.name.includes("modelis")).length, 2);
+
+  await save(url, "claude", KEYS.poor);
+  const broke = await (await fetch(`${url}/api/setup/diagnose`, json("POST", { provider: "claude" }))).json();
+  assert.deepEqual(broke.results.map((r) => r.state), ["fail"]);
+  assert.match(broke.results[0].detail, /paskyroje nėra lėšų/);
 });

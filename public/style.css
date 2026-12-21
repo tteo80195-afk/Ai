@@ -745,3 +745,15 @@ a.ghost { text-decoration: none; color: inherit; display: inline-block; }
 .report { margin-top: 20px; font-size: 15px; }
 .report:empty { display: none; }
 .report h1 { font-size: 1.3em; }
+
+.probe-list:empty { display: none; }
+.probe-list { margin-top: 10px; font-size: 14px; }
+.probe-list ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.probe-list li { display: flex; gap: 10px; padding: 6px 0; }
+.probe-list li + li { border-top: 1px solid var(--line); }
+.probe-list .mark { flex: none; width: 1.3em; font-weight: 700; text-align: center; }
+.probe-list .ok .mark { color: var(--ok); }
+.probe-list .warn .mark { color: var(--warn); }
+.probe-list .fail .mark { color: var(--danger); }
+.probe-list p { margin: 0 !important; }
+.probe-list .how { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
