@@ -73,6 +73,15 @@ function explain(kind, { setting, model, saved, detail }) {
 }
 
 export function createSetup({ env, envFile, prices, ledger, onChange }) {
+  // Edits to .env are applied one at a time, so that two keys saved at the
+  // same moment do not overwrite each other.
+  let writing = Promise.resolve();
+  const writeEnv = (changes) => {
+    const result = writing.then(() => updateEnvFile(envFile, changes));
+    writing = result.catch(() => {});
+    return result;
+  };
+
   // One small real request: the only way to learn both that the key is
   // accepted and that the account can pay.
   async function probe(id, key) {
@@ -124,7 +133,7 @@ export function createSetup({ env, envFile, prices, ledger, onChange }) {
     const result = await probe(id, value);
     const saved = result.kind === "ok" || KEY_ACCEPTED.has(result.kind);
     if (saved) {
-      await updateEnvFile(envFile, { [setting.variable]: value });
+      await writeEnv({ [setting.variable]: value });
       env[setting.variable] = value;
       onChange();
     }
@@ -142,14 +151,14 @@ export function createSetup({ env, envFile, prices, ledger, onChange }) {
   async function removeKey(id) {
     const setting = KEY_SETTINGS[id];
     if (!setting) return;
-    await updateEnvFile(envFile, { [setting.variable]: null });
+    await writeEnv({ [setting.variable]: null });
     delete env[setting.variable];
     onChange();
   }
 
   async function setBudget(usd) {
     const limit = Number.isFinite(usd) && usd > 0 ? Math.round(usd * 100) / 100 : null;
-    await updateEnvFile(envFile, { MONTHLY_BUDGET_USD: limit === null ? null : String(limit) });
+    await writeEnv({ MONTHLY_BUDGET_USD: limit === null ? null : String(limit) });
     if (limit === null) delete env.MONTHLY_BUDGET_USD;
     else env.MONTHLY_BUDGET_USD = String(limit);
     ledger.setLimit(limit);

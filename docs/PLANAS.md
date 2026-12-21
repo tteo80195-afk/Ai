@@ -87,6 +87,8 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 
 - [x] Visi maršrutai netinkamo tipo JSON turinį atmeta su 400 (buvo 500 `POST /api/memory` su `null`)
 - [~] Režimai nuo 3 iki 5: „Mokymasis“ (veda ChatGPT) ir „Tekstai“ (veda Claude), kiekvienas su savo nurodymais ir testais
+- [x] Gedimų testai (`test/failures.test.js`, 23 nauji): lėtas tiekėjas, nutrūkęs ryšys per vidurį, tuščias atsakymas, pasibaigusios lėšos, du klausimai vienu metu prie išlaidų ribos, išėjęs skaitytojas, sugadintas PDF, du raktai vienu metu, netinkamas duomenų aplankas, tuščias matavimas
+- [x] Testų rasta ir pataisyta: nutrūkęs ar per ilgai užtrukęs ChatGPT / Grok srautas buvo laikomas baigtu atsakymu; tuščias vedančiojo atsakymas buvo rodomas kaip atsakymas; vienu metu rengiami atsakymai nematė vienas kito išlaidų; du vienu metu saugomi raktai galėjo perrašyti vienas kitą; matavimo ataskaita su 0 užduočių rodė „NaN“
 
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 

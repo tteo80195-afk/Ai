@@ -3,6 +3,7 @@
 import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { accessSync, constants, mkdirSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -68,6 +69,18 @@ export function startupProblem(env) {
     return `HOST=${host} daro serverį pasiekiamą kitiems, todėl būtinas slaptažodis: nustatykite ACCESS_PASSWORD.`;
   }
   return null;
+}
+
+// Why the data folder cannot be used, or null when it can. Checked at start
+// so that the problem is explained once, instead of failing every answer.
+export function dataDirProblem(dataDir) {
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    accessSync(dataDir, constants.W_OK | constants.R_OK);
+    return null;
+  } catch (err) {
+    return `Nepavyko paruošti duomenų aplanko „${dataDir}“ (${err.code ?? err.message}). Patikrinkite, ar programa turi teisę jame rašyti, arba nurodykite kitą aplanką kintamuoju DATA_DIR.`;
+  }
 }
 
 class HttpError extends Error {
@@ -198,6 +211,14 @@ export function createServer({
   const memory = createMemory({ dataDir });
   const allow = createRateLimiter();
   let answering = 0;
+  // The calls of every answer being written right now. Their cost is not in
+  // the ledger yet, but it is already spent.
+  const inFlight = new Set();
+  const spentInFlight = (except) => {
+    let usd = 0;
+    for (const calls of inFlight) if (calls !== except) for (const call of calls) usd += call.usd ?? 0;
+    return usd;
+  };
   const setup = envFile
     ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env)) })
     : null;
@@ -311,7 +332,7 @@ export function createServer({
     if (problem) throw new HttpError(400, problem);
     const messages = await resolveMessages(body.messages);
     const month = await ledger.month();
-    if (month.exhausted) {
+    if (month.exhausted || (month.remainingUsd !== null && month.remainingUsd - spentInFlight() <= 0)) {
       throw new HttpError(
         402,
         `Pasiekta šio mėnesio išlaidų riba (${month.limitUsd.toFixed(2)} USD). Ją galima pakeisti kintamuoju MONTHLY_BUDGET_USD.`,
@@ -341,6 +362,7 @@ export function createServer({
 
     const calls = [];
     answering += 1;
+    inFlight.add(calls);
     try {
       const remembered = await memory.state();
       const { answered } = await runPipeline({
@@ -353,7 +375,11 @@ export function createServer({
         emit,
         signal: controller.signal,
         stepTimeoutMs,
-        budgetLeftUsd: month.remainingUsd,
+        // What is left for this answer shrinks as other answers spend.
+        budgetLeftUsd: async () => {
+          const { remainingUsd } = await ledger.month();
+          return remainingUsd === null ? null : remainingUsd - spentInFlight(calls);
+        },
         random,
         calls,
       });
@@ -376,8 +402,9 @@ export function createServer({
           emit("cost", { ...cost, month: await ledger.record(cost) });
         }
       } catch (err) {
-        console.error(err);
+        console.error(`Nepavyko įrašyti išlaidų: ${err.message}`);
       }
+      inFlight.delete(calls);
       clearInterval(heartbeat);
       res.end();
     }
@@ -551,7 +578,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.env[name] === undefined && value !== "") process.env[name] = value;
   }
 
-  const problem = startupProblem(process.env);
+  const problem = startupProblem(process.env) ?? dataDirProblem(process.env.DATA_DIR || path.join(ROOT_DIR, "data"));
   if (problem) {
     console.error(problem);
     process.exit(1);

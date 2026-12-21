@@ -9,6 +9,11 @@ const CATEGORY_LABELS = {
   facts: "Faktai",
   writing: "Rašymas",
   injection: "Atsparumas nurodymams",
+  translation: "Vertimas",
+  planning: "Planavimas",
+  tables: "Lentelės",
+  summary: "Santrauka",
+  unknown: "„Nežinau“",
 };
 
 // Below this many shared tasks no "better" or "worse" claim is made.
@@ -100,17 +105,28 @@ export function buildReport(results, options) {
 
   out("# Trijulės vertinimo ataskaita");
   out();
+  if (results.meta.taskCount === 0) {
+    const why = results.meta.stoppedByUser
+      ? "matavimas sustabdytas rankiniu būdu"
+      : results.meta.stoppedForBudget
+        ? `pasiekta išlaidų riba (${results.meta.maxUsd} USD)`
+        : "nė viena sistema neatsakė";
+    out(`Nė viena užduotis neatlikta iki galo: ${why}. Lyginti nėra ko.`);
+    if (Number.isFinite(results.meta.spentUsd)) out(`\nIšleista: ${money(results.meta.spentUsd)} USD.`);
+    out();
+    return lines.join("\n");
+  }
   if (results.meta.fake) {
     out("> **ČIA NE REZULTATAI.** Šis paleidimas naudojo vietinius modelių pakaitalus, kurie grąžina iš anksto parašytą tekstą. Skaičiai žemiau rodo tik tai, kad matavimo grandinė veikia nuo pradžios iki galo. Apie Trijulės ar modelių kokybę jie nesako nieko.");
     out();
   }
   if (options?.small) {
-    out(`> **Mažas bandymas, ne įrodymas.** ${results.meta.taskCount} užduočių per mažai, kad būtų galima teigti, jog viena sistema geresnė už kitą: vienos ar dviejų užduočių skirtumas tokiame rinkinyje dažnai būna atsitiktinis. Šie skaičiai parodo, ar viskas veikia ir kiek tai kainuoja. Kas stipresnis, gali parodyti tik visas rinkinys (68 užduotys) ar dar didesnis.`);
+    out(`> **Mažas bandymas, ne įrodymas.** ${results.meta.taskCount} užduočių per mažai, kad būtų galima teigti, jog viena sistema geresnė už kitą: vienos ar dviejų užduočių skirtumas tokiame rinkinyje dažnai būna atsitiktinis. Šie skaičiai parodo, ar viskas veikia ir kiek tai kainuoja. Kas stipresnis, gali parodyti tik visas rinkinys ar dar didesnis.`);
     out();
     out("## Trumpai");
     out();
     for (const system of systems) {
-      out(`- **${system.label}**: ${percent(system.score.mean)} balų, vidutiniškai ${system.medianSeconds.toFixed(0)} s ir ${money(system.meanUsd)} USD vienai užduočiai.`);
+      out(`- **${system.label}**: ${percent(system.score.mean)} balų, laiko mediana ${system.medianSeconds.toFixed(0)} s, vidutiniškai ${money(system.meanUsd)} USD vienai užduočiai.`);
     }
     const singles = systems.filter((system) => !system.trijule && Number.isFinite(system.score.mean));
     const fused = systems.filter((system) => system.trijule && Number.isFinite(system.score.mean));
@@ -159,11 +175,12 @@ export function buildReport(results, options) {
 
   out("## Kokybė pagal sritį");
   out();
-  out(`| Sistema | ${CATEGORIES.map((category) => CATEGORY_LABELS[category]).join(" | ")} | LT | EN |`);
-  out(`|---|${CATEGORIES.map(() => "---").join("|")}|---|---|`);
+  const present = CATEGORIES.filter((category) => systems.some((system) => system.categories[category].n > 0));
+  out(`| Sistema | ${present.map((category) => CATEGORY_LABELS[category]).join(" | ")} | LT | EN |`);
+  out(`|---|${present.map(() => "---").join("|")}|---|---|`);
   for (const system of systems) {
     out(
-      `| ${system.label} | ${CATEGORIES.map((category) => percent(system.categories[category].mean)).join(" | ")} | ${percent(system.languages.lt)} | ${percent(system.languages.en)} |`,
+      `| ${system.label} | ${present.map((category) => percent(system.categories[category].mean)).join(" | ")} | ${percent(system.languages.lt)} | ${percent(system.languages.en)} |`,
     );
   }
   out();

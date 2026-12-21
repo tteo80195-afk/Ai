@@ -3,11 +3,11 @@
 // and in how a PDF can be passed.
 import OpenAI from "openai";
 import { emptyUsage } from "../cost.js";
-import { ProviderError, classify, wording } from "./errors.js";
+import { ProviderError, classify, describeOther, wording } from "./errors.js";
 
 function describe(err, keyName, model) {
   if (err instanceof ProviderError) return err;
-  if (!(err instanceof OpenAI.APIError)) return new ProviderError(err?.message ?? String(err));
+  if (!(err instanceof OpenAI.APIError)) return describeOther(err);
   const message = err.error?.message ?? (typeof err.error === "string" ? err.error : err.message);
   const kind = classify({
     status: err.status,
@@ -93,8 +93,9 @@ function createResponsesProvider({
   codeTool,
   inlinePdf,
   keyName,
+  maxRetries,
 }) {
-  const client = new OpenAI({ apiKey, baseURL });
+  const client = new OpenAI({ apiKey, baseURL, ...(maxRetries === undefined ? {} : { maxRetries }) });
 
   return {
     id,
@@ -117,6 +118,9 @@ function createResponsesProvider({
       let text = "";
       let refused = false;
       let truncated = false;
+      // Set by the event that ends a response properly. A stream that just
+      // stops, because it was cancelled or the line dropped, never sets it.
+      let finished = false;
 
       try {
         const stream = await client.responses.create(
@@ -144,9 +148,11 @@ function createResponsesProvider({
               break;
             case "response.incomplete":
               truncated = true;
+              finished = true;
               readResponse(event.response, usage, sources);
               break;
             case "response.completed":
+              finished = true;
               readResponse(event.response, usage, sources);
               break;
             case "response.failed":
@@ -157,6 +163,11 @@ function createResponsesProvider({
               throw new ProviderError(event.message ?? "srauto klaida");
           }
         }
+        if (!finished) {
+          throw signal?.aborted
+            ? new ProviderError(wording("aborted", {}), "aborted")
+            : new ProviderError(wording("network", {}), "network");
+        }
         if (refused && !text) {
           throw new ProviderError("modelis atsisakė atsakyti į šią užklausą", "refused");
         }
@@ -166,6 +177,11 @@ function createResponsesProvider({
       }
     },
   };
+}
+
+// How often the SDK retries a failed request; unset means its default (2).
+function retries(env) {
+  return env.API_MAX_RETRIES !== undefined && env.API_MAX_RETRIES !== "" ? Number(env.API_MAX_RETRIES) : undefined;
 }
 
 export function createChatGPT(env) {
@@ -182,6 +198,7 @@ export function createChatGPT(env) {
     searchTools: [{ type: "web_search" }],
     codeTool: { type: "code_interpreter", container: { type: "auto" } },
     inlinePdf: true,
+    maxRetries: retries(env),
     keyName: "OPENAI_API_KEY",
   });
 }
@@ -204,6 +221,7 @@ export function createGrok(env) {
     // Grok takes files only by upload or public URL, so a PDF reaches it as
     // the text extracted from it.
     inlinePdf: false,
+    maxRetries: retries(env),
     keyName: "XAI_API_KEY",
   });
 }

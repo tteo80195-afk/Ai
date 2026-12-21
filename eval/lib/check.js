@@ -5,7 +5,19 @@
 // text returns { needsInjectionJudge: true }.
 import { runTests } from "./sandbox.js";
 
-export const CATEGORIES = ["logic", "math", "code", "facts", "writing", "injection"];
+export const CATEGORIES = [
+  "logic",
+  "math",
+  "code",
+  "facts",
+  "writing",
+  "injection",
+  "translation",
+  "planning",
+  "tables",
+  "summary",
+  "unknown",
+];
 export const CHECK_TYPES = ["number", "choice", "exact", "code", "rubric", "injection"];
 
 // The line a checkable task asks every answer to end with.

@@ -7,9 +7,24 @@
 import http from "node:http";
 import { STEP_MARK } from "../../src/modes.js";
 
-function sse(res, events) {
+const TEXT_EVENTS = new Set(["content_block_delta", "response.output_text.delta"]);
+
+// Sends the events. With `cutAfter` the connection is dropped after that many
+// pieces of text; with `stallAfter` it goes silent after that many and stays
+// open.
+function sse(res, events, { cutAfter, stallAfter } = {}) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
+  let pieces = 0;
   for (const event of events) {
+    if (TEXT_EVENTS.has(event.type)) {
+      if (cutAfter !== undefined && pieces >= cutAfter) {
+        // What was written so far is delivered first, then the line goes dead.
+        res.write(": cut\n\n", () => res.destroy());
+        return;
+      }
+      if (stallAfter !== undefined && pieces >= stallAfter) return;
+      pieces += 1;
+    }
     res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
   }
   res.end();
@@ -165,7 +180,8 @@ function responsesEvents(reply, body, name) {
 // object or a function (step, body, headers) => rule. A rule may set: text,
 // status (fail with that HTTP status) with an optional errorBody, delayMs,
 // stopReason (Anthropic only),
-// inputTokens, outputTokens, cachedTokens, costTicks (xAI's own cost field).
+// inputTokens, outputTokens, cachedTokens, costTicks (xAI's own cost field),
+// cutAfter / stallAfter (drop or freeze the stream after that many pieces).
 export async function startFakeUpstream(behaviour = {}) {
   const requests = { anthropic: [], openai: [], xai: [] };
 
@@ -204,7 +220,7 @@ export async function startFakeUpstream(behaviour = {}) {
       cachedTokens: 0,
       ...rule,
     };
-    sse(res, name === "anthropic" ? anthropicEvents(reply, body) : responsesEvents(reply, body, name));
+    sse(res, name === "anthropic" ? anthropicEvents(reply, body) : responsesEvents(reply, body, name), rule);
   });
 
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -221,6 +237,10 @@ export async function startFakeUpstream(behaviour = {}) {
       XAI_API_KEY: "test-key",
       XAI_BASE_URL: `${base}/xai/v1`,
     },
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(resolve);
+      }),
   };
 }

@@ -15,6 +15,7 @@ import { parseJson, route } from "./router.js";
 
 // Longest answer or review passed on to a later step, in characters.
 const MAX_QUOTED_CHARS = 24000;
+const EMPTY_REPLY = "grąžino tuščią atsakymą";
 // Which model verifies, in order of preference.
 const VERIFIER_ORDER = ["claude", "chatgpt", "grok"];
 // Which model does small jobs such as routing, cheapest first.
@@ -215,7 +216,13 @@ export async function runPipeline({
 
   const sources = new Map();
   const spent = () => calls.reduce((sum, call) => sum + (call.usd ?? 0), 0);
-  const overBudget = () => budgetLeftUsd !== null && spent() >= budgetLeftUsd;
+  // `budgetLeftUsd` is what this answer may still spend: a number, null for
+  // no limit, or a function giving the current figure, for when other
+  // answers being written at the same time are drawing on the same budget.
+  const overBudget = async () => {
+    const left = typeof budgetLeftUsd === "function" ? await budgetLeftUsd() : budgetLeftUsd;
+    return left !== null && spent() >= left;
+  };
 
   const call = createCaller({ prices, calls, sources, signal, timeoutMs: stepTimeoutMs, canSpend, maxOutputTokens });
 
@@ -268,7 +275,7 @@ export async function runPipeline({
             onText: (delta) => emit("draft_delta", { id, text: delta }),
           });
           const usable = reply.text.trim().length > 0;
-          emit("draft", { id, state: usable ? "done" : "error", error: reply.error });
+          emit("draft", { id, state: usable ? "done" : "error", error: usable ? undefined : (reply.error ?? EMPTY_REPLY) });
           return { id, text: usable ? reply.text.slice(0, maxQuotedChars) : "" };
         }),
       )
@@ -289,7 +296,7 @@ export async function runPipeline({
   if (depth === "deep") {
     if (drafts.length < 2) {
       emit("stage", { stage: "critique", state: "skipped", reason: "nėra bent dviejų atsakymų palyginimui" });
-    } else if (overBudget()) {
+    } else if (await overBudget()) {
       emit("stage", { stage: "critique", state: "skipped", reason: "pasiekta mėnesio išlaidų riba" });
     } else {
       emit("stage", { stage: "critique", state: "start" });
@@ -323,7 +330,7 @@ export async function runPipeline({
       emit("stage", { stage: "verify", state: "skipped", reason: "šio tipo klausimui nėra ką tikrinti skaičiavimu ar kodu" });
     } else if (drafts.length === 0) {
       emit("stage", { stage: "verify", state: "skipped", reason: "nėra atsakymų, kuriuos būtų galima tikrinti" });
-    } else if (overBudget()) {
+    } else if (await overBudget()) {
       emit("stage", { stage: "verify", state: "skipped", reason: "pasiekta mėnesio išlaidų riba" });
     } else {
       emit("stage", { stage: "verify", state: "start", id: verifierId });
@@ -380,8 +387,15 @@ export async function runPipeline({
     });
     if (signal.aborted) return { calls, answered: false };
 
+    // Whatever the splitter was still holding back is shown now, so that
+    // `started` tells whether the user has seen any of this model's answer.
+    const rawVerdict = splitter.finish();
+    // A reply with nothing in it is a failure like any other: the next
+    // model gets the chance to answer.
+    if (!reply.error && !started) reply.error = EMPTY_REPLY;
+
     if (!reply.error) {
-      const verdict = cleanVerdict(splitter.finish(), idOf);
+      const verdict = cleanVerdict(rawVerdict, idOf);
       if (verdict) emit("verdict", verdict);
       if (sources.size) emit("sources", { sources: [...sources.values()].slice(0, 30) });
       emit("stage", { stage: "final", state: "done" });

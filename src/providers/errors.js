@@ -34,6 +34,20 @@ export function classify({ status, code, message = "", aborted = false, unreacha
   return "other";
 }
 
+const LOST = /terminated|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|socket hang up|fetch failed|network|premature close|other side closed/i;
+
+// For an error that did not come from the provider's API at all: a dropped
+// connection surfaces as a bare runtime error, and so does a cancelled one.
+export function describeOther(err) {
+  if (err instanceof ProviderError) return err;
+  const message = err?.message ?? String(err);
+  if (err?.name === "AbortError" || /aborted/i.test(message)) return new ProviderError(wording("aborted", {}), "aborted");
+  if (LOST.test(message) || LOST.test(err?.cause?.message ?? "") || LOST.test(err?.code ?? "")) {
+    return new ProviderError(wording("network", {}), "network");
+  }
+  return new ProviderError(message);
+}
+
 // The sentence shown for each kind. `keyName` and `modelVar` are the names
 // of the settings the user would change.
 export function wording(kind, { keyName, modelVar, status, message }) {
@@ -51,7 +65,7 @@ export function wording(kind, { keyName, modelVar, status, message }) {
     case "provider":
       return "tiekėjo serveriai šiuo metu neatsako";
     case "network":
-      return "nepavyko prisijungti prie tiekėjo";
+      return "nepavyko pasiekti tiekėjo arba ryšys nutrūko";
     case "aborted":
       return "nutraukta";
     default:

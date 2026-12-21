@@ -1,7 +1,7 @@
 // Claude, through the official Anthropic SDK.
 import Anthropic from "@anthropic-ai/sdk";
 import { emptyUsage } from "../cost.js";
-import { ProviderError, classify, wording } from "./errors.js";
+import { ProviderError, classify, describeOther, wording } from "./errors.js";
 
 // Models that can hand a declined request to another Claude model inside the
 // same call (the `fallbacks` request parameter).
@@ -19,7 +19,7 @@ const MAX_CONTINUATIONS = 5;
 
 function describe(err, model) {
   if (err instanceof ProviderError) return err;
-  if (!(err instanceof Anthropic.APIError)) return new ProviderError(err?.message ?? String(err));
+  if (!(err instanceof Anthropic.APIError)) return describeOther(err);
   const message = err.error?.error?.message ?? err.message;
   const kind = classify({
     status: err.status,
@@ -67,6 +67,7 @@ export function createClaude(env) {
     apiKey,
     authToken,
     baseURL: env.ANTHROPIC_BASE_URL || undefined,
+    ...(env.API_MAX_RETRIES !== undefined && env.API_MAX_RETRIES !== "" ? { maxRetries: Number(env.API_MAX_RETRIES) } : {}),
   });
   // fast: small jobs. main: everyday answers. deep: the deep path, where
   // the strongest model is worth its price.

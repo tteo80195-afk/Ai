@@ -275,7 +275,7 @@ test("small measurement can be stopped by hand", async (t) => {
   await fetch(`${url}/api/setup/eval`, { method: "DELETE" });
   const done = await finished(url);
   assert.equal(done.state, "done");
-  assert.match(done.report, /Sustabdyta rankiniu būdu/);
+  assert.match(done.report, /[Ss]ustabdyta?s? rankiniu būdu/);
 });
 
 test("full check: every feature is tried separately and reported on its own", async (t) => {
