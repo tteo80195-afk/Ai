@@ -117,11 +117,21 @@ async function readJson(req) {
   }
 }
 
+// A JSON body that must be an object with named fields. Valid JSON of any
+// other kind (null, a list, a number, a string) is the sender's mistake.
+async function readFields(req) {
+  const body = await readJson(req);
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    throw new HttpError(400, "Netinkama užklausa: laukiamas JSON objektas.");
+  }
+  return body;
+}
+
 // Returns an error message, or null when the request is well formed.
 function validateChat(body) {
-  if (!body || typeof body !== "object") return "Netinkama užklausa.";
-  if (!Object.hasOwn(MODES, body.mode)) return "Nežinomas režimas.";
-  if (body.depth !== undefined && body.depth !== "auto" && !Object.hasOwn(DEPTHS, body.depth)) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "Netinkama užklausa.";
+  if (typeof body.mode !== "string" || !Object.hasOwn(MODES, body.mode)) return "Nežinomas režimas.";
+  if (body.depth !== undefined && body.depth !== "auto" && (typeof body.depth !== "string" || !Object.hasOwn(DEPTHS, body.depth))) {
     return "Nežinomas gylis.";
   }
   const { messages } = body;
@@ -296,7 +306,7 @@ export function createServer({
   }
 
   async function chat(req, res) {
-    const body = await readJson(req);
+    const body = await readFields(req);
     const problem = validateChat(body);
     if (problem) throw new HttpError(400, problem);
     const messages = await resolveMessages(body.messages);
@@ -405,12 +415,12 @@ export function createServer({
     if (req.method === "GET" && !id) {
       sendJson(res, 200, await memory.state());
     } else if (req.method === "POST" && !id) {
-      const { text } = await readJson(req);
+      const { text } = await readFields(req);
       if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "Tuščias įrašas.");
       await memory.add([text]);
       sendJson(res, 201, await memory.state());
     } else if (req.method === "PUT" && !id) {
-      const { enabled } = await readJson(req);
+      const { enabled } = await readFields(req);
       await memory.setEnabled(enabled === true);
       sendJson(res, 200, await memory.state());
     } else if (req.method === "DELETE") {
@@ -443,16 +453,16 @@ export function createServer({
     if (req.method === "GET" && !action) {
       sendJson(res, 200, setup.status());
     } else if (req.method === "POST" && action === "key") {
-      const { provider, key } = await readJson(req);
+      const { provider, key } = await readFields(req);
       sendJson(res, 200, await setup.saveKey(provider, key));
     } else if (req.method === "POST" && action === "check") {
-      const { provider } = await readJson(req);
+      const { provider } = await readFields(req);
       sendJson(res, 200, await setup.checkKey(provider));
     } else if (req.method === "DELETE" && action === "key" && Object.hasOwn(KEY_SETTINGS, id ?? "")) {
       await setup.removeKey(id);
       sendJson(res, 200, setup.status());
     } else if (req.method === "POST" && action === "diagnose") {
-      const { provider } = await readJson(req);
+      const { provider } = await readFields(req);
       const report = Object.hasOwn(KEY_SETTINGS, provider ?? "") ? await diagnostics.run(provider) : null;
       if (!report) throw new HttpError(400, "Pirma įveskite šio tiekėjo raktą.");
       sendJson(res, 200, report);
@@ -466,7 +476,7 @@ export function createServer({
       } else if (req.method === "DELETE") sendJson(res, 200, mini.stop());
       else throw new HttpError(404, "Nerasta.");
     } else if (req.method === "PUT" && action === "budget") {
-      const { usd } = await readJson(req);
+      const { usd } = await readFields(req);
       await setup.setBudget(usd === null ? NaN : Number(usd));
       sendJson(res, 200, setup.status());
     } else {

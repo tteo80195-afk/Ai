@@ -121,3 +121,50 @@ test("requests are rate limited", async (t) => {
   // Other parts of the app keep working.
   assert.equal((await fetch(`${url}/api/config`)).status, 200);
 });
+
+test("a JSON body of the wrong kind is refused with 400 on every route, never a server error", async (t) => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = await mkdtemp(path.join(os.tmpdir(), "trijule-env-"));
+  const url = await startApp(t, {}, { envFile: path.join(dir, ".env") });
+  const routes = [
+    ["POST", "/api/chat"],
+    ["POST", "/api/memory"],
+    ["PUT", "/api/memory"],
+    ["POST", "/api/setup/key"],
+    ["POST", "/api/setup/check"],
+    ["POST", "/api/setup/diagnose"],
+    ["PUT", "/api/setup/budget"],
+  ];
+  const bodies = ["null", "[]", "[1,2]", '"tekstas"', "42", "true", "", "{", '{"a":'];
+  for (const [method, route] of routes) {
+    for (const body of bodies) {
+      const response = await fetch(url + route, { method, headers: { "Content-Type": "application/json" }, body });
+      assert.equal(response.status, 400, `${method} ${route} with ${body || "(empty)"}`);
+      assert.ok((await response.json()).error);
+    }
+  }
+  // Objects with fields of the wrong type are refused too, not crashed on.
+  const odd = [
+    ["POST", "/api/chat", { mode: "chat", messages: "labas" }],
+    ["POST", "/api/chat", { mode: "chat", messages: [null] }],
+    ["POST", "/api/chat", { mode: "chat", messages: [{ role: "user", content: ["x"] }] }],
+    ["POST", "/api/chat", { mode: "chat", messages: [{ role: "user", content: "x", attachments: "abc" }] }],
+    ["POST", "/api/chat", { mode: ["chat"], messages: [{ role: "user", content: "x" }] }],
+    ["POST", "/api/chat", { mode: "chat", depth: 5, messages: [{ role: "user", content: "x" }] }],
+    ["POST", "/api/memory", { text: { a: 1 } }],
+    ["POST", "/api/memory", { text: 7 }],
+    ["POST", "/api/setup/key", { provider: {}, key: [] }],
+    ["POST", "/api/setup/diagnose", { provider: ["chatgpt"] }],
+  ];
+  for (const [method, route, body] of odd) {
+    const response = await fetch(url + route, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    assert.ok(response.status === 400 || (route === "/api/setup/key" && response.status === 200), `${method} ${route} ${JSON.stringify(body)} gave ${response.status}`);
+  }
+  // These accept odd values by design: they mean "off" and "no limit".
+  assert.equal((await fetch(`${url}/api/memory`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: '{"enabled":"taip"}' })).status, 200);
+  assert.equal((await fetch(`${url}/api/setup/budget`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: '{"usd":"daug"}' })).status, 200);
+  assert.equal((await (await fetch(`${url}/api/setup`)).json()).budgetUsd, null);
+  assert.equal((await fetch(`${url}/api/config`)).status, 200);
+});
