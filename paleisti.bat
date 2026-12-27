@@ -42,7 +42,7 @@ echo.
 echo   Kol šis langas atidarytas, Trijulė veikia.
 echo   Norėdami ją sustabdyti, uždarykite šį langą.
 echo.
-node server.js --open
+node server.js --open %TRIJULE_ARGS%
 if errorlevel 1 goto run_failed
 goto done
 

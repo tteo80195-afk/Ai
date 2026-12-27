@@ -9,6 +9,7 @@
 // whatever succeeded, and what was skipped is reported.
 import { createClaude } from "./providers/claude.js";
 import { createChatGPT, createGrok } from "./providers/responses.js";
+import { createLocal } from "./providers/local.js";
 import { costOfCall, emptyUsage } from "./cost.js";
 import { CHECKS_MARK, DEPTHS, MODES, STEPS, VERDICT_MARK, buildSystem, withStep } from "./modes.js";
 import { parseJson, route } from "./router.js";
@@ -19,11 +20,14 @@ const EMPTY_REPLY = "grąžino tuščią atsakymą";
 // Failures after which the provider charges nothing.
 const NOT_BILLED = new Set(["auth", "funds", "permission", "model", "rate"]);
 // Which model verifies, in order of preference.
-const VERIFIER_ORDER = ["claude", "chatgpt", "grok"];
+const VERIFIER_ORDER = ["claude", "chatgpt", "grok", "local"];
 // Which model does small jobs such as routing, cheapest first.
-const UTILITY_ORDER = ["chatgpt", "claude", "grok"];
+const UTILITY_ORDER = ["chatgpt", "claude", "grok", "local"];
 
-export function createProviders(env = process.env) {
+// Without internet the three cloud models are left out whatever keys are
+// set, and a model on this computer answers alone.
+export function createProviders(env = process.env, { offline = false } = {}) {
+  if (offline) return { chatgpt: null, claude: null, grok: null, local: createLocal(env) };
   return {
     chatgpt: createChatGPT(env),
     claude: createClaude(env),
@@ -214,7 +218,7 @@ export async function runPipeline({
   canSpend,
 }) {
   const mode = MODES[modeId];
-  const order = mode.leadOrder.filter((id) => providers[id]);
+  const order = providers.local ? ["local"] : mode.leadOrder.filter((id) => providers[id]);
   if (order.length === 0) {
     emit("error", {
       message: "Nesukonfigūruotas nė vienas modelis. Įrašykite bent vieną API raktą į .env failą.",
@@ -338,6 +342,8 @@ export async function runPipeline({
       emit("stage", { stage: "verify", state: "skipped", reason: "šio tipo klausimui nėra ką tikrinti skaičiavimu ar kodu" });
     } else if (drafts.length === 0) {
       emit("stage", { stage: "verify", state: "skipped", reason: "nėra atsakymų, kuriuos būtų galima tikrinti" });
+    } else if (!providers[verifierId].supports.codeExecution) {
+      emit("stage", { stage: "verify", state: "skipped", reason: "vietinis modelis negali vykdyti kodo ar ieškoti, todėl patikrinti nėra kuo" });
     } else if (await overBudget()) {
       emit("stage", { stage: "verify", state: "skipped", reason: "pasiekta mėnesio išlaidų riba" });
     } else {

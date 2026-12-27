@@ -7,6 +7,10 @@ Tikslas – kad bendras atsakymas būtų geresnis už bet kurio vieno modelio. *
 nepamatuota:** matavimo įrankis paruoštas (žr. [Matavimas](#matavimas)), bet su tikrais modeliais
 jis dar nepaleistas. Kol nėra rezultatų faile `docs/REZULTATAI.md`, šis projektas to netvirtina.
 
+Yra ir **versija be interneto** (`paleisti-be-interneto.bat`): be raktų ir be ryšio veikia
+**žaidimų dirbtuvė**, sukurianti paruoštus žaidimus tinklalapiui, o pokalbis – jei kompiuteryje
+yra vietinis modelis. Žr. [docs/BE-INTERNETO.md](docs/BE-INTERNETO.md).
+
 Darbų būsena – [docs/PLANAS.md](docs/PLANAS.md). Saugumas – [docs/SAUGUMAS.md](docs/SAUGUMAS.md).
 
 ## Kaip sudaromas atsakymas
@@ -57,6 +61,9 @@ o kas praleista – parodoma.
   (☰ → Atmintis) viską galima peržiūrėti, ištrinti po vieną ar visą, pridėti ranka arba išjungti.
 - **Kaina ir riba.** Prie kiekvieno atsakymo – jo kaina; apačioje – šio mėnesio išlaidos.
   `MONTHLY_BUDGET_USD` nustato mėnesio ribą: ją pasiekus nauji klausimai nepriimami.
+- **Žaidimų dirbtuvė** (☰ → Žaidimai): iš aprašymo ar kelių nustatymų sukuria žaidimą tinklalapiui –
+  vieną savarankišką HTML failą. Penki žaidimai: žodžių aiškinimas, atminties kortos, dvidešimt
+  vienas, ruletė, vaisių automatas. Veikia be modelio ir be interneto.
 - **Pokalbių sąrašas**, atsakymo kopijavimas, klausimo kartojimas kitu režimu ar gyliu,
   programėlės režimas telefone („Add to Home Screen“).
 
@@ -200,6 +207,7 @@ Kai serveris pasiekiamas iš tinklo, jis **nepasileis be `ACCESS_PASSWORD`**. Na
 
 ```
 paleisti.bat            paleidimas Windows kompiuteryje dukart spustelėjus
+paleisti-be-interneto.bat  tas pats be interneto ir be raktų
 server.js               HTTP serveris: puslapis, /api/chat (srautas), failai, atmintis, apsaugos
 prices.json             modelių kainos
 src/modes.js            režimai, gyliai ir visi modeliams duodami nurodymai
@@ -207,6 +215,8 @@ src/router.js           gylio parinkimas
 src/pipeline.js         juodraščiai → kritika → patikra → sprendimas; kainos suvestinė
 src/providers/          Claude (Anthropic SDK), ChatGPT ir Grok (OpenAI SDK, Responses API)
 src/setup.js, envfile.js  nustatymų puslapis: raktų tikrinimas ir įrašymas į .env
+src/games/              žaidimų dirbtuvė: penki žaidimai, jų taisyklės ir puslapio karkasas
+src/providers/local.js  vietinis modelis (Ollama) versijai be interneto
 src/guard.js            apsauga nuo paslėptų nurodymų
 src/files.js            įkelti failai
 src/memory.js           ilgalaikė atmintis

@@ -13,6 +13,7 @@ export const PROVIDER_LABELS = {
   chatgpt: "ChatGPT",
   claude: "Claude",
   grok: "Grok",
+  local: "Vietinis modelis",
 };
 
 export const STEP_MARK = "=== Trijulė step ===";

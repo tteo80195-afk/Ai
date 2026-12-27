@@ -93,6 +93,17 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 - [x] Nepriklausoma kodo peržiūra ir jos radiniai: kodo užduočių tikrinimas neveikė su Node 24 ir naujesne (būtent ją įdiegtų savininkas); raktas nebuvo išsaugomas, jei bandomoji užklausa nepavykdavo ne dėl rakto; mažas matavimas su stipriausiais modeliais į 3 USD sutalpindavo vos 2–4 užduotis; nutrūkusios užklausos ir matavimo išlaidos galėjo likti neįrašytos; vertintojų užklausos neturėjo ilgio ribos; serveris tyliai nepasileisdavo per nuorodą pasiektame aplanke; neįvertinti atsakymai dingdavo iš ataskaitos; `**Answer**: 42` nebuvo perskaitomas
 - [x] Automatiniai testai „GitHub Actions“ dabar leidžiami ir tikrame Windows su Node 24, o `paleisti.bat` ten paleidžiamas iš tikrųjų (įdiegia dalis, paleidžia serverį, atsako nustatymų puslapis)
 
+## 5c etapas. Versija be interneto
+
+- [x] Žaidimų dirbtuvė: iš aprašymo ar nustatymų sukuria vieną savarankišką HTML failą tinklalapiui; penki žaidimai (žodžių aiškinimas, atminties kortos, dvidešimt vienas, ruletė, vaisių automatas); veikia be modelio ir be interneto
+- [x] Žaidimų taisyklės patikrintos testais (išmokos, kortų vertės, laimėtojo nustatymas, sąžiningas maišymas), o patys žaidimai sužaisti naršyklėje
+- [x] Vartotojo įvestas tekstas negali tapti kodu žaidime; peržiūra rodoma izoliuotai nuo programos
+- [x] `paleisti-be-interneto.bat` ir `--offline`: debesies modeliai nenaudojami net esant raktams
+- [~] Pokalbis be interneto su vietiniu modeliu per Ollama (patikrinta tik su Ollama pakaitalu)
+
+Ko versija be interneto nedaro: nesujungia trijų modelių, neieško internete, netikrina atsakymų
+vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

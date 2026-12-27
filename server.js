@@ -215,8 +215,11 @@ export function createServer({
   envFile = null,
   // Test hooks for the small measurement (its task list, where it saves).
   miniEvalOptions = {},
+  // The version without internet: no cloud model is contacted, whatever
+  // keys are set. A model on this computer answers, if there is one.
+  offline = false,
 } = {}) {
-  let providers = createProviders(env);
+  let providers = createProviders(env, { offline });
   const password = env.ACCESS_PASSWORD || "";
   const prices = loadPrices(env.PRICES_FILE || undefined);
   const dataDir = env.DATA_DIR || path.join(ROOT_DIR, "data");
@@ -238,7 +241,7 @@ export function createServer({
   // behind a reverse proxy on the same machine: such a proxy makes every
   // visitor look local.
   const setup = envFile && env.SETUP_PAGE !== "off"
-    ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env)) })
+    ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env, { offline })) })
     : null;
   const diagnostics = createDiagnostics({ env, prices, ledger, timeoutMs: stepTimeoutMs });
 
@@ -295,24 +298,31 @@ export function createServer({
   }
 
   async function config(req) {
+    const local = offline ? await providers.local.status() : null;
+    const usable = (id) => (id === "local" ? Boolean(local?.model) : Boolean(providers[id]));
     return {
-      setup: Boolean(setup) && isLocalRequest(req),
+      offline,
+      setup: Boolean(setup) && isLocalRequest(req) && !offline,
       depths: [{ id: "auto", label: "Auto" }, ...Object.values(DEPTHS).map(({ id, label }) => ({ id, label }))],
       budget: await ledger.month(),
       limits: { files: LIMITS.perMessage, uploadBytes: MAX_UPLOAD_BYTES },
-      modes: Object.values(MODES).map(({ id, label, hint, leadOrder }) => ({
-        id,
-        label,
-        hint,
-        lead: leadOrder.find((providerId) => providers[providerId]) ?? null,
-      })),
-      providers: Object.keys(PROVIDER_LABELS).map((id) => ({
+      // Without internet there is nothing to search, so the search mode is left out.
+      modes: Object.values(MODES)
+        .filter((mode) => !(offline && mode.webSearch))
+        .map(({ id, label, hint, leadOrder }) => ({
+          id,
+          label,
+          hint,
+          lead: offline ? (usable("local") ? "local" : null) : (leadOrder.find((providerId) => providers[providerId]) ?? null),
+        })),
+      providers: Object.keys(PROVIDER_LABELS).filter((id) => (id === "local") === offline).map((id) => ({
         id,
         label: PROVIDER_LABELS[id],
-        configured: Boolean(providers[id]),
-        model: providers[id]?.model ?? null,
+        configured: usable(id),
+        model: id === "local" ? (local?.model ?? null) : (providers[id]?.model ?? null),
         deepModel: providers[id]?.models.deep ?? null,
-        priced: providers[id] ? Object.values(providers[id].models).every((model) => Boolean(prices.models[model])) : null,
+        // A model on this computer costs nothing, so there is no price to miss.
+        priced: id === "local" ? true : providers[id] ? Object.values(providers[id].models).every((model) => Boolean(prices.models[model])) : null,
       })),
     };
   }
@@ -387,7 +397,9 @@ export function createServer({
         providers,
         prices,
         modeId: body.mode,
-        depth: body.depth ?? "auto",
+        // A local model is slow, so it is not also asked how hard the question is.
+        depth: offline && (body.depth ?? "auto") === "auto" ? "fast" : (body.depth ?? "auto"),
+        allowSearch: !offline,
         messages,
         memory: remembered.enabled ? remembered.items.map((item) => item.text) : [],
         emit,
@@ -401,7 +413,7 @@ export function createServer({
         random,
         calls,
       });
-      if (answered) {
+      if (answered && !offline) {
         // Memory is written from what the user typed, and from nothing else.
         const added = await memory.learnFrom(body.messages.at(-1).content, ({ system, text }) =>
           askUtility({ providers, prices, calls, signal: controller.signal, step: "memory", system, text }),
@@ -634,7 +646,8 @@ if (isMain(import.meta.url)) {
   const host = process.env.HOST || "127.0.0.1";
   const url = `http://${LOOPBACK_HOSTS.has(host) ? host : "localhost"}:${port}`;
   const open = process.argv.includes("--open");
-  const server = createServer({ envFile });
+  const offline = process.argv.includes("--offline") || process.env.TRIJULE_OFFLINE === "1";
+  const server = createServer({ envFile, offline });
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
       console.error(`Prievadas ${port} užimtas. Greičiausiai Trijulė jau paleista kitame lange.`);
@@ -644,15 +657,20 @@ if (isMain(import.meta.url)) {
     throw err;
   });
   server.listen(port, host, () => {
-    const configured = Object.entries(createProviders())
-      .filter(([, provider]) => provider)
-      .map(([id]) => PROVIDER_LABELS[id]);
     console.log(`Trijulė veikia: ${url}`);
-    console.log(
-      configured.length
-        ? `Prijungti modeliai: ${configured.join(", ")}`
-        : `Neprijungtas nė vienas modelis – raktus įveskite puslapyje ${url}/nustatymai.html`,
-    );
+    if (offline) {
+      console.log("Versija be interneto: debesies modeliai nenaudojami, niekas nesiunčiama iš šio kompiuterio.");
+      console.log(`Žaidimų dirbtuvė: ${url}/zaidimai.html`);
+    } else {
+      const configured = Object.entries(createProviders())
+        .filter(([, provider]) => provider)
+        .map(([id]) => PROVIDER_LABELS[id]);
+      console.log(
+        configured.length
+          ? `Prijungti modeliai: ${configured.join(", ")}`
+          : `Neprijungtas nė vienas modelis – raktus įveskite puslapyje ${url}/nustatymai.html`,
+      );
+    }
     console.log("Kol šis langas atidarytas, Trijulė veikia. Norėdami sustabdyti, uždarykite langą.");
     if (open) openBrowser(url);
   });

@@ -1,0 +1,68 @@
+# Trijulė be interneto
+
+Antroji Trijulės versija: paleidžiama be interneto ir be API raktų. Niekas nesiunčiama iš
+kompiuterio, ir niekas nekainuoja.
+
+## Kaip paleisti
+
+- **Windows:** dukart spustelėkite `paleisti-be-interneto.bat`.
+- **Kitur:** `node server.js --offline --open`.
+
+Pirmą kartą internetas dar reikalingas vieną kartą: įdiegti Node.js ir atsisiųsti reikalingas
+dalis (tai padaro pats paleidimo failas). Po to viskas veikia be ryšio.
+
+Net jei faile `.env` yra API raktų, ši versija jų nenaudoja.
+
+## Kas veikia
+
+### Žaidimų dirbtuvė – veikia iškart, be jokio modelio
+
+Atsidaro adresu <http://127.0.0.1:3000/zaidimai.html>. Aprašote, kokio žaidimo norite, arba
+pasirenkate iš sąrašo, pakeičiate nustatymus, matote veikiantį žaidimą ir atsisiunčiate **vieną
+HTML failą**. Tą failą įkeliate į savo tinklalapį – jis savarankiškas, niekur nesikreipia ir
+veikia be interneto.
+
+| Žaidimas | Kas tai | Ką galima keisti |
+|---|---|---|
+| Žodžių aiškinimas | komandos pakaitomis aiškina žodžius jų nepasakydamos, kol baigiasi laikas | komandos, raundo trukmė, iki kiek taškų, bauda už praleistą žodį, savi žodžiai |
+| Atminties kortos | atverčiamos po dvi kortelės, ieškoma porų | porų ir žaidėjų skaičius, paveikslėliai |
+| Dvidešimt vienas | kortų žaidimas prieš dalytoją | pradiniai žetonai, mažiausias statymas, kaladžių skaičius, dalytojo taisyklė |
+| Ruletė | ruletė su vienu nuliu | pradiniai žetonai, mažiausias žetonas |
+| Vaisių automatas | trys būgnai ir išmokų lentelė | pradiniai žetonai, mažiausias statymas |
+
+Visiems galima keisti pavadinimą, kalbą (lietuvių arba anglų), spalvą ir foną.
+
+Ką svarbu žinoti:
+
+- **Dirbtuvė surenka žaidimą iš paruoštų dalių, o ne sugalvoja jį iš naujo.** Todėl žaidimai
+  veikia patikimai, bet jų rūšių yra penkios. Kitokio žaidimo ji nesukurs.
+- **Žodžių aiškinimo žaidimas yra savas**, to paties žanro kaip žinomi vakarėlių žodžių žaidimai,
+  bet ne kurio nors iš jų kopija: savas pavadinimas, taisyklės ir išvaizda. Svetimo žaidimo
+  pavadinimo ar išvaizdos savo tinklalapyje naudoti negalima.
+- **Ruletė, dvidešimt vienas ir automatas žaidžiami tik žaidimo žetonais.** Žaidimams iš tikrų
+  pinigų Lietuvoje ir daugelyje kitų šalių reikia licencijos; tokių dirbtuvė nekuria.
+- Automatas vidutiniškai grąžina apie 85 % statymų, ruletė – 36/37; tai įprastos tokių žaidimų
+  taisyklės, o ne paslėpta savybė.
+
+### Pokalbis – tik jei kompiuteryje yra vietinis modelis
+
+Be interneto ChatGPT, Claude ir Grok nepasiekiami. Pokalbiui reikia modelio, veikiančio pačiame
+kompiuteryje. Trijulė moka naudotis programa **Ollama**:
+
+1. Vieną kartą, kol yra internetas, įdiekite Ollama iš <https://ollama.com>.
+2. Jos bibliotekoje (<https://ollama.com/library>) išsirinkite modelį ir atsisiųskite jį. Kuo
+   didesnis modelis, tuo geresni atsakymai, bet tuo daugiau atminties ir galingesnio kompiuterio
+   reikia. Programavimui rinkitės modelį, skirtą kodui.
+3. Paleiskite `paleisti-be-interneto.bat`. Trijulė pati ras įdiegtą modelį. Jei jų keli, norimą
+   nurodykite faile `.env`: `OLLAMA_MODEL=modelio-pavadinimas`.
+
+Ko tikėtis:
+
+- Atsako vienas vietinis modelis. Trijų modelių sujungimo, paieškos internete ir atsakymų
+  tikrinimo vykdant kodą čia nėra.
+- Vietiniai modeliai silpnesni už debesies modelius ir įprastame kompiuteryje lėti.
+- Nuotraukų vietinis modelis nemato; iš PDF gauna tik tekstą.
+- **Su tikra Ollama ši dalis dar neišbandyta** – patikrinta tik su jos pakaitalu. Jei kas
+  neveiks, pokalbyje bus parodyta priežastis.
+
+Jei vietinio modelio nėra, Trijulė be interneto iškart atidaro žaidimų dirbtuvę.

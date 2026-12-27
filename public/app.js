@@ -209,8 +209,16 @@ function renderWelcome() {
   );
 
   const missing = config.providers.filter((p) => !p.configured);
-  els.notice.hidden = missing.length === 0;
-  if (missing.length === config.providers.length) {
+  els.notice.hidden = missing.length === 0 && !config.offline;
+  if (config.offline) {
+    const local = config.providers[0];
+    els.notice.textContent = local?.configured
+      ? `Versija be interneto: atsako šiame kompiuteryje veikiantis modelis „${local.model}“. Niekas nesiunčiama į internetą; paieškos ir trijų modelių sujungimo čia nėra. `
+      : "Versija be interneto. Pokalbiui reikia šiame kompiuteryje veikiančio modelio (programos „Ollama“ su atsisiųstu modeliu) – kaip jį įsidiegti, aprašyta faile docs/BE-INTERNETO.md. ";
+    const workshop = el("a", "", "Žaidimų dirbtuvė veikia ir be modelio");
+    workshop.href = "/zaidimai.html";
+    els.notice.append(workshop, ".");
+  } else if (missing.length === config.providers.length) {
     els.notice.textContent = "Neprijungtas nė vienas modelis. ";
     if (config.setup) els.notice.append(settingsLink("Įveskite API raktus nustatymuose"), ".");
     else els.notice.append("API raktus įveda tas, kas prižiūri serverį.");
@@ -963,6 +971,13 @@ async function start() {
   if (config.setup && !config.providers.some((p) => p.configured) && !sessionStorage.getItem("trijule.setup-seen")) {
     sessionStorage.setItem("trijule.setup-seen", "1");
     window.location.replace("/nustatymai.html");
+    return;
+  }
+  // Without internet and without a local model there is nobody to chat
+  // with, but the game workshop works: start there.
+  if (config.offline && !config.providers.some((p) => p.configured) && !sessionStorage.getItem("trijule.offline-seen")) {
+    sessionStorage.setItem("trijule.offline-seen", "1");
+    window.location.replace("/zaidimai.html");
     return;
   }
   els.settings.hidden = !config.setup;

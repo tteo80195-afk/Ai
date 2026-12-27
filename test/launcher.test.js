@@ -21,7 +21,8 @@ test("paleisti.bat is shaped the way cmd.exe needs", () => {
   assert.equal(lines[0], "@echo off");
   assert.ok(lines.indexOf("chcp 65001 >nul") < lines.findIndex((line) => /[^\x00-\x7f]/.test(line)), "UTF-8 code page must be set before any Lithuanian letter");
   assert.ok(lines.includes('cd /d "%~dp0"'), "must run from its own folder");
-  assert.ok(lines.includes("node server.js --open"));
+  // The second launcher passes "--offline" through this variable.
+  assert.ok(lines.includes("node server.js --open %TRIJULE_ARGS%"));
   assert.ok(lines.includes("call npm ci --omit=dev --no-audit --no-fund"));
 
   const labels = new Set(lines.filter((line) => /^:\w+$/.test(line)).map((line) => line.slice(1)));
@@ -33,6 +34,14 @@ test("paleisti.bat is shaped the way cmd.exe needs", () => {
   for (const line of lines.filter((candidate) => candidate.startsWith("echo "))) {
     assert.doesNotMatch(line, /[&|<>^%!]/, line);
   }
+});
+
+test("paleisti-be-interneto.bat starts the same launcher in offline mode", () => {
+  const bytes = readFileSync(`${ROOT}paleisti-be-interneto.bat`);
+  const lines = bytes.toString("utf8").split("\r\n");
+  assert.equal(lines.at(-1), "");
+  assert.ok(bytes.every((byte) => byte < 0x80), "ASCII only, so it reads the same under any code page");
+  assert.deepEqual(lines.filter((line) => line && !line.startsWith("rem ")), ["@echo off", 'set "TRIJULE_ARGS=--offline"', 'call "%~dp0paleisti.bat"']);
 });
 
 test("the server's own .env reader handles what people write in such files", () => {

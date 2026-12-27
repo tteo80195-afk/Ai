@@ -368,6 +368,8 @@ main {
 [data-p="chatgpt"] { --c: var(--chatgpt); }
 [data-p="claude"] { --c: var(--claude); }
 [data-p="grok"] { --c: var(--grok); }
+[data-p="local"] { --c: var(--muted); }
+.drawer-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .examples { display: grid; gap: 8px; }
 

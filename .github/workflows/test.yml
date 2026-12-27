@@ -50,3 +50,21 @@ jobs:
           Get-Content bat.err -Encoding utf8
           taskkill /F /T /PID $process.Id
           if (-not $ok) { Write-Error "Trijulė did not start"; exit 1 }
+      - name: Start without internet with paleisti-be-interneto.bat
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "paleisti-be-interneto.bat" -PassThru -RedirectStandardOutput offline.log -RedirectStandardError offline.err
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            try {
+              $config = Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/config" -TimeoutSec 2
+              $game = Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/games/build" -Method Post -ContentType "application/json" -Body '{"type":"roulette","options":{}}' -TimeoutSec 5
+              if ($config.offline -eq $true -and $game.html.StartsWith("<!DOCTYPE html>")) { $ok = $true; break }
+            } catch {}
+          }
+          Get-Content offline.log -Encoding utf8
+          Get-Content offline.err -Encoding utf8
+          taskkill /F /T /PID $process.Id
+          if (-not $ok) { Write-Error "The offline version did not start or could not build a game"; exit 1 }
