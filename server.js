@@ -5,7 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { accessSync, constants, mkdirSync } from "node:fs";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { askUtility, createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
@@ -17,6 +17,7 @@ import { createMemory } from "./src/memory.js";
 import { readEnvFileSync } from "./src/envfile.js";
 import { KEY_SETTINGS, createSetup } from "./src/setup.js";
 import { createDiagnostics } from "./src/diagnose.js";
+import { buildGame, interpret, listGames } from "./src/games/index.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -45,6 +46,19 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "no-referrer",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
+
+// A generated game is one page with its script inside it, which the app's
+// own policy forbids. A preview is therefore served with a policy of its
+// own: inline script and style only, no requests anywhere, and sandboxed, so
+// that it runs as a stranger to this site and cannot touch its data or API.
+const PREVIEW_HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Content-Security-Policy":
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; sandbox allow-scripts; frame-ancestors 'self'",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Cache-Control": "no-store",
+};
+const MAX_PREVIEWS = 30;
 
 // How long a wrong password waits for its answer, to slow down guessing.
 const WRONG_PASSWORD_DELAY_MS = 1000;
@@ -442,6 +456,28 @@ export function createServer({
     res.end(await files.bytes(id));
   }
 
+  // The game workshop. Building needs no model and no key.
+  const previews = new Map();
+  async function gamesRoute(req, res, action) {
+    if (req.method === "GET" && !action) {
+      sendJson(res, 200, { games: listGames() });
+    } else if (req.method === "POST" && action === "interpret") {
+      const { description } = await readFields(req);
+      if (typeof description !== "string") throw new HttpError(400, "Trūksta aprašymo.");
+      sendJson(res, 200, interpret(description));
+    } else if (req.method === "POST" && action === "build") {
+      const { type, options } = await readFields(req);
+      const built = typeof type === "string" && (options === undefined || (options && typeof options === "object" && !Array.isArray(options))) ? buildGame(type, options) : null;
+      if (!built) throw new HttpError(400, "Tokio žaidimo nėra.");
+      const previewId = randomBytes(12).toString("hex");
+      previews.set(previewId, built.html);
+      if (previews.size > MAX_PREVIEWS) previews.delete(previews.keys().next().value);
+      sendJson(res, 200, { type: built.type, title: built.title, filename: built.filename, html: built.html, previewId });
+    } else {
+      throw new HttpError(404, "Nerasta.");
+    }
+  }
+
   async function memoryRoute(req, res, id) {
     if (req.method === "GET" && !id) {
       sendJson(res, 200, await memory.state());
@@ -541,6 +577,7 @@ export function createServer({
       await files.remove(id);
       sendJson(res, 200, {});
     } else if (resource === "memory") await memoryRoute(req, res, id);
+    else if (resource === "games" && !extra) await gamesRoute(req, res, id);
     else throw new HttpError(404, "Nerasta.");
   }
 
@@ -548,7 +585,13 @@ export function createServer({
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     try {
       const { pathname } = new URL(req.url, "http://localhost");
-      if (pathname.startsWith("/api/")) await api(req, res, pathname);
+      const preview = /^\/zaidimo-perziura\/([a-f0-9]{24})$/.exec(pathname);
+      if (preview && req.method === "GET") {
+        const html = previews.get(preview[1]);
+        if (!html) throw new HttpError(404, "Peržiūra nebegalioja. Sukurkite žaidimą iš naujo.");
+        res.writeHead(200, PREVIEW_HEADERS);
+        res.end(html);
+      } else if (pathname.startsWith("/api/")) await api(req, res, pathname);
       else if (req.method === "GET" || req.method === "HEAD") await serveStatic(req, res, pathname);
       else res.writeHead(405).end();
     } catch (err) {

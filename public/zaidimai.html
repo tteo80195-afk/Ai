@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Trijulė – žaidimų dirbtuvė</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="settings-page">
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/" aria-label="Trijulė">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle class="m-a" cx="16" cy="10.5" r="7.5"/>
+          <circle class="m-b" cx="10.5" cy="20" r="7.5"/>
+          <circle class="m-c" cx="21.5" cy="20" r="7.5"/>
+        </svg>
+        <span>Trijulė</span>
+      </a>
+      <a class="ghost" href="/">Į pokalbį</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="column settings workshop">
+      <section>
+        <h1>Žaidimų dirbtuvė</h1>
+        <p class="lead">Sukuria paruoštą žaidimą jūsų tinklalapiui: vieną HTML failą, kuris niekur nesikreipia ir veikia be interneto. Dirbtuvei nereikia nei API raktų, nei modelio.</p>
+        <form id="describe" class="describe">
+          <label for="description">Aprašykite, kokio žaidimo norite</label>
+          <textarea id="description" rows="2" placeholder="Pvz.: žodžių aiškinimo žaidimas 3 komandoms, raundas 45 sek., iki 20 taškų, raudonas"></textarea>
+          <div class="inline-form">
+            <button class="primary" type="submit">Sukurti iš aprašymo</button>
+            <span id="understood" class="form-note" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section>
+        <h2>Arba pasirinkite žaidimą</h2>
+        <div id="kinds" class="kinds"></div>
+      </section>
+
+      <section id="maker" hidden>
+        <h2 id="maker-title"></h2>
+        <form id="options" class="options"></form>
+      </section>
+
+      <section id="result" hidden>
+        <h2>Peržiūra</h2>
+        <iframe id="preview" class="preview" title="Žaidimo peržiūra" sandbox="allow-scripts"></iframe>
+        <div class="inline-form">
+          <button class="primary" id="download" type="button">Atsisiųsti žaidimą</button>
+          <button class="ghost" id="copy-embed" type="button">Kopijuoti įterpimo kodą</button>
+          <a class="ghost" id="open" target="_blank" rel="noopener">Atidaryti atskirame lange</a>
+        </div>
+        <div class="howto">
+          <h3>Kaip įdėti į tinklalapį</h3>
+          <ol>
+            <li>Atsisiųstą failą (<code id="file-name"></code>) įkelkite į savo svetainės serverį, pavyzdžiui, į aplanką <code>zaidimai</code>.</li>
+            <li>Nuorodą į jį dėkite kaip į bet kurį puslapį, arba įterpkite žaidimą į esamą puslapį nukopijuotu įterpimo kodu.</li>
+            <li>Failas savarankiškas: jame nėra nuorodų į kitus failus, šriftus ar svetaines.</li>
+          </ol>
+          <p class="form-note">Ruletė, dvidešimt vienas ir vaisių automatas žaidžiami tik žaidimo žetonais. Žaidimams iš tikrų pinigų daugelyje šalių, taip pat ir Lietuvoje, reikia licencijos – tokių ši dirbtuvė nekuria.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/games.js"></script>
+</body>
+</html>
