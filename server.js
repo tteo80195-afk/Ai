@@ -419,7 +419,7 @@ export function createServer({
       let unrecognised = false;
       // A sum worded so that it does not look like one may still be rewritten
       // for the calculator by the model on this computer.
-      if (calculation || (offline && !asked.attachments?.length && worthTranslating(asked.content))) {
+      if (calculation || (offline && !asked.attachments?.length && worthTranslating(asked.content, { calculation: false }))) {
         if (await calculatorAnswer(asked.content, { calculation, emit, signal: controller.signal, calls })) return;
         unrecognised = calculation;
       }
@@ -493,7 +493,7 @@ export function createServer({
     const result = await calculate(question, { signal });
     if (signal.aborted) return true;
     let why = "";
-    if (model && !result.understood && notUnderstood(result.reason) && worthTranslating(question)) {
+    if (model && !result.understood && notUnderstood(result.reason) && worthTranslating(question, { calculation })) {
       const translated = await translate(question, { emit, signal, calls });
       if (signal.aborted) return true;
       if (translated.result) {
@@ -562,13 +562,15 @@ export function createServer({
         signal: AbortSignal.any([signal, AbortSignal.timeout(translateTimeoutMs)]),
       });
       calls.push({ step: "translate", id: "local", model: reply.model, usage: reply.usage, usd: 0, ms: Date.now() - started });
+      // Half a line may still look like a whole one.
+      if (reply.truncated) return { why: "Vietinio modelio perrašymas atmestas: atsakymas nutrūko." };
       const read = readTranslation(question, reply.text);
       if (read.unknown) return { why: "Vietinis modelis klausimo perrašyti nemokėjo." };
       if (read.rejected) return { why: `Vietinio modelio perrašymas atmestas: ${read.rejected}.` };
       const result = await calculate(read.line, { signal });
       return result.understood ? { line: read.line, result } : { why: "Vietinio modelio perrašytos eilutės skaičiuotuvas nesuprato." };
-    } catch {
-      return { why: "Vietinis modelis klausimo neperrašė: neatsakė laiku arba nepasiekiamas." };
+    } catch (err) {
+      return { why: `Vietinis modelis klausimo neperrašė: ${err.name === "TimeoutError" || err.name === "AbortError" ? "neatsakė laiku" : err.message}.` };
     } finally {
       emit("translate", { state: "done" });
     }

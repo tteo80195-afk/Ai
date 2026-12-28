@@ -161,14 +161,18 @@ suprato taip: `21 / 3` – patikrink, ar tikrai to klausei.“
 Perrašymas atmetamas, jei:
 
 - dingo arba pasikeitė bent vienas klausimo skaičius ar procentas;
-- atsirado naujas skaičius (leidžiami tik 7, 12, 24, 52, 60, 100, 1000 vienetams keisti);
+- atsirado naujas skaičius; išimtis – vienetų keitimas, kai klausime yra abu vienetai
+  („kiek minučių yra 3 valandose“ → „3 * 60“): tik teisinga kryptimi ir vieną kartą;
+- klausime yra du to paties mato dydžiai skirtingais vienetais („5 m ir 30 cm“);
 - eilutėje yra „=“, atsakymas, kelios eilutės ar ne skaičiuotuvo ženklai;
 - pasikeitė, kas skaičiuojama (kauliukai, monetos, kortos, tūzai…) arba kaip lyginama („bent“,
   „daugiau nei“, „tiksliai“);
 - veiksmas priešingas klausimo žodžiams (pvz., su nuolaida pridėta).
 
 Modelio neklausiama, kai skaičiuotuvas pats perklausia (pvz., „ne vienas“, „1.500“), kai
-klausime yra neiginys ar PVM, ir kai modelio nėra.
+klausime yra neiginys, PVM, palūkanos, „tik“, „pusantro“, kai žinutė tęsia ankstesnę („o jei…“),
+ir kai modelio nėra. Žinutė, kuri neatrodo kaip uždavinys, siunčiama tik turinti du skaičius arba
+vieną skaičių ir vienetų keitimą.
 
 **Ko šios patikros nepamato:** ar modelis pasirinko teisingą veiksmą. „3 dėžės po 4“ perrašius į
 „3 + 4“ skaičiai lieka tie patys. Todėl eilutę visada reikia perskaityti.
