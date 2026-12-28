@@ -365,3 +365,12 @@ test("percentages: the reading is shown, and a turned-round one refused", () => 
   assert.ok(isCalculation("200 eur pabrango 10 %"));
   assert.match(SK.solve("-2^2").steps[0].l.join("; "), /minusas prieš 4: −4/);
 });
+
+test("a small wrong figure, each sign of arithmetic and a figure found only in the steps are caught", () => {
+  const full = answerQuestion(SK, TASK);
+  const steps = full.text.slice(full.summary.length);
+  const onlyInSteps = steps.replace(/[\u00a0\u2009\u202f ]/g, "").match(/\d{7,}/)[0];
+  for (const reply of ["Reikia 7 vienos rūšies kortų.", "Reikia 2 kortų.", "Imame 15 × 8.", "Imame 15 · 8.", "Gauname 15 ÷ 8.", "∑ visų rankų.", `Tinkančių rankų yra ${onlyInSteps}.`]) {
+    assert.ok(readExplanation(reply, SOURCE).hidden, reply);
+  }
+});
