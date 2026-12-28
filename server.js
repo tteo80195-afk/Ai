@@ -20,6 +20,7 @@ import { createDiagnostics } from "./src/diagnose.js";
 import { buildGame, interpret, listGames } from "./src/games/index.js";
 import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, isCalculatorAnswer, isSurelyCalculation, readExplanation, withoutSteps } from "./src/calc/index.js";
 import { cleanQuestion, refusalText } from "./src/calc/answer.js";
+import { TRANSLATE_MAX_TOKENS, TRANSLATE_SYSTEM, notUnderstood, readTranslation, worthTranslating } from "./src/calc/translate.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -67,6 +68,9 @@ const MAX_PREVIEWS = 30;
 // How long a local model may take to explain a calculator's result.
 const EXPLAIN_TIMEOUT_MS = 120000;
 const EXPLAIN_MAX_TOKENS = 400;
+// Rewriting a question is one short line, so a model that takes longer than
+// this is not waited for.
+const TRANSLATE_TIMEOUT_MS = 45000;
 
 // How long a wrong password waits for its answer, to slow down guessing.
 const WRONG_PASSWORD_DELAY_MS = 1000;
@@ -226,6 +230,7 @@ export function createServer({
   // The version without internet: no cloud model is contacted, whatever
   // keys are set. A model on this computer answers, if there is one.
   offline = false,
+  translateTimeoutMs = TRANSLATE_TIMEOUT_MS,
 } = {}) {
   let providers = createProviders(env, { offline });
   const password = env.ACCESS_PASSWORD || "";
@@ -412,9 +417,11 @@ export function createServer({
     try {
       // The calculator may hand back a message that only looked like a task.
       let unrecognised = false;
-      if (calculation) {
-        if (await calculatorAnswer(asked.content, { emit, signal: controller.signal, calls })) return;
-        unrecognised = true;
+      // A sum worded so that it does not look like one may still be rewritten
+      // for the calculator by the model on this computer.
+      if (calculation || (offline && !asked.attachments?.length && worthTranslating(asked.content))) {
+        if (await calculatorAnswer(asked.content, { calculation, emit, signal: controller.signal, calls })) return;
+        unrecognised = calculation;
       }
       // Without internet: what the model says next about a calculation is its
       // own, and the reader is told so.
@@ -479,11 +486,28 @@ export function createServer({
   // this computer may then add an explanation, which is shown only if it
   // states no number of its own. Returns false, having sent nothing, when the
   // message should go to the model as any other.
-  async function calculatorAnswer(question, { emit, signal, calls }) {
-    const result = await calculate(question, { signal });
-    if (signal.aborted) return true;
+  async function calculatorAnswer(question, { calculation, emit, signal, calls }) {
     const local = providers.local;
     const { model } = await local.status();
+    if (!calculation && !model) return false;
+    const result = await calculate(question, { signal });
+    if (signal.aborted) return true;
+    let why = "";
+    if (model && !result.understood && notUnderstood(result.reason) && worthTranslating(question)) {
+      const translated = await translate(question, { emit, signal, calls });
+      if (signal.aborted) return true;
+      if (translated.result) {
+        emit("plan", { mode: "chat", lead: "calc", members: [] });
+        emit("final_delta", { text: `**Modelis klausimą suprato taip:** \`${translated.line}\` – patikrink, ar tikrai to klausei. Skaičiavo tik skaičiuotuvas.\n\n${translated.result.text}` });
+        emit("calc", { task: translated.line });
+        emit("done", { lead: "calc", truncated: false });
+        return true;
+      }
+      why = translated.why;
+    }
+    // Only the calculator's own reading may answer a message that did not look
+    // like a calculation in the first place.
+    if (!calculation) return false;
     if (!result.understood && model && !isSurelyCalculation(question)) return false;
     emit("plan", { mode: "chat", lead: "calc", members: [] });
     const done = () => {
@@ -492,6 +516,7 @@ export function createServer({
     };
     if (!result.understood) {
       emit("final_delta", { text: refusalText(result.reason) });
+      if (why) emit("final_delta", { text: `\n\n_${why}_` });
       return done();
     }
     emit("final_delta", { text: result.text });
@@ -522,6 +547,31 @@ export function createServer({
     emit("explain", { state: "done" });
     emit("final_delta", { text: `\n\n---\n\n${note}` });
     return done();
+  }
+
+  // The model's one line for the calculator, and the calculator's answer to
+  // it: { line, result }, or { why } when there is none to use.
+  async function translate(question, { emit, signal, calls }) {
+    emit("translate", { state: "start" });
+    const started = Date.now();
+    try {
+      const reply = await providers.local.run({
+        system: TRANSLATE_SYSTEM,
+        messages: [{ role: "user", content: `Klausimas: ${question}` }],
+        maxOutputTokens: TRANSLATE_MAX_TOKENS,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(translateTimeoutMs)]),
+      });
+      calls.push({ step: "translate", id: "local", model: reply.model, usage: reply.usage, usd: 0, ms: Date.now() - started });
+      const read = readTranslation(question, reply.text);
+      if (read.unknown) return { why: "Vietinis modelis klausimo perrašyti nemokėjo." };
+      if (read.rejected) return { why: `Vietinio modelio perrašymas atmestas: ${read.rejected}.` };
+      const result = await calculate(read.line, { signal });
+      return result.understood ? { line: read.line, result } : { why: "Vietinio modelio perrašytos eilutės skaičiuotuvas nesuprato." };
+    } catch {
+      return { why: "Vietinis modelis klausimo neperrašė: neatsakė laiku arba nepasiekiamas." };
+    } finally {
+      emit("translate", { state: "done" });
+    }
   }
 
   async function upload(req, res) {

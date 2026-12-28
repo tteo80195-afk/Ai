@@ -518,6 +518,7 @@ function renderTurn(turn, node) {
 
   node.replaceChildren(chips, answer);
   if (turn.pending && turn.explaining) node.append(el("p", "waiting", "Vietinis modelis rašo paaiškinimą…"));
+  if (turn.pending && turn.translating) node.append(el("p", "waiting", "Vietinis modelis perrašo klausimą skaičiuotuvui…"));
   const add = (child) => child && node.append(child);
   const flags = renderFlags(turn);
   if (flags) node.prepend(flags);
@@ -765,6 +766,9 @@ async function send(text, files = pending.filter((file) => file.id)) {
     explain(data) {
       turn.explaining = data.state === "start";
     },
+    translate(data) {
+      turn.translating = data.state === "start";
+    },
     verdict(data) {
       turn.verdict = data;
     },
@@ -809,6 +813,7 @@ async function send(text, files = pending.filter((file) => file.id)) {
   } finally {
     turn.pending = false;
     turn.explaining = false;
+    turn.translating = false;
     turn.ms = performance.now() - started;
     for (const id of Object.keys(turn.status)) {
       if (turn.status[id] === "working") turn.status[id] = turn.answer ? "done" : "idle";

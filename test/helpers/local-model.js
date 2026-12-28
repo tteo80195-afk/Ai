@@ -2,15 +2,19 @@
 import http from "node:http";
 import { post, readEvents } from "./app.js";
 
-// A stand-in for Ollama that replies with the given text.
+// A stand-in for Ollama that replies with the given text, or with what the
+// given function makes of the request. A reply of null never comes.
 export async function startModel(t, reply) {
   const requests = [];
   const server = http.createServer(async (req, res) => {
     if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "vietinis:latest" }] }));
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    requests.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    res.write(JSON.stringify({ message: { content: reply }, done: false }) + "\n");
+    const request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    requests.push(request);
+    const content = typeof reply === "function" ? reply(request) : reply;
+    if (content === null) return;
+    res.write(JSON.stringify({ message: { content }, done: false }) + "\n");
     res.end(JSON.stringify({ message: { content: "" }, done: true }) + "\n");
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
