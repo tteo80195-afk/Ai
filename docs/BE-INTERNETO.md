@@ -33,6 +33,15 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
 - Paprastus skaičiavimus galima rašyti kasdieniškai: „12 x 12“, „pusė nuo 300“, „trečdalis nuo
   90“, „20% daugiau nei 50“, „200 atėmus 15%“, „1,5 mln + 2“, „kvadratinė šaknis iš 2“, „ar 1
   pirminis“. „5!!“ yra dvigubas faktorialas (15), o „šaknis iš 16 + 9“ perklausiama.
+- Kainos ir trumpi uždaviniai: „kainavo 80 eur, atpigo 25%, kiek dabar kainuoja“ (ir „kiek
+  atpigo“), „30 iš 120 kiek procentų“, „50% nuo 20% nuo 1000“, „100 plius 10% minus 10%“,
+  „turėjau 100 eurų, išleidau 30, kiek liko“, „5 dėžės po 4 obuolius, kiek iš viso“, „2, 4 ir 9
+  vidurkis“, „17 dalinant iš 5 liekana“, „kambarys 4 x 5 m, koks plotas“, „keliais būdais galima
+  išsirinkti 4 iš 6“.
+- Sąlygos kauliukams, kortoms ir monetoms: „suma lyginė“, „suma pirminė“, „suma ne 7“, „suma nuo
+  5 iki 7“, „suma 7 arba 8“, „be šešetų“, „visi skirtingi“; „daugiausiai 2 tūzai“, „negauti nė
+  vieno tūzo“, „1 arba 2 tūzus“; „visi herbai“, „bent 2 skaičiai“. „Ne vienas“, „be PVM“,
+  skirtingi vienetai ir panašios dviprasmės perklausiamos.
 - Su kortų kombinacijomis galima klausti trijų dalykų (skaičiuojama tiksliai):
   - „su 15 kortų kokia tikimybė negauti flush 8“ → 98,0096 %;
   - „15 kortų, gauti bent vieną: flush 8 arba full house 4+3“ → 4,3012 %;

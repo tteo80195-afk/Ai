@@ -172,6 +172,16 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [x] „šaknis iš 16 + 9“ perklausiama (anksčiau atsakyta 13); vienodai skaito pokalbis ir puslapis
 - [ ] Tikrinta tik sugalvotomis formuluotėmis
 
+## 5l etapas. Kainos, kauliukai, tūzai ir trumpi uždaviniai
+
+- [x] Kaina po nuolaidos ir pats skirtumas; „30 iš 120 kiek procentų“; „keliais būdais išsirinkti“
+- [x] Kauliukų sąlygos (lyginė, pirminė, ne N, intervalas, „arba“, be šešetų, visi skirtingi)
+- [x] Tūzų ir rūšių skaičius rankoje (daugiausiai, mažiau, daugiau, nė vieno, nuo–iki, „arba“)
+- [x] „Visi herbai“, „bent 2 skaičiai“; procentai nuo procentų; trumpi tekstiniai uždaviniai
+- [x] „Suma ne N“ dabar atsakoma (anksčiau atmesta); kiti neiginiai atmetami kaip buvo
+- [ ] Kiekvienas šablonas atitinka tik visą klausimą: kitaip pasakytas klausimas dar gali būti
+      nesuprastas
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API
