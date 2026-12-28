@@ -3,7 +3,7 @@
 // says about a result.
 import { createHash } from "node:crypto";
 import { Worker } from "node:worker_threads";
-import { engineSource, read } from "./sources.js";
+import { engineSource, read, createEngine } from "./sources.js";
 
 const TIMEOUT_MS = 30000;
 const MAX_QUESTION_CHARS = 2000;
@@ -36,12 +36,26 @@ const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, 
 const WRITING = /^\s*(?:(?:labas|sveiki|prasau)[,!.]?\s*)?(?:parasyk|sukurk|sugalvok|isversk|perrasyk|pataisyk|istaisyk|sutrumpink|paruosk|surasyk|apibendrink)/;
 const PROGRAMMING = /```|https?:\/\/|\b(?:funkcij|program|skript|python|javascript|sql\b|html\b|css\b|kod(?:a|as|e|ui|o)\b)/;
 
+// The engine's own list of everyday wordings („pusė nuo 300“, „12 x 12“), so that
+// it is written once. A wording it asks back about is its business too.
+let engine;
+function isEveryday(plainText) {
+  engine ??= createEngine();
+  try {
+    return engine.everyday(plainText) !== null;
+  } catch (err) {
+    if (err instanceof engine.SkError) return true;
+    throw err;
+  }
+}
+
 // Deliberately leans towards yes: the calculator looks first. What it does not
 // understand is then either refused or, see isSurelyCalculation, passed on.
 export function isCalculation(text) {
   if (text.length > MAX_QUESTION_CHARS) return false;
   const s = plain(text).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1");
   if (WRITING.test(s) || PROGRAMMING.test(s)) return false;
+  if (isEveryday(s)) return true;
   const numbers = (s.match(/\d+(?:[.,]\d+)?|\b(?:du|dvi|dviem|trys|tris|triju|trim|keturi|penki|sesi|septyni|astuoni|devyni|desimt)[a-z]*/g) ?? []).length;
   const probability = /tikimyb|\bsans(?:as|ai|u)\b|reciau|dazniau/.test(s);
   const game = /flush|straight|streit|full\s*-?\s*(?:house|haus)|kalad|poker|dzoker|quads|trips|vienos (?:rusies|spalvos)|\bkort(?:a|os|u|as|om|omis)\b|kauliuk/.test(s);
@@ -85,7 +99,7 @@ const NUMBERED = /\d|\b(?:du|dvi|trys|tris|keturi|penki|sesi|septyni|astuoni|dev
 export function isSurelyCalculation(text) {
   const s = plain(text).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1");
   if (/^[\s\d+\-−*/^().,!%=√π×÷·:;?x]+$/.test(s)) return true;
-  if (ASKS.test(s) || CHANCE_OF.test(s)) return true;
+  if (ASKS.test(s) || CHANCE_OF.test(s) || isEveryday(s)) return true;
   return (GAME_TASK.test(s) || COINS.test(s)) && NUMBERED.test(s);
 }
 

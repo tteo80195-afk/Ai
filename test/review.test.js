@@ -161,7 +161,7 @@ test("trials, named cards, words and primes are read as asked or refused", () =>
   refuses([
     "2 monetas metu 10 kartų", "su 5 kortom tikimybė gauti tūzų porą", "su 5 kortom tikimybė gauti širdžių flush",
     "su 5 kortom tikimybė gauti karališką flush", "su 5 kortom tikimybė gauti pikų tūzą", "su 5 kortom porą iš tūzų",
-    "pirminiai skaičiai iki 100", "kiek pirminių skaičių iki 100", "ar -7 pirminis",
+    "pirminiai skaičiai iki 100", "kiek pirminių skaičių iki 100",
     "loterija kas geriau 6 iš 49 ar 5 iš 36", "loterija 6 iš 49, atspėti 3 iš 6",
     "2026-12-24 - 2026-12-01", "Kiek bus 1:30 + 2:45?",
   ]);
@@ -174,7 +174,7 @@ test("the maths behind the words is not guessed either", () => {
     ["perstatymai: a, a, b, b", "6"],
     ["kėliniai iš A, A, B", "3"],
     ["pirminiai dauginamieji 360", "360 = 2³ · 3² · 5"],
-    ["ar 97 pirminis skaičius", "97 yra pirminis"],
+    ["ar 97 pirminis skaičius", "97 yra pirminis"], ["ar -7 pirminis", "Ne – −7 nėra pirminis skaičius"],
     ["kiek procentų padidėjo nuo 80 iki 100", "+25 %"],
     ["palūkanos 1000 eurų 5% 2 metai", "1 102,50"],
     ["sin(30 laipsnių)", "≈ 0,5"],

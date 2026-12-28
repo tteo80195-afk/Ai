@@ -30,6 +30,9 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
   spalvos ar keturias ir tris vienodas, turiu 15 kortų“, „su 3 kauliukais išmesti bent 15“
   (skaičius, didesnis už sienelių skaičių, suprantamas kaip akių suma). „Vienos spalvos“ ir
   „vienos rūšies“ reiškia flush, „keturios ir trys vienodos“ – full house 4+3.
+- Paprastus skaičiavimus galima rašyti kasdieniškai: „12 x 12“, „pusė nuo 300“, „trečdalis nuo
+  90“, „20% daugiau nei 50“, „200 atėmus 15%“, „1,5 mln + 2“, „kvadratinė šaknis iš 2“, „ar 1
+  pirminis“. „5!!“ yra dvigubas faktorialas (15), o „šaknis iš 16 + 9“ perklausiama.
 - Su kortų kombinacijomis galima klausti trijų dalykų (skaičiuojama tiksliai):
   - „su 15 kortų kokia tikimybė negauti flush 8“ → 98,0096 %;
   - „15 kortų, gauti bent vieną: flush 8 arba full house 4+3“ → 4,3012 %;

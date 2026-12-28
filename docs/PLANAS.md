@@ -163,6 +163,14 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [ ] Skaičiuotuvo puslapis neturi laiko ribos (yra mygtukas „Stabdyti“)
 - [ ] Neišbandyta: su tikra Ollama (ir jos konteksto dydis), senose naršyklėse, telefone
 
+## 5k etapas. Kasdienės formuluotės
+
+- [x] „5!!“ – dvigubas faktorialas; „ar 1 pirminis“ – „ne“; „12 x 12“; „kvadratinė šaknis iš 2“
+- [x] „pusė nuo 300“, „20% daugiau nei 50“, „200 atėmus 15%“, „1,5 mln + 2“
+- [x] „neįmanoma“ vietoj „niekada“; „flush ar 2 tūzai kas rečiau“ patikrinta testu
+- [x] „šaknis iš 16 + 9“ perklausiama (anksčiau atsakyta 13); vienodai skaito pokalbis ir puslapis
+- [ ] Tikrinta tik sugalvotomis formuluotėmis
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

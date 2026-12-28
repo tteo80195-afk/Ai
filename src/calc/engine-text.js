@@ -19,7 +19,7 @@ const takeTrials = s => {
 };
 
 // „2 mln“, „2,5 tūkst.“ -> skaičius; numesti daugiklį reikštų atsakyti apie kitą skaičių
-const expand = s => s.replace(/(\d+)(?:[.,](\d+))?\s*(mln|milijon[a-z]*|tukst[a-z]*)(?![a-z])\.?(?=\s*[a-z]{2}|\s*(?:$|[^a-z]))/g, (m, a, f = '', u) => { const z = u[0] === 'm' ? 6 : 3; return f.length > z ? m : String(BigInt(a + f.padEnd(z, '0'))) + ' '; });
+const expand = s => s.replace(/(\d+)(?:[.,](\d+))?\s*(mlrd|milijard[a-z]*|mln|milijon[a-z]*|tukst[a-z]*)(?![a-z])\.?(?=\s*[a-z]{2}|\s*(?:$|[^a-z]))/g, (m, a, f = '', u) => { const z = /^(?:mlrd|milijard)/.test(u) ? 9 : u[0] === 'm' ? 6 : 3; return f.length > z ? m : String(BigInt(a + f.padEnd(z, '0'))) + ' '; });
 
 const KW = [
   ['sf', /straight\s*-?\s*flush[a-z]*|str[ei]it[a-z]*\s*-?\s*fl[aeou]s[a-z]*|spalvot[a-z]* eil[a-z]*/], ['full', /full?\s*-?\s*haus[a-z]*|full?\s*-?\s*house[a-z]*/],
@@ -282,6 +282,8 @@ const exprResult = src => {
   const n = SK.parse(src), log = [];
   try {
     const v = SK.evalNode(n, log); let extra = SK.valueLines(v);
+    const doubled = x => !!x && typeof x === 'object' && (x.t === 'p' && x.o === '!!' || [x.a, x.b, ...(x.args || [])].some(doubled));
+    if (doubled(n)) extra.unshift('„!!“ – dvigubas faktorialas: n · (n − 2) · (n − 4) · … (pvz., 5!! = 5 · 3 · 1). Faktorialo faktorialas rašomas „(5!)!“.');
     if (n.t === 'f' && n.v === 'sqrt' && v.x && n.args[0].t === 'n' && n.args[0].v.a.d === 1n && SK.isReal(n.args[0].v)) { const [k, m] = SK.surd(SK.babs(n.args[0].v.a.n)); if (k > 1n) extra.unshift(`Suprastinta: ${fmtInt(k)}√${fmtInt(m)}${n.args[0].v.a.n < 0n ? '·i' : ''}`); }
     return { type: 'Skaičiavimas', title: SK.str(n), answer: (v.x ? '≈ ' : '') + fmt(v), sub: v.x ? 'Apytikslė reikšmė, 30 reikšminių skaitmenų tikslumu' : SK.isReal(v) ? '' : 'Kompleksinis skaičius', extra, notes: [], steps: [{ h: 'Veiksmai iš eilės', l: log.length ? log : ['Veiksmų nėra – tai tiesiog skaičius.'] }] };
   } catch (e) {
@@ -292,6 +294,8 @@ const exprResult = src => {
 const parsePrime = s => {
   let m = /(?:pirmin|skaidy|isskaid|daugikli|dalikli)[^\d]*(\d[\d ]*)/.exec(s) || /(\d[\d ]*)\s*(?:yra |ar )*pirmin/.exec(s); if (!m) return null;
   if (/\b(?:po|koks|kelint[a-z]*)\b|pirminiu skaiciu|pirminiai skaiciai/.test(s)) fail('Pirminių skaičių eilės ar sąrašo neskaičiuoju. Galiu patikrinti skaičių, pvz., „ar 97 pirminis“, arba jį išskaidyti, pvz., „išskaidyk 60“.');
+  const below = /(?:^|\s)(?:[-−]\s*|minus\s+)(\d+)/.exec(s), small = below ? '−' + below[1] : /^[01]$/.test(m[1].trim()) ? m[1].trim() : null;
+  if (small && !/skaid|daugikli|dalikli|\b(?:po|iki|nuo|kiek)\b/.test(s)) return { type: 'Pirminiai', title: small, answer: `Ne – ${small} nėra pirminis skaičius`, sub: 'Pirminis yra už 1 didesnis skaičius, kuris dalijasi tik iš 1 ir savęs.', notes: [], steps: [{ h: 'Kodėl', l: [`${small} nėra didesnis už 1, todėl jis nėra nei pirminis, nei sudėtinis.`] }] };
   if (/\b(?:iki|nuo)\b/.test(s)) fail('Pirminių skaičių intervale neskaičiuoju. Galiu patikrinti vieną skaičių, pvz., „ar 97 pirminis“.');
   if (/[-−]\s*\d|\bminus\b/.test(s)) fail('Pirminiai dauginamieji apibrėžti skaičiams nuo 2.');
   if (/\bkiek\b/.test(s) && /pirmin/.test(s)) fail('Pirminių skaičių neskaičiuoju. Galiu skaičių išskaidyti, pvz., „išskaidyk 60“.');
@@ -306,6 +310,57 @@ const undash = s => s.replace(/(?<=[a-z]{3}\s)[-−–](?=\s+\d)/g, ' ');
 const degrees = s => /(?<![a-z])(?:sin|cos|tan|tg)(?![a-z])/.test(s) && !/pakel/.test(s) ? s.replace(/(\d)\s*laipsni(?:u|ai|o)(?![a-z])/g, '$1°') : s;
 const wordsToMath = s => degrees(s).replace(/(\d)\s+pakel(?:ti|tas|ta|kite|k)\s+(\d+)(?![.,]?\d)(?:\s*laipsni[a-z]*)?/g, '$1^$2').replace(/^\s*(?:labas[,.!]?\s*)?(?:prasau\s*)?(?:kiek (?:yra|bus|gausis)|suskaiciuok|paskaiciuok|apskaiciuok|suskaiciuot|kam lygu|kiek)\s+/, '').replace(/\bsaknis is\b/g, 'sqrt ').replace(/\bplius\b/g, '+').replace(/\bminus\b/g, '-').replace(/\b(?:padauginti is|padauginta is|kart|kartus)\b/g, '*').replace(/\b(?:padalinti is|padalinta is|padalyti is|dalinti is)\b/g, '/').replace(/\bkvadratu\b/g, '^2').replace(/\bkubu\b/g, '^3').replace(/\bpakelti\b|\blaipsniu\b/g, ' ').replace(/\bfaktorialas\b/g, '!').replace(/[?]\s*$/, '').replace(/=\s*$/, '');
 
+// Kasdienės paprasto skaičiavimo formuluotės. Kiekvienas šablonas turi atitikti visą klausimą,
+// todėl ilgesnis ar kitoks sakinys lieka kitiems skaitytuvams. Grąžina reiškinį arba null.
+const AMOUNT = '(\\d+(?:[.,]\\d+)?)', UNIT = '(?:\\s*(?:eur[a-z]*|€|ct|kg|km|min[a-z]*|val[a-z]*))?', PERCENT = '\\s*(?:%|proc[a-z]*)';
+const full = pattern => new RegExp(`^${pattern}$`);
+const MORE = full(`${AMOUNT}${PERCENT}\\s+(daugiau|maziau)\\s+(?:nei|negu|uz)\\s+${AMOUNT}${UNIT}`);
+const AFTER = full(`(?:is\\s+)?${AMOUNT}${UNIT}\\s+(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?(\\s*pvm)?`);
+const BEFORE_OF = full(`(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?\\s+(?:is|nuo|prie)\\s+${AMOUNT}${UNIT}`);
+const PART = full(`(?:(\\d+|du|dvi|tris|trys|keturis|keturi|penkis|penki|sesis|sesi|septynis|septyni|astuonis|astuoni|devynis|devyni)\\s+)?(pus|trecdal|ketvirtadal|ketvirc|ketvirt|penktadal|sestadal|septintadal|astuntadal|devintadal|desimtadal|simtadal)([a-z]*)\\s+(?:nuo|is)\\s+${AMOUNT}${UNIT}`);
+const PARTS = { pus: 2, trecdal: 3, ketvirtadal: 4, ketvirc: 4, ketvirt: 4, penktadal: 5, sestadal: 6, septintadal: 7, astuntadal: 8, devintadal: 9, desimtadal: 10, simtadal: 100 };
+const COUNTS = { du: 2, dvi: 2, tris: 3, trys: 3, ketur: 4, penk: 5, ses: 6, septyn: 7, astuon: 8, devyn: 9 };
+const ROOT = /(?:(kvadratin[a-z]*|kubin[a-z]*)\s+)?\bsakn(?:is|i|ies)\s+is\s+/g;
+const everyday = s0 => {
+  if (s0.length > 300) return null;
+  let s = s0.replace(/[\u00a0\u202f]/g, ' ').trim()
+    .replace(/^(?:labas[,.!]?\s*)?(?:prasau\s*)?(?:(?:kiek (?:yra|bus|gausis)|kiek|suskaiciuok|paskaiciuok|apskaiciuok|suskaiciuot|kam lygu|kas yra|istrauk(?:ite)?)(?![a-z])\s*:?\s*)?/, '')
+    .replace(/\s*(?:=\s*)?[?.]*\s*$/, '');
+  let changed = false;
+  const scale = /\d\s*(?:mln|mlrd|milijon|milijard|tukst)/.test(s);
+  if (scale) s = expand(joinThousands(s)).replace(/ {2,}/g, ' ').trim();
+  let m;
+  if ((m = MORE.exec(s))) return `${m[3]} ${m[2] === 'daugiau' ? '+' : '-'} ${m[1]}%`;
+  const after = AFTER.exec(s), before = BEFORE_OF.exec(s);
+  if (after) { if (after[5]) fail('„Atimti PVM“ gali reikšti du dalykus: kainą be PVM arba mažesnę sumą. Rašykite „121 / 1,21“ arba „121 minus 21%“.'); return `${after[1]} ${after[2] === 'atemus' ? '-' : '+'} ${after[3]}${after[4] ? '%' : ''}`; }
+  if (before) return `${before[4]} ${before[1] === 'atemus' ? '-' : '+'} ${before[2]}${before[3] ? '%' : ''}`;
+  if ((m = PART.exec(s))) {
+    const [, said, stem, ending, of] = m, count = said === undefined ? 1 : /^\d/.test(said) ? +said : COUNTS[Object.keys(COUNTS).find(k => said.startsWith(k))];
+    // „pusė“, „trečdalis“, „trečdalį“ – viena dalis; „du trečdaliai“ – dvi; „trečdaliai“ be skaičiaus – neaišku kiek
+    const one = stem === 'pus' ? /^(?:e|es)$/.test(ending) : /^(?:is|i|io|ys|s)$/.test(ending);
+    if ((stem === 'pus' && said !== undefined) || (said === undefined && !one)) return null;
+    const d = PARTS[stem]; return count === 1 ? `${of} / ${d}` : `${of} * ${count} / ${d}`;
+  }
+  // šaknis: „šaknis iš 16 + 9“ – iš 16 ar iš visko?
+  const roots = [...s.matchAll(ROOT)];
+  if (roots.length) {
+    if (/\bsakn(?:is|i|ies)\s+is\s+-?\d+(?:[.,]\d+)?\s*(?:(?:[-+*\/^]|×|÷|:|(?:plius|minus|kart|padaug|padal|dalint)[a-z]*)(?!\s*(?:kvadratin|kubin)?[a-z]*\s*sakn)|kvadratu|kubu)/.test(s)) fail('Neaišku, ar šaknis tik iš pirmo skaičiaus, ar iš viso reiškinio. Rašykite „šaknis iš (16 + 9)“ arba „√16 + 9“.');
+    if (roots.some(r => r[1])) { s = s.replace(ROOT, (all, kind) => kind && kind[1] === 'u' ? 'cbrt ' : 'sqrt ').replace(/\b(sqrt|cbrt) (-\d+(?:[.,]\d+)?)/g, '$1($2)'); changed = true; }
+  }
+  // „12 x 12“: daugyba, kai „x“ visur stovi tarp skaičių ir nėra lygybės
+  if (/[xх]/.test(s) && /^[\d\s().,+\-−*\/^%!√×÷xх]+$/.test(s) && !/(?:^|[^\d.,])0[xх]/.test(s)) {
+    const times = s.replace(/(?<=[\d)!%]\s*)[xх](?=\s*[\d√]|\s+\()/g, '*');
+    if (!/[xх]/.test(times)) { s = times; changed = true; }
+  }
+  if (changed) return s;
+  if (!scale) return null;
+  // „1,5 mln eurų + 2“: daugiklis išskleistas ir liko tik skaičiai (su eurais) ir veiksmai
+  const bare = s.replace(/(\d)\s*(?:eur[a-z]*|€)/g, '$1').replace(/\bplius\b/g, '+').replace(/\bminus\b/g, '-');
+  if (/^[\d\s().,+\-−*\/^%!√×÷:]+$/.test(bare)) return bare;
+  if (/^[\d\s().,+\-−*\/^%!√×÷:]*(?:\d\s*(?:mln|mlrd|milijon[a-z]*|milijard[a-z]*|tukst[a-z]*)\.?[\d\s().,+\-−*\/^%!√×÷:]*)+$/.test(bare)) fail('Skaičiaus su „mln“ ar „tūkst.“ tiksliai išskleisti negaliu – parašykite jį pilnai, pvz., „1500000 + 2“.');
+  return null;
+};
+
 const solve = text => {
   const orig = text.replace(/[\u00a0\u202f\t]/g, ' ').trim(); if (!orig) fail('Parašyk užduotį.'); if (orig.length > 20000) fail('Užduotis per ilga (riba 20 000 ženklų).');
   if (/\d[.,]\(\d/.test(orig)) fail('Periodinių trupmenų įvesti nemoku. Rašykite paprastąja trupmena, pvz., „1/3“.');
@@ -315,6 +370,7 @@ const solve = text => {
   if (/(?<![\d:])\d{1,2}:[0-5]\d\s*(?:[-+−–]|plius\b|minus\b|ir\b)\s*\d{1,2}:[0-5]\d(?![\d:])/i.test(orig)) fail('Laiko neskaičiuoju. Jei tai dalyba, dvitaškį apsupkite tarpais, pvz., „100 : 25 + 2“.');
   const s0 = strip(orig), words = /[a-z]{3,}/.test(s0.replace(/sqrt|cbrt|root|abs|exp|log|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|floor|ceil|round|fact|conj|arg|dbd|gcd|mbk|lcm|max|min|fib|arc|mod|saknis/g, ' '));
   let [s, trials] = words ? takeTrials(joinThousands(s0)) : [s0, 0]; if (words) s = expand(s); const out = r => ({ warn: [], extra: [], ...r, trials: r.sim ? trials : 0, input: orig });
+  const plain = everyday(joinThousands(s0)); if (plain !== null) return out(exprResult(plain));
   if (words) {
     if (/\bpalukan/.test(s)) { const r = parsePercent(undash(s)); if (r) return out(r); }
     const dice = /kauliuk/.test(s) || /\b\d+\s*d\s*\d+\b/.test(s), combo = /derin|gretin|variacij|variscij|kelin|perstat|permutac/.test(s) || (/kombinacij|\bporu\b/.test(s) && !/poker/.test(s));
@@ -351,5 +407,5 @@ const solve = text => {
   if (words && /[a-z]{3,}.*\s[a-z]{3,}/.test(body)) fail('Šios užduoties nesupratau. Nespėlioju, kad nesuklaidinčiau. Pabandyk trumpiau, pagal vieną iš pavyzdžių.');
   return out(exprResult(body));
 };
-Object.assign(SK, { solve, parseCards, comboResult });
+Object.assign(SK, { solve, parseCards, comboResult, everyday });
 }

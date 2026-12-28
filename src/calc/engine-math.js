@@ -229,6 +229,12 @@ const fact = n => {
   if (n <= 400) { for (let i = FCACHE.length; i <= n; i++) FCACHE[i] = FCACHE[i - 1] * BigInt(i); return FCACHE[n]; }
   return prodRange(1, n);
 };
+const doubleFact = n => { // n!! = n · (n − 2) · (n − 4) · …
+  if (n < 0n) fail('Dvigubas faktorialas čia apibrėžtas tik neneigiamiems sveikiesiems skaičiams.');
+  if (n > 20000n) fail('Dvigubą faktorialą skaičiuoju iki 20 000!!.');
+  const go = (low, count) => count < 8 ? Array.from({ length: count }, (_, i) => BigInt(low + 2 * i)).reduce((a, b) => a * b, 1n) : go(low, count >> 1) * go(low + 2 * (count >> 1), count - (count >> 1));
+  const top = Number(n); return go(top % 2 ? 1 : 2, Math.ceil(top / 2));
+};
 const factBig = n => { // n: BigInt
   if (n < 0n) fail('Faktorialas apibrėžtas tik sveikiesiems neneigiamiems skaičiams.');
   if (n <= 25000n) return fact(Number(n));
@@ -415,7 +421,9 @@ const parse = src => {
     } else return a; } };
   const unary = () => eat('-') ? { t: 'neg', a: unary() } : eat('+') ? unary() : power();
   const power = () => { const a = post(); return eat('^') ? { t: 'b', o: '^', a, b: unary() } : a; };
-  const post = () => { let a = atom(); for (;;) { if (is('!') || is('%') || is('°')) a = { t: 'p', o: t[i++].v, a }; else return a; } };
+  const post = () => { let a = atom(); for (;;) {
+    if (is('!')) { let k = 0; while (eat('!')) k++; if (k > 2) fail('Neaišku, ką reiškia trys ir daugiau šauktukų. Faktorialą kartokite su skliaustais, pvz., „((3!)!)!“.'); a = { t: 'p', o: k === 2 ? '!!' : '!', a }; }
+    else if (is('%') || is('°')) a = { t: 'p', o: t[i++].v, a }; else return a; } };
   const atom = () => {
     const k = t[i++]; if (!k) fail('Reiškinys nebaigtas.');
     if (k.k === 'n') return { t: 'n', v: k.v };
@@ -446,7 +454,7 @@ const wrap = (n, p, strict) => { const q = prec(n), s = str(n); return q < p || 
 const str = n => {
   switch (n.t) {
     case 'n': return short(fmt(n.v)); case 'c': return n.v === 'pi' ? 'π' : n.v; case 'v': return n.v;
-    case 'neg': return '−' + wrap(n.a, 3); case 'p': return wrap(n.a, 5) + n.o;
+    case 'neg': return '−' + wrap(n.a, 3); case 'p': return (n.o[0] === '!' && (n.a.t === 'p' && n.a.o[0] === '!' || n.a.t === 'f' && n.a.v === 'fact') ? `(${str(n.a)})` : wrap(n.a, 5)) + n.o;
     case 'f': return n.v === 'sqrt' ? `√${n.args[0].t === 'n' && prec(n.args[0]) > 5 ? str(n.args[0]) : `(${str(n.args[0])})`}` : n.v === 'fact' ? wrap(n.args[0], 5) + '!' : `${n.v.length === 1 ? n.v.toUpperCase() : n.v}(${n.args.map(str).join('; ')})`;
     case 'eq': return `${str(n.a)} = ${str(n.b)}`;
     default: if (n.o === '*' && n.a.t === 'n' && prec(n.a) > 5 && [n.b, n.b.o === '^' ? n.b.a : 0].some(m => m && (m.t === 'c' || m.t === 'v'))) return str(n.a) + str(n.b);
@@ -462,7 +470,7 @@ const evalNode = (n, log, root = true) => {
       case 'c': return n.v === 'pi' ? PI : n.v === 'e' ? Ec : IM;
       case 'v': return fail(`Nežinau, kam lygus „${n.v}“. Jei tai lygtis, parašyk ją su „=“, pvz. 2x + 5 = 11.`);
       case 'neg': { const a = sub(n.a), v = C.neg(a); if (n.a.t !== 'n' && log && log.length < 300) log.push(`minusas prieš ${short(fmt(a))}: ${short(fmt(v))}`); return v; }
-      case 'p': { const a = sub(n.a), v = n.o === '!' ? FN.fact.f(a) : n.o === '%' ? C.div(a, I(100)) : C.div(C.mul(a, PI), I(180)); return done({ ...n, a: N(a) }, v); }
+      case 'p': { const a = sub(n.a), v = n.o === '!' ? FN.fact.f(a) : n.o === '!!' ? cx(rat(doubleFact(needInt(a, 'Dvigubas faktorialas')))) : n.o === '%' ? C.div(a, I(100)) : C.div(C.mul(a, PI), I(180)); return done({ ...n, a: N(a) }, v); }
       case 'f': { if (n.v === 'exp' && n.args[0].t === 'n' && isZero(n.args[0].v)) return one; const a = n.args.map(sub); return done({ ...n, args: a.map(N) }, FN[n.v].f(...a)); }
       case 'b': {
         const a = sub(n.a);

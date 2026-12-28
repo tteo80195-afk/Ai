@@ -10,7 +10,7 @@ const pct = (n, d) => {
   }
   return fmtSig(r, 5) + NB + '%';
 };
-const oneIn = (n, d) => n === 0n ? 'niekada' : n === d ? 'visada' : fmtSig(rat(d, n), Math.max(4, SK.digitsOf(d / n) <= 15 ? SK.digitsOf(d / n) : 5));
+const oneIn = (n, d) => n === 0n ? 'neįmanoma' : n === d ? 'visada' : fmtSig(rat(d, n), Math.max(4, SK.digitsOf(d / n) <= 15 ? SK.digitsOf(d / n) : 5));
 
 // ---------- kortos ----------
 const DECKS = { 52: 13, 36: 9, 32: 8, 24: 6 };

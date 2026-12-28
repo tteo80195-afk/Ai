@@ -77,7 +77,7 @@ function cards(SK, question, result, { game }) {
   } else if (rows.length === 1) {
     const [label, atLeast, oneIn, exactly] = rows[0];
     if (exact && exactly === "–") return { reason: `„Tiksliai“ ${label.toLowerCase()} neskaičiuoju. Klauskite „bent“.` };
-    const often = oneIn === "visada" ? "pavyksta visada" : oneIn === "niekada" ? "neįmanoma" : `vidutiniškai 1 kartą iš ${oneIn}`;
+    const often = oneIn === "visada" ? "pavyksta visada" : oneIn === "neįmanoma" ? "neįmanoma" : `vidutiniškai 1 kartą iš ${oneIn}`;
     out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (${often}).`);
   } else {
     out.push("**Tikimybės** (kiekviena kombinacija skaičiuota atskirai – ne „bent viena iš jų“ ir ne „abi kartu“):");
