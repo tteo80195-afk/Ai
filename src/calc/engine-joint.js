@@ -93,6 +93,7 @@ const lower = s => s[0].toLowerCase() + s.slice(1);
 const opResult = (r, op) => {
   if (r.type !== 'Kortos' || !r.form) fail('„Negauti“, „bent viena“ ir „abi kartu“ moku tik su kortų kombinacijomis.');
   if (r.warn.length) fail(r.warn.join(' '));
+  if (r.form.targets.some(t => t.k === 0)) fail('„0“ (nė vieno) suprantu tik atskirame klausime, pvz., „su 5 kortom 0 tūzų“, be „negauti“ ar „kartu“.');
   const q = r.form, targets = q.targets, names = targets.map(t => lower(SK.targetLabel(t))), model = SK.cardModel(q), T = model.total;
   let rows, head, value, understood, extra = [];
   if (op === 'not') {

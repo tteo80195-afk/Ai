@@ -374,3 +374,54 @@ test("a small wrong figure, each sign of arithmetic and a figure found only in t
     assert.ok(readExplanation(reply, SOURCE).hidden, reply);
   }
 });
+
+// ---------- second look: what the fixes themselves broke or left ----------
+
+test("a suit, a rank or a number beside a combination is not split off into another condition", () => {
+  refuses([
+    "su 15 kortų flush 8 pikų", "su 15 kortų flush 8 širdžių", "su 10 kortų straight 7 tūzų", "su 10 kortų flush 8 porų", "su 15 kortų flush 8 vienodų",
+    "kas rečiau flush 8 širdžių ar straight 8 su 15 kortų", "su 10 kortų širdžių spalvos flush", "su 10 kortų flush 5 iš tūzų",
+  ]);
+  assert.match(reply("su 7 kortom flush su džokeriu").first, /4,1624 %/);
+  assert.match(reply("su 7 kortom flush 5 + 2 džokeriai").first, /5,4813 %/);
+  assert.match(reply("7 kortų iš 36 kortų kaladės, straight 5, 2 damos").text, /straight 5; 2 damos/);
+  assert.match(reply("iš 36 kortų kaladės su 6 kortom tikimybė poros").first, /82,336 %/);
+  assert.match(reply("standartinė kaladė su 5 kortomis flush tikimybė").first, /0,19808 %/);
+});
+
+test("none is exactly none, and is not compared or joined", () => {
+  refuses(["su 5 kortom kas dažniau 0 tūzų ar 1 tūzas", "su 5 kortom negauti 0 tūzų", "su 5 kortom 0 tūzų ir 0 karalių kartu"]);
+  answers([["10 monetų, 0 herbų", "0,097656 %"], ["3 kauliukai, 0 šešetų", "57,87 %"]]);
+});
+
+test("repeated throws, „lygu“ without „ar“, a word that is a number of letters", () => {
+  refuses(["3 kauliukai metami 2 kartus, koks šansas gauti šešetą", "kėliniai žodžio iš 5 raidžių"]);
+  answers([["2 kauliukai, suma mažiau lygu 5", "27,778 %"], ["2 kauliukai, suma daugiau lygu 10", "16,667 %"]]);
+});
+
+test("a price that may be before or after a change is asked about", () => {
+  refuses([
+    "121 eurų su 21% PVM", "kaina su 21% PVM 121 euras", "80 eurų yra kaina po nuolaidos 20 %", "120 eurų po padidinimo 20%",
+    "80 eurų po 25% nuolaidos", "21% PVM yra 21, kokia suma", "1:30 plius 2:45", "2026-1-5 - 2026-1-1", "apvalink 10/3",
+  ]);
+  answers([["kiek bus 100 po 10% pabrangimo", "110"], ["apvalink(10/3)", "3"]]);
+  assert.match(reply("pokytis nuo 3 iki 4").first, /^≈ \+33,3333/);
+});
+
+test("the percentage rules leave other sums alone", () => {
+  answers([
+    ["kiek bus 100/8", "12,5"], ["apskaičiuok 1/2 + 1/3", "5/6"], ["kiek bus 2 + 3 / 4", "2,75"], ["10 minus 3 plius 2", "9"],
+    ["kiek yra minus 5 plius 8", "3"], ["kiek yra 10 padalinti iš minus 2", "−5"],
+  ]);
+  assert.match(reply("išspręsk x/4 = 3/2").first, /x = 6/);
+});
+
+test("a dash after a word is punctuation, a minus against a number is still refused", () => {
+  answers([
+    ["loterija – 6 iš 49", "Pilnas laimėjimas: 1 iš 13 983 816"], ["3 kauliukai – 2 šešetai", "7,4074 %"], ["variacijos – 5 po 2", "20"],
+    ["kėliniai – 5 elementų", "120"], ["10 monetų - 7 herbai", "17,188 %"], ["palūkanos - 1000 eurų 5% 10 metų", "1 628,89"],
+    ["loterija 5 iš 50 ir 2 iš 12", "Pilnas laimėjimas: 1 iš 139 838 160"], ["5 kvadratu - 4", "21"],
+  ]);
+  assert.match(reply("išskaidyk - 360").first, /360 = 2³/);
+  refuses(["kėliniai -5", "3 kauliukai, suma -5"]);
+});

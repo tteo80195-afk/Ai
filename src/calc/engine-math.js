@@ -423,7 +423,11 @@ const parse = src => {
     if (k.k === 'v') return { t: 'v', v: k.v };
     if (k.k === 'f') {
       const f = FN[k.v], args = [];
-      if (eat('(')) { do args.push(sum()); while (eat(';')); need(')'); } else args.push(power());
+      if (eat('(')) { do args.push(sum()); while (eat(';')); need(')'); } else {
+        args.push(power());
+        // „apvalink 10/3“ apvalintų vien 10, o tai nieko nedaro
+        if (/^(?:round|floor|ceil)$/.test(k.v) && t[i] && t[i].k === 'o' && ['+', '-', '*', '/', 'mod'].includes(t[i].v)) fail('Neaišku, ką apvalinti. Rašykite su skliaustais, pvz., „apvalink(10/3)“ arba „apvalink(10) / 3“.');
+      }
       if (args.length < f.min || args.length > f.max) fail(`Funkcijai ${k.v} reikia ${f.min === f.max ? f.min : `${f.min}–${f.max}`} argum., o yra ${args.length}.`);
       return { t: 'f', v: k.v, args };
     }
