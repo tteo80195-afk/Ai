@@ -11,10 +11,15 @@ const joinThousands = s => s.replace(/(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)/g, m =
 // kiek kartų testuoti: „15 mln kartų“, „patikrink 1000000 kartų“
 const takeTrials = s => {
   let trials = 0;
+  // be žodžio apie testą „1000 kartų“ ar „2 mln“ yra klausimo dalis, o ne testo dydis
+  if (!/test|simuli|patikrin|pasitvirtin/.test(s)) return [s, 0];
   s = s.replace(/(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)\s*(mln|milijon[a-z]*|tukst[a-z]*)\b\.?\s*(?:(?:kart|karr|kort|bandym|test|simuliacij|dalijim|ran[kd]|metim)[a-z]*)?/g, (m, a, u) => { trials = Math.round(parseFloat(a.replace(/ /g, '').replace(',', '.')) * (u[0] === 'm' ? 1e6 : 1e3)); return ' ; '; });
   if (!trials) s = s.replace(/(?:test|simuliuo|patikrin)[a-z]*\s*(\d{1,3}(?: \d{3})+|\d{3,})\s*(?:kart[a-z]*)?|(\d{1,3}(?: \d{3})+|\d{4,})\s*(?:kart|simuliacij|test|dalijim)[a-z]*/g, (m, a, b) => { trials = Number((a || b).replace(/ /g, '')); return ' ; '; });
   return [s, trials];
 };
+
+// „2 mln“, „2,5 tūkst.“ -> skaičius; numesti daugiklį reikštų atsakyti apie kitą skaičių
+const expand = s => s.replace(/(\d+)(?:[.,](\d+))?\s*(mln|milijon[a-z]*|tukst[a-z]*)(?![a-z])\.?(?=\s*[a-z]{2}|\s*(?:$|[^a-z]))/g, (m, a, f = '', u) => { const z = u[0] === 'm' ? 6 : 3; return f.length > z ? m : String(BigInt(a + f.padEnd(z, '0'))) + ' '; });
 
 const KW = [
   ['sf', /straight\s*-?\s*flush[a-z]*|str[ei]it[a-z]*\s*-?\s*fl[aeou]s[a-z]*|spalvot[a-z]* eil[a-z]*/], ['full', /full?\s*-?\s*haus[a-z]*|full?\s*-?\s*house[a-z]*/],
@@ -28,11 +33,16 @@ const STRONG = /vienos rusies|kort[a-z]* is eiles|flush|flash|straight|streit|st
 const CARDY = /kort|kalad|poker|\bcards?\b/;
 const parseCards = s => {
   const warn = [], q = { R: 13, D: 1, J: 0, n: 0, aceLow: null, targets: [] };
+  const repeats = /(\d+)\s*kart(?:a|as|us|ai)(?![a-z])/.exec(s);
+  if (repeats && +repeats[1] > 1) fail(`Nesupratau, ką reiškia „${repeats[0]}“: apie pakartotinius dalijimus neskaičiuoju.`);
+  if (/karalisk|royal/.test(s)) fail('Karališko flush (royal flush) atskirai neskaičiuoju. Artimiausias, kurį moku, yra „straight flush 5“.');
   s = s.replace(/vienos rusies is eiles|is eiles vienos rusies/g, 'straight flush').replace(/vienos (?:rusies|spalvos)/g, 'flush').replace(/\bis eiles\b/g, 'straight');
   s = digits(s).replace(/cards?\b/g, 'kortu');
   s = s.replace(/tuz[a-z]* tik (?:aukst|virs)[a-z]*/g, () => { q.aceLow = false; return ' ; '; }).replace(/tuz[a-z]* (?:ir|gali buti) zem[a-z]*/g, () => { q.aceLow = true; return ' ; '; });
   let deck = 0; const setDeck = v => { deck = Number(v); return ' ; '; };
   s = s.replace(/(?:\bis\s+)?(?:standartin[a-z]*\s+)?\b(\d+)\s*kort[a-z]*\s*kalad[a-z]*/g, (m, a) => setDeck(a)).replace(/kalad[a-z]*\s*(?:is|po|dydis|:)?\s*(24|32|36|52|54)\b(?:\s*kort[a-z]*)?/g, (m, a) => setDeck(a));
+  // kai ranka jau nurodyta, „iš 48 kortų“ yra kaladė
+  if (/\bsu\s+\d+\s*kort/.test(s)) s = s.replace(/\bis\s+(\d+)\s*kort[a-z]*/g, (m, a) => setDeck(a));
   s = s.replace(/(?:\bis\s+)?(\d+)\s*kalad[a-z]*/g, (m, a) => { q.D = Number(a); return ' ; '; }).replace(/\b(?:is|po)\s+(24|32|36|52|54)\b(?:\s*kort[a-z]*)?/g, (m, a) => setDeck(a)).replace(/kalad[a-z]*/g, ' ');
   s = s.replace(/be (?:dz|j)oker[a-z]*/g, ' ; ').replace(/(?:(?:\bir|\bsu)\s+)?(\d+)?\s*(?:dz|j)oker[a-z]*/g, (m, a) => { q.J = a ? Number(a) : 1; return ' ; '; });
   if (deck === 54) { deck = 52; q.J = q.J || 2 * q.D; }
@@ -52,6 +62,11 @@ const parseCards = s => {
     m = /^[a-z]+/.exec(rest); if (m) { t.push({ w: m[0] }); i += m[0].length; continue; }
     if (/[\n;.,:!?]/.test(s[i])) t.push({ d: 1 }); else if (s[i] === '+') t.push({ plus: 1 }); i++;
   }
+  // „tūzų porą“, „širdžių flush“, „pikų tūzą“ – viena sąlyga, o ne dvi atskiros
+  t.forEach((x, i) => {
+    if (!x.kw || !(SK.RANKS[x.kw] || SK.SUITS[x.kw])) return;
+    for (const d of [-1, 1]) { let j = i + d; if (t[j] && t[j].w === 'is') j += d; if (t[j] && t[j].kw) fail('Kortų rango ar rūšies kartu su kombinacija (pvz., „tūzų pora“, „širdžių flush“, „pikų tūzas“) skaičiuoti nemoku. Klauskite, pvz., „2 tūzai“, „flush 5“ arba „5 širdys“.'); }
+  });
   // rankos dydis
   const kwIn = (a, b) => t.slice(Math.max(a, 0), b).some(x => x.kw), firstKw = t.findIndex(x => x.kw); let best = null;
   t.forEach((x, i) => {
@@ -86,13 +101,21 @@ const parseCards = s => {
   return { q, warn };
 };
 
-const cmpOf = s => /(ne daugiau|daugiausia|nedaugiau|<=|≤)/.test(s) ? ['le', 0] : /(ne maziau|nemaziau|bent|maziausiai|>=|≥)/.test(s) ? ['ge', 0] : /(daugiau|didesn|virs|>)/.test(s) ? ['ge', 1] : /(maziau|mazesn|<)/.test(s) ? ['le', -1] : /(tiksliai|lygi|lygiai|=)/.test(s) ? ['eq', 0] : null;
+const OR_EQUAL = (word) => new RegExp(`(?:${word})[^,.;]*?\\b(?:ar|arba|ir)\\s+lyg|\\blyg[a-z]*\\s+(?:ar|arba|ir)\\s+(?:${word})`);
+const AT_LEAST = OR_EQUAL('daugiau|didesn|virs'), AT_MOST = OR_EQUAL('maziau|mazesn');
+const cmpOf = s => /(ne daugiau|daugiausia|nedaugiau|<=|=<|≤)/.test(s) || AT_MOST.test(s) ? ['le', 0] : /(ne maziau|nemaziau|bent|maziausiai|>=|=>|≥)/.test(s) || AT_LEAST.test(s) || /\d\s*\+(?!\s*\d)/.test(s) ? ['ge', 0] : /(daugiau|didesn|virs|>)/.test(s) ? ['ge', 1] : /(maziau|mazesn|<)/.test(s) ? ['le', -1] : /(tiksliai|lygi|lygiai|=)/.test(s) ? ['eq', 0] : null;
 const NONE = /\bn[ei]i? (?:vien|karto)[a-z]*/g;
+const FACE_WORDS = /(?:vienet|dvejet|trejet|ketvert|penket|seset|septynet|astuonet|devynet)[a-z]*/g;
 const parseDice = s => {
+  // viena sąlyga: suma, vienodi arba vienas akių skaičius; kitaip kuri nors dingtų tylomis
+  if ((/sum/.test(s) ? 1 : 0) + (/vienod/.test(s) ? 1 : 0) + (s.match(FACE_WORDS) || []).length > 1) fail('Klausime kelios sąlygos iš karto, o moku tik vieną: sumą, vienodų skaičių arba vieno akių skaičiaus pasikartojimą (pvz., „3 kauliukai, suma bent 10“).');
+  if (/\d\s*d\s*\d+\s*[+-]\s*\d/.test(s)) fail('Priedo prie sumos (pvz., „2d6+3“) neskaičiuoju.');
   s = digits(s.replace(NONE, ' tiksliai 0 ')); let n = 1, sides = 6, m;
   if ((m = /(\d+)\s*d\s*(\d+)/.exec(s))) { n = +m[1]; sides = +m[2]; s = s.replace(m[0], ' '); } else if ((m = /(\d+)\s*(?:[a-z]+\s+)?kauliuk[a-z]*/.exec(s))) { n = +m[1]; s = s.replace(m[0], ' '); }
   if ((m = /(?:po\s+)?(\d+)\s*(?:sien|pus)[a-z]*/.exec(s))) { sides = +m[1]; s = s.replace(m[0], ' '); }
   const c = cmpOf(s), q = { n, s: sides };
+  // „10 kartų“, „15 metimų“ nėra akių suma; „šešetas bent 2 kartus“ – tik kai ne daugiau, nei kauliukų
+  if ((m = /(\d+)\s*(?:(metim|bandym)[a-z]*|kart(?:a|as|u|us|ai)\b)/.exec(s)) && +m[1] > 1 && (m[2] || !s.match(FACE_WORDS) || +m[1] > n)) fail(`Nesupratau, ką reiškia „${m[0]}“: apie pakartotinius kauliukų metimus neskaičiuoju.`);
   if (/sum/.test(s)) { m = /\d+/.exec(s.replace(/^[^]*?sum/, '')) || /\d+/.exec(s); if (!m) return { ...q, mode: 'dist' }; const [k, d] = c || ['eq', 0]; return { ...q, mode: 'sum', cmp: k, k: +m[0] + d }; }
   if ((m = /(\d+)?\s*vienod/.exec(s))) { const [k] = c || ['ge']; const v = m[1] ? +m[1] : /visi/.test(s) ? n : 2; if (v < 2) fail('Vienodų turi būti bent 2.'); return { ...q, mode: 'same', cmp: k === 'eq' ? 'eq' : 'ge', k: v }; }
   const F = [['vienet', 1], ['dvejet', 2], ['trejet', 3], ['ketvert', 4], ['penket', 5], ['seset', 6], ['septynet', 7], ['astuonet', 8], ['devynet', 9]], f = F.find(x => s.includes(x[0]));
@@ -103,8 +126,11 @@ const parseDice = s => {
 const parseTrials = s => {
   s = digits(s.replace(NONE, ' tiksliai 0 ')); let m, p, what = 'sėkm.', n;
   if (/monet/.test(s)) { p = rat(1n, 2n); what = 'herbai'; } 
-  if ((m = new RegExp(`(?:tikimyb|sans|sekm)[a-z]*\\s*(?:yra|=|:|po)?\\s*(\\d+)\\s*/\\s*(\\d+)`).exec(s))) p = rat(BigInt(m[1]), BigInt(m[2]));
+  const coins = /(\d+)\s*monet/.exec(s), times = /(\d+)\s*(?:kart|metim)/.exec(s);
+  if (coins && times && +coins[1] > 1 && +times[1] > 1) fail(`Neaišku, kiek bandymų: „${coins[0]}“ ar „${times[0]}“. Parašykite vieną skaičių, pvz., „10 monetų“.`);
+  if ((m = new RegExp(`(?:tikimyb|sans|sekm)[a-z]*\\s*(?:yra|=|:|po|lygi)?\\s*(\\d+)\\s*(?:/|\\bis\\b)\\s*(\\d+)`).exec(s))) { if (!+m[2]) fail('Dalyba iš nulio.'); p = rat(BigInt(m[1]), BigInt(m[2])); }
   else if ((m = /(\d+(?:[.,]\d+)?)\s*(?:%|proc[a-z]*)/.exec(s))) p = R.div(num(m[1]), rat(100n)); else if ((m = /(?:tikimyb|sans)[a-z]*\s*(?:yra|=|:)?\s*(\d+(?:[.,]\d+)?)/.exec(s))) p = num(m[1]);
+  if (m && p && p.n === p.d && !/%|proc|\/|\bis\b/.test(m[0])) fail('Tikimybė 1 reikštų 100 %. Parašykite ją su „%“ arba trupmena, pvz., „1/6“.');
   if (m) s = s.replace(m[0], ' ; '); if (!p) return null;
   m = /(\d+)\s*(?:bandym|kart|monet|metim|suvi|zaidim)[a-z]*/.exec(s); if (!m) fail('Kiek bandymų? Pvz.: „20 bandymų, tikimybė 30 %, bent 8 sėkmės“.'); n = +m[1]; s = s.replace(m[0], ' ; ');
   const [c, d] = cmpOf(s) || ['ge', 0]; m = /\d+/.exec(s); const k = m ? +m[0] : 1;
@@ -136,7 +162,8 @@ const comboResult = (type, n, k, rep, items) => {
 const parseCombo = (s, orig) => {
   const type = /derin|kombinacij|\bporu\b|komand/.test(s) ? 'C' : /gretin|variacij|variscij/.test(s) ? 'A' : /kelin|perstat|permutac/.test(s) ? 'P' : null; if (!type) return null;
   const rep = /pasikartoj|kartojim|kartotin/.test(s) && !/be (?:pasi)?karto/.test(s); let m, items = null;
-  if (type === 'P' && (m = /(?:zodz[a-z]*|raidz[a-z]*)\s+[„"“']?([\p{L}\d]+)/u.exec(s))) {
+  // žodis eina po „žodžio“ ar „raidžių“; „iš“ ir patys tie žodžiai nėra perstatomas žodis
+  if (type === 'P' && (m = /(?:zodz[a-z]*|raidz[a-z]*)\s+(?:is\s+)?(?:raidz[a-z]*\s+)?[„"“']?(?!(?:is|raidz[a-z]*|zodz[a-z]*)(?![\p{L}\d]))([\p{L}\d]+)(?!\s*,)/u.exec(s))) {
     const w = [...orig.slice(m.index + m[0].length - m[1].length, m.index + m[0].length)], c = {}; w.forEach(x => { x = x.toUpperCase(); c[x] = (c[x] || 0) + 1; });
     const den = Object.values(c).reduce((a, b) => a * fact(b), 1n), v = fact(w.length) / den, dup = Object.values(c).filter(x => x > 1);
     return { type: 'Variantai', title: `Žodis ${w.join('').toUpperCase()}`, answer: fmtInt(v), sub: 'Skirtingų raidžių perstatymų', notes: [], steps: [{ h: 'Kėliniai su vienodomis raidėmis', l: [`${w.length} raidės: ${Object.entries(c).map(([a, b]) => `${a}×${b}`).join(', ')}`, `${w.length}!${dup.length ? ` / (${dup.map(x => x + '!').join(' · ')})` : ''} = ${fmtInt(v)}`] }] };
@@ -160,10 +187,23 @@ const parsePercent = s => {
     const a = num(m[1]), p = num(m[2]), y = Number(m[3]); if (y > 1000) fail('Metų gali būti iki 1000.'); const g = R.add(rat(1n), R.div(p, H)), v = R.mul(a, { n: g.n ** BigInt(y), d: g.d ** BigInt(y) }), c = SK.C && FNround(v);
     return r(c, [`Sudėtinės palūkanos, skaičiuojamos kartą per metus`, `${fmtR(a)} · (1 + ${fmtR(p)}/100)^${y} ≈ ${c}`, `Uždirbta palūkanų: ${FNround(R.sub(v, a))}`], `Suma po ${y} m.`);
   }
+  if (/palukan/.test(s) && /\d+\s*(?:m\b|met)/.test(s)) fail('Palūkanas su metais suprantu tik tokia tvarka: „palūkanos 1000 eurų 5% 10 metų“.');
   if ((m = new RegExp(`${NUM}\\s*(?:yra|sudaro)\\s*kiek${P}\\s*(?:nuo|is)\\s*${NUM}`).exec(s)) || (m = new RegExp(`kiek${P}\\s*(?:yra|sudaro)?\\s*${NUM}\\s*(?:yra|sudaro)?\\s*(?:nuo|is)\\s*${NUM}`).exec(s))) { const a = num(m[1]), b = num(m[2]), v = R.mul(R.div(a, b), H); return r(money(v) + NB + '%', [`${fmtR(a)} / ${fmtR(b)} · 100 % = ${money(v)} %`]); }
   if (/pakit|pokyt|skirtum|padidej|sumazej|pasikeit|isaug|nukrit/.test(s) && (m = new RegExp(`nuo\\s*${NUM}[^\\d-]*?iki\\s*${NUM}`).exec(s))) { const a = num(m[1]), b = num(m[2]), v = R.mul(R.div(R.sub(b, a), R.abs(a)), H); return r((v.n > 0n ? '+' : '') + money(v) + NB + '%', [`(${fmtR(b)} − ${fmtR(a)}) / ${fmtR(R.abs(a))} · 100 % = ${money(v)} %`], v.n > 0n ? 'Padidėjo' : v.n < 0n ? 'Sumažėjo' : 'Nepakito'); }
-  if ((m = new RegExp(`${NUM}${P}\\s*(?:nuo|is)\\s*${NUM}`).exec(s))) { const p = num(m[1]), a = num(m[2]), v = R.div(R.mul(a, p), H); return r(fmtR(v), [`${fmtR(a)} · ${fmtR(p)} / 100 = ${fmtR(v)}`]); }
-  const up = /padidin|pakel|prided|pridek|\bplius\b|pabrang|\bpvm\b/.test(s), dn = /sumazin|nuolaid|atim|atpig|\bminus\b/.test(s);
+  const vat = /\bpvm\b/.test(s), more = /padidin|pakel|prided|pridek|\bplius\b|pabrang/.test(s), dn = /sumazin|nuolaid|atim|atpig|\bminus\b/.test(s);
+  if (vat && /\b(?:su|be|is)\s+pvm|iskaic|kiek\b[^%\d]*\bpvm/.test(s)) fail('Apie PVM dalį sumoje ar kainą be PVM neaišku, nuo kokios sumos skaičiuoti. Rašykite, pvz., „21% nuo 100“, „100 plius 21%“ arba „121 / 1,21“.');
+  if (vat && dn) fail('„Atimti PVM“ gali reikšti du dalykus: kainą be PVM arba 21 % mažesnę sumą. Rašykite „121 / 1,21“ arba „121 minus 21%“.');
+  if (more && dn) fail('Klausime ir pridėjimas, ir atėmimas – skaičiuoju tik vieną veiksmą. Klauskite po vieną.');
+  const up = more || vat;
+  if (/\b(?:nuo|is)\s+(?:minus\b|[-−]\s*\d)/.test(s)) fail('Procentų nuo neigiamo skaičiaus neskaičiuoju.');
+  if ((m = new RegExp(`${NUM}${P}(?:\\s+(?!(?:nuo|is)\\b)[a-z]+){0,2}?\\s*\\b(nuo|is)\\s*${NUM}`).exec(s))) {
+    const p = num(m[1]), a = num(m[3]), v = R.div(R.mul(a, p), H), part = `${fmtR(a)} · ${fmtR(p)} / 100 = ${fmtR(v)}`;
+    // „atimk 20% iš 150“ vienareikšmiška; kiti veiksmai prie „% nuo“ – ne
+    if (dn && m[2] === 'is' && /\batim/.test(s) && !/sumazin|nuolaid|atpig|\bminus\b/.test(s)) return r(fmtR(R.sub(a, v)), [part, `${fmtR(a)} − ${fmtR(v)} = ${fmtR(R.sub(a, v))}`]);
+    if (dn) fail('Neaišku, ar klausiate nuolaidos dydžio, ar kainos su nuolaida. Rašykite „20% nuo 150“ (dydis) arba „150 minus 20%“ (kas lieka).');
+    if (more) fail('Klausime ir „% nuo“, ir pridėjimas, todėl neaišku, ko klausiate. Rašykite „15% nuo 200“ (dalis) arba „200 plius 15%“ (suma su priedu).');
+    return r(fmtR(v), [part]);
+  }
   if ((up || dn) && (m = new RegExp(`${NUM}${P}`).exec(s))) { const p = num(m[1]), x = new RegExp(NUM).exec(s.replace(m[0], ' ')); if (x) { const a = num(x[1]), d = R.div(R.mul(a, p), H), v = up ? R.add(a, d) : R.sub(a, d); return r(fmtR(v), [`${fmtR(p)} % nuo ${fmtR(a)} = ${fmtR(d)}`, `${fmtR(a)} ${up ? '+' : '−'} ${fmtR(d)} = ${fmtR(v)}`]); } }
   return null;
 };
@@ -206,16 +246,23 @@ const exprResult = src => {
 };
 const parsePrime = s => {
   let m = /(?:pirmin|skaidy|isskaid|daugikli|dalikli)[^\d]*(\d[\d ]*)/.exec(s) || /(\d[\d ]*)\s*(?:yra |ar )*pirmin/.exec(s); if (!m) return null;
+  if (/\b(?:iki|nuo)\b/.test(s)) fail('Pirminių skaičių intervale neskaičiuoju. Galiu patikrinti vieną skaičių, pvz., „ar 97 pirminis“.');
+  if (/[-−]\s*\d|\bminus\b/.test(s)) fail('Pirminiai dauginamieji apibrėžti skaičiams nuo 2.');
+  if (/\bkiek\b/.test(s) && /pirmin/.test(s)) fail('Pirminių skaičių neskaičiuoju. Galiu skaičių išskaidyti, pvz., „išskaidyk 60“.');
   const n = BigInt(m[1].replace(/ /g, '')); if (n < 2n) fail('Pirminiai dauginamieji apibrėžti skaičiams nuo 2.');
   const f = SK.factorize(n), t = f.map(([p, e]) => fmtInt(p) + (e > 1 ? SK.sup(e) : '')).join(' · '), prime = f.length === 1 && f[0][1] === 1, dv = f.reduce((a, [, e]) => a * (e + 1), 1);
-  return { type: 'Pirminiai', title: fmtInt(n), answer: prime ? `${fmtInt(n)} yra pirminis` : `${fmtInt(n)} = ${t}`, sub: prime ? 'Dalijasi tik iš 1 ir savęs' : 'Nėra pirminis', notes: [], steps: [{ h: 'Skaidymas pirminiais', l: [`${fmtInt(n)} = ${t}`, `Daliklių skaičius: ${f.map(([, e]) => `(${e}+1)`).join('·')} = ${fmtInt(dv)}`] }] };
+  const counted = /\bkiek\b/.test(s) && /dalikli/.test(s);
+  return { type: 'Pirminiai', title: fmtInt(n), answer: counted ? `Daliklių: ${fmtInt(dv)}` : prime ? `${fmtInt(n)} yra pirminis` : `${fmtInt(n)} = ${t}`, sub: counted ? `${fmtInt(n)} = ${t}` : prime ? 'Dalijasi tik iš 1 ir savęs' : 'Nėra pirminis', notes: [], steps: [{ h: 'Skaidymas pirminiais', l: [`${fmtInt(n)} = ${t}`, `Daliklių skaičius: ${f.map(([, e]) => `(${e}+1)`).join('·')} = ${fmtInt(dv)}`] }] };
 };
 const wordsToMath = s => s.replace(/^\s*(?:labas[,.!]?\s*)?(?:prasau\s*)?(?:kiek (?:yra|bus|gausis)|suskaiciuok|paskaiciuok|apskaiciuok|suskaiciuot|kam lygu|kiek)\s+/, '').replace(/\bsaknis is\b/g, 'sqrt ').replace(/\bplius\b/g, '+').replace(/\bminus\b/g, '-').replace(/\b(?:padauginti is|padauginta is|kart|kartus)\b/g, '*').replace(/\b(?:padalinti is|padalinta is|padalyti is|dalinti is)\b/g, '/').replace(/\bkvadratu\b/g, '^2').replace(/\bkubu\b/g, '^3').replace(/\bpakelti\b|\blaipsniu\b/g, ' ').replace(/\bfaktorialas\b/g, '!').replace(/[?]\s*$/, '').replace(/=\s*$/, '');
 
 const solve = text => {
   const orig = text.replace(/[\u00a0\u202f\t]/g, ' ').trim(); if (!orig) fail('Parašyk užduotį.'); if (orig.length > 20000) fail('Užduotis per ilga (riba 20 000 ženklų).');
+  // „2026-12-24“ ir „1:30 + 2:45“ būtų perskaityti kaip atimtis ir dalyba
+  if (/(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-\d\d(?!\d)/.test(orig)) fail('Datų neskaičiuoju.');
+  if (/(?<![\d:])\d{1,2}:[0-5]\d\s*[-+−–]\s*\d{1,2}:[0-5]\d(?![\d:])/.test(orig)) fail('Laiko neskaičiuoju. Jei tai dalyba, dvitaškį apsupkite tarpais, pvz., „100 : 25 + 2“.');
   const s0 = strip(orig), words = /[a-z]{3,}/.test(s0.replace(/sqrt|cbrt|root|abs|exp|log|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|floor|ceil|round|fact|conj|arg|dbd|gcd|mbk|lcm|max|min|fib|arc|mod|saknis/g, ' '));
-  let [s, trials] = words ? takeTrials(joinThousands(s0)) : [s0, 0]; const out = r => ({ warn: [], extra: [], ...r, trials: r.sim ? trials : 0, input: orig });
+  let [s, trials] = words ? takeTrials(joinThousands(s0)) : [s0, 0]; if (words) s = expand(s); const out = r => ({ warn: [], extra: [], ...r, trials: r.sim ? trials : 0, input: orig });
   if (words) {
     if (/\bpalukan/.test(s)) { const r = parsePercent(s); if (r) return out(r); }
     const dice = /kauliuk/.test(s) || /\b\d+\s*d\s*\d+\b/.test(s), combo = /derin|gretin|variacij|variscij|kelin|perstat|permutac/.test(s) || (/kombinacij|\bporu\b/.test(s) && !/poker/.test(s));
@@ -225,14 +272,22 @@ const solve = text => {
     const p0 = parsePrime(s); if (p0) return out(p0);
     if (combo) { const s1 = trials ? s : joinThousands(s0); const r = parseCombo(trials ? s : s0.length === s1.length ? s0 : s1, s0.length === s1.length && !trials ? orig : s1); if (r) return out(r); }
     if (/monet|bandym|sekm|tikimyb|metim/.test(s)) { const q = parseTrials(s); if (q) return out(SK.trialsResult(q)); }
-    let m = /(\d+)\s*(?:[a-z]+\s+)?is\s+(\d+)(?:[^\d]*(\d+)\s*(?:[a-z]+\s+)?is\s+(\d+))?/.exec(s);
-    if (m && /loter|loto|jackpot|biliet/.test(s)) return out(SK.lottoResult({ k: +m[1], n: +m[2], k2: +(m[3] || 0), n2: +(m[4] || 0) }));
+    let m = /(\d+)\s*(?:[a-z]+\s+)?is\s+(\d+)(?:([^\d]*)(\d+)\s*(?:[a-z]+\s+)?is\s+(\d+))?/.exec(s);
+    if (m && /loter|loto|jackpot|biliet/.test(s)) {
+      // antra pora skaičiuojama tik kaip papildomas būgnas, ne kaip „ar“ ar „atspėti 3 iš 6“
+      if (m[4] && (!/\+|plius|bonus|papildom|aukso/.test(m[3]) || /\b(?:ar|arba|geriau)\b|atspe/.test(s))) fail('Du „iš“ skaičiuoju tik kaip pagrindinį ir papildomą būgną, pvz., „5 iš 50 + 2 iš 12“. Kitaip klauskite po vieną.');
+      return out(SK.lottoResult({ k: +m[1], n: +m[2], k2: +(m[4] || 0), n2: +(m[5] || 0) }));
+    }
     const r = parsePercent(s); if (r) return out(r);
   }
   let m = /^\s*(\d+)\s*is\s*(\d+)(?:\s*(?:\+|ir)\s*(\d+)\s*is\s*(\d+))?\s*$/.exec(s0); if (m) return out(SK.lottoResult({ k: +m[1], n: +m[2], k2: +(m[3] || 0), n2: +(m[4] || 0) }));
-  { const r = /%/.test(s0) && /\b(nuo|is|kiek)\b/.test(s0) ? parsePercent(joinThousands(s0)) : null; if (r) return out(r); }
-  const body = wordsToMath(s0).replace(/^\s*(?:is?spr?[a-z]*|spr[a-z]*|rask)\s*(?:lygt[a-z]*|sistem[a-z]*)?\s*:?/, '');
-  if (/=/.test(body)) { const parts = body.split(/\n|;|,\s+|\s+ir\s+/).map(x => x.trim()).filter(Boolean); if (parts.length > 12) fail('Sprendžiu iki 12 lygčių vienu metu.'); return out(eqResult(parts)); }
+  { const r = /%/.test(s0) && /\b(nuo|is|kiek)\b/.test(s0) ? parsePercent(expand(joinThousands(s0))) : null; if (r) return out(r); }
+  // „rask x: …“, „išspręsk x, kai …“: įvardytas nežinomasis nėra lygties dalis
+  const body = wordsToMath(s0).replace(/^\s*(?:is?spr?[a-z]*|spr[a-z]*|rask)(?![a-z])\s*(?:lygt[a-z]*|sistem[a-z]*)?\s*(?:[xyz](?:\s*(?:,|ir)\s*[xyz])*(?=\s*(?::|,|kai\b|jei\b)|\s+\d|\s+[xyz](?![a-z])))?\s*[:,]?\s*(?:(?:kai|jei|jeigu)\b)?\s*:?/, '');
+  if (/=/.test(body)) {
+    if (/\d\s*x\s*\d/.test(body)) fail('Neaišku, ar „x“ čia daugybos ženklas, ar nežinomasis. Daugybą rašykite „*“, pvz., „7 * 8 = 56“.');
+    if (/(?<![a-z])[a-z]\d/.test(body)) fail('Neaišku, ką reiškia raidė su skaičiumi (pvz., „x2“). Kvadratą rašykite „x^2“, o nežinomuosius – skirtingomis raidėmis.');
+    if (/[-+−]\s*\d+(?:[.,]\d+)?\s*%/.test(body)) fail('Procentų pridėjimas lygtyje dviprasmis. Rašykite daugiklį, pvz., „x * 1,1 = 110“.'); const parts = body.split(/\n|;|,\s+|\s+ir\s+/).map(x => x.trim()).filter(Boolean); if (parts.length > 12) fail('Sprendžiu iki 12 lygčių vienu metu.'); return out(eqResult(parts)); }
   if (words && /[a-z]{3,}.*\s[a-z]{3,}/.test(body)) fail('Šios užduoties nesupratau. Nespėlioju, kad nesuklaidinčiau. Pabandyk trumpiau, pagal vieną iš pavyzdžių.');
   return out(exprResult(body));
 };

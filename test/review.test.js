@@ -80,3 +80,86 @@ test("a link shows the server it really leads to", () => {
   assert.equal(host("[Žr. lrt.lt.](https://lrt.lt:443/n)"), undefined);
   assert.equal(host("Žr. https://www.lrt.lt/n."), undefined);
 });
+
+// ---------- questions that were answered, and wrongly ----------
+
+const reply = (question) => {
+  const got = answerQuestion(SK, question);
+  if (!got.understood) return { refused: got.reason };
+  const lines = got.text.replace(/\*\*/g, "").replace(/[\u00a0\u2009\u202f]/g, " ").split("\n");
+  return { first: lines[0], text: got.text };
+};
+// Each pair is a question and the first line it must be answered with.
+const answers = (pairs) => {
+  for (const [question, first] of pairs) assert.equal(reply(question).first ?? `refused: ${reply(question).refused}`, first, question);
+};
+const refuses = (questions) => {
+  for (const question of questions) {
+    const got = reply(question);
+    assert.ok(got.refused, `${question} → ${got.first}`);
+  }
+};
+
+test("millions and thousands are multiplied, never dropped", () => {
+  answers([
+    ["kiek yra 15% nuo 2 mln", "300 000"],
+    ["10% nuo 2 milijonų", "200 000"],
+    ["15% nuo 3 tūkstančių", "450"],
+    ["kiek yra 21% PVM nuo 150 tūkst. eurų", "31 500"],
+    ["atimk 10% iš 5 tūkst", "4 500"],
+    ["kiek yra 15% nuo 2,5 tūkst eurų", "375"],
+  ]);
+  refuses(["10% nuo 5 tūkst. eurų plius 100", "loterija 6 iš 49, 2 tūkst. bilietų", "su 5 kortom flush bent kartą per 1000 kartų"]);
+});
+
+test("a percentage is taken the way the words say, or asked about", () => {
+  answers([
+    ["atimk 20% iš 150", "120"],
+    ["20 procentų iš 150 atimti", "120"],
+    ["iš 150 atimk 20%", "120"],
+    ["21% PVM nuo 150", "31,5"],
+    ["100 plius 21% PVM", "121"],
+    ["15% nuo 200", "30"],
+  ]);
+  refuses([
+    "121 minus 21% PVM", "121 eurai, atimk PVM 21%", "Atimk 21% PVM iš 121", "100 eurų nuolaida 10% nuo PVM kainos",
+    "100 eurų su PVM 21%, kiek yra PVM", "15% nuo 200 ir pridėk PVM", "kiek yra 200 plius 21% PVM minus nuolaida",
+    "Atimk 15% nuo 200", "15% nuo minus 200", "x + 10% = 110", "x+20%=120",
+  ]);
+});
+
+test("an equation is the one that was written", () => {
+  for (const [question, solution] of [["rask x: 2x = 10", "x = 5"], ["išspręsk x: 2x + 5 = 11", "x = 3"], ["rask x: 5x - 3 = 2x + 9", "x = 4"], ["rask x 2x = 10", "x = 5"], ["išspręsk x - 5 = 0", "x = 5"]]) {
+    assert.equal(reply(question).first, solution, question);
+  }
+  refuses(["7 x 8 = 54", "2 x 2 = 4", "2x3 = 6", "3 x 4 = 12", "x2 - 5x + 6 = 0", "x1 + x2 = 10, x1 - x2 = 2"]);
+});
+
+test("no condition on a dice throw is dropped", () => {
+  refuses([
+    "3 kauliukai, šešetas ir penketas", "2 kauliukai, šešetas ir vienetas", "3 kauliukai, nei vieneto nei šešeto",
+    "3 kauliukai, daugiau šešetų nei vienetų", "3 kauliukai, du vienetai ir šešetas", "3 kauliukai, visi vienodi šešetai",
+    "4 kauliukai, 3 vienodi šešetai", "3 kauliukai suma bent 10 ir visi vienodi", "2 kauliukai, suma 8 ir vienodi",
+    "3 kauliukai suma 10 ir šešetas", "3 kauliukai, bent šešetas ir nė vieno vieneto",
+    "metam 2 kauliukus 10 kartų", "2 kauliukai metami 12 kartų, kokia tikimybė", "3 kauliukai, 15 metimų",
+  ]);
+  for (const question of ["3 kauliukai, suma didesnė arba lygi 10", "3 kauliukai suma lygi arba didesnė už 10", "3 kauliukai suma => 10", "3 kauliukai suma 10+"]) {
+    assert.equal(reply(question).first, "62,5 %", question);
+  }
+  assert.equal(reply("3 kauliukai, suma mažesnė arba lygi 10").first, "50 %");
+});
+
+test("trials, named cards, words and primes are read as asked or refused", () => {
+  assert.equal(reply("10 bandymų, tikimybė 1 iš 6").first, "83,849 %");
+  answers([["kiek daliklių turi 12", "Daliklių: 6"], ["žodžio LABAS raidžių kėliniai", "60"], ["kiek skirtingų žodžių iš raidžių AABB perstatymai", "6"]]);
+  assert.match(reply("su 5 kortom tikimybė gauti 0 tūzų").first, /^Tiksliai 0 tūzų: 65,884 %/);
+  assert.match(reply("su 5 kortom iš 48 kortų flush").text, /iš 48 kortų kaladės; flush 5/);
+  assert.match(reply("su 5 kortom tikimybė gauti lygiai vieną porą").text, /Trys ar keturios vienodos kortos laikomos viena pora/);
+  refuses([
+    "2 monetas metu 10 kartų", "su 5 kortom tikimybė gauti tūzų porą", "su 5 kortom tikimybė gauti širdžių flush",
+    "su 5 kortom tikimybė gauti karališką flush", "su 5 kortom tikimybė gauti pikų tūzą", "su 5 kortom porą iš tūzų",
+    "pirminiai skaičiai iki 100", "kiek pirminių skaičių iki 100", "ar -7 pirminis",
+    "loterija kas geriau 6 iš 49 ar 5 iš 36", "loterija 6 iš 49, atspėti 3 iš 6",
+    "2026-12-24 - 2026-12-01", "Kiek bus 1:30 + 2:45?",
+  ]);
+});

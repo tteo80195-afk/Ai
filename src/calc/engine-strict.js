@@ -55,7 +55,9 @@ const review = (input, r) => {
   if (out.unknown.length || r.type === 'Kortos') return out; // kortų skaitytuvas nepanaudotus skaičius praneša pats
 
   // Kiti skaitytuvai nereikalingus skaičius praleidžia tylomis, todėl jie suskaičiuojami.
-  s = s.replace(/\d+(?:[.,]\d+)?\s*(?:mln|milijon[a-z]*|tukst[a-z]*)\.?(?:\s*kart[a-z]*)?/g, ' ').replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1')
+  // testo dydis („patikrink 15 mln kartų“) nėra užduoties skaičius; kiti „mln“ – yra
+  if (/test|simuli|patikrin|pasitvirtin/.test(s)) s = s.replace(/\d+(?:[.,]\d+)?\s*(?:mln|milijon[a-z]*|tukst[a-z]*)\.?(?:\s*kart[a-z]*)?/g, ' ');
+  s = s.replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1')
     .replace(/[a-z]+/g, w => new RegExp('^(?:' + NUMBER_WORD + ')$').test(w) ? ' 1 ' : w);
   const count = t => (t.match(/\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?/g) || []).length;
   let max = 2;

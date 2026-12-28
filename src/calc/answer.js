@@ -6,10 +6,11 @@ import { explain } from "./explain.js";
 const MAX_ANSWER_CHARS = 1500;
 const MAX_ROWS = 25;
 
-// Courtesies and requests to explain are not part of the problem.
+// Courtesies and requests to explain are not part of the problem. A word named
+// as one whose letters are arranged („žodžio LABAS“) is.
 export function cleanQuestion(text) {
   return text
-    .replace(/(?<![\p{L}])(?:labas|sveiki|prašau|prašom|ačiū)(?![\p{L}])[,!.]?/giu, " ")
+    .replace(/(?<!(?:žodž|raid)\p{L}*\s+["„“']?)(?<![\p{L}])(?:labas|sveiki|prašau|prašom|ačiū)(?![\p{L}])[,!.]?/giu, " ")
     .replace(/(?<![\p{L}])(?:ir\s+)?paaiškink(?:ite)?(?:\s+(?:kaip|kodėl))?(?:\s+(?:taip|gavai|gaunasi|skaičiuojama|skaičiuojasi))?\s*(?=[?.!]*\s*$)/iu, " ")
     .replace(/^\s*paaiškink(?:ite)?\s*[,:]\s*/iu, "")
     .replace(/[,;]?\s+(?:ir\s+)?kodėl(?:\s+taip)?\s*(?=[?.!]*\s*$)/iu, " ")
@@ -45,7 +46,8 @@ function cards(SK, question, result, { game }) {
   const q = SK.strip(question);
   const [, ...columns] = result.table.head;
   const rows = result.table.rows;
-  const exact = /tiksliai|lygiai/.test(q);
+  // „0 tūzų“ can only mean exactly none: at least none is every hand.
+  const exact = /tiksliai|lygiai/.test(q) || result.form.targets.every((target) => target.k === 0);
   const targets = result.targets.filter((target) => target.eq === exact);
   const chance = (target) => SK.pct(target.n, target.d);
   const often = /dazniau|lengviau|labiau tiketin/.test(q);
@@ -78,7 +80,7 @@ function cards(SK, question, result, { game }) {
   const never = result.targets.filter((target) => !target.eq && target.n === 0n).map((target) => `„${target.label.replace(/^Bent /, "")}“`);
   if (never.length) out.push(`${never.join(", ")} su tiek kortų ir tokia kalade neįmanoma. Jei žaidžiate su džokeriais ar keliomis kaladėmis, parašykite, pvz., „2 džokeriai“.`);
   if (game) out.push("Žaidimo pavadinimo taisyklių nežinau – skaičiuoju tik pagal tai, kas parašyta aukščiau.");
-  out.push(result.notes[0]);
+  out.push(...result.notes);
   return { text: out.join("\n\n") };
 }
 
