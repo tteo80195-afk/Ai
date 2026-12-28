@@ -134,3 +134,23 @@ test("the offline chat takes these to the calculator, with no model", async (t) 
     assert.equal(said.split("\n")[0], `**${expected}**`, question);
   }
 });
+
+// ---------- what a second reader found in the wordings above ----------
+
+test("words that only look like a multiplier or a part are not one", () => {
+  leaves(["5 tūkstantosios + 1", "3 milijonosios + 1", "kas yra 3 tūkstantmetis", "5 milijonieriai", "2 ketvirtokai iš 30", "3 ketvirtadieniai iš 4", "3 ketvirtis iš 2024", "1 ketvirtis iš 2025"]);
+  for (const question of ["kas yra 3 tūkstantmetis", "5 milijonieriai", "1 mln!", "24x7", "4x4", "kas yra 4x4"]) assert.equal(isCalculation(question), false, question);
+  answers([["trys ketvirčiai iš 200", "150"], ["du ketvirčius nuo 80", "40"], ["kiek bus 4x4", "16"], ["4 x 4", "16"], ["1 mln 500 tūkst * 2", "3 000 000", "(1 000 000 + 500 000) · 2"]]);
+});
+
+test("different units are not taken from one another, and „mln“ beside a power is asked about", () => {
+  asks(["2 val atėmus 30", "5 km atėmus 200", "2 km pridėjus 500"], /kokiais vienetais/);
+  asks(["2^3 mln", "2 mln^2"], /kėlimą laipsniu/);
+  answers([["500 km atėmus 200 km", "300"], ["200 eurų atėmus 15 eurų", "185"], ["atėmus 15 eurų iš 200", "185"], ["20 proc. daugiau nei 50", "60"]]);
+});
+
+test("an equation with a root is solved as before", () => {
+  for (const [question, x] of [["šaknis iš 16 + x = 10", "6"], ["šaknis iš 9 * x = 6", "2"], ["šaknis iš 25 - x = 1", "4"]]) {
+    assert.equal(reply(question).first, `x = ${x}`, question);
+  }
+});

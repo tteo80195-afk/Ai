@@ -18,8 +18,10 @@ const takeTrials = s => {
   return [s, trials];
 };
 
+// daugikliai su galūnėmis; „tūkstantoji“, „milijonierius“ ar „tūkstantmetis“ jais nėra
+const SCALE = '(?:mlrd|mln|milijard(?:as|o|ui|a|u|ai|us|ais)?|milijon(?:as|o|ui|a|u|ai|us|ais)?|tukst(?:antis|anti|ancio|anciui|anciai|anciu|ancius|anciais)?)(?![a-z])';
 // „2 mln“, „2,5 tūkst.“ -> skaičius; numesti daugiklį reikštų atsakyti apie kitą skaičių
-const expand = s => s.replace(/(\d+)(?:[.,](\d+))?\s*(mlrd|milijard[a-z]*|mln|milijon[a-z]*|tukst[a-z]*)(?![a-z])\.?(?=\s*[a-z]{2}|\s*(?:$|[^a-z]))/g, (m, a, f = '', u) => { const z = /^(?:mlrd|milijard)/.test(u) ? 9 : u[0] === 'm' ? 6 : 3; return f.length > z ? m : String(BigInt(a + f.padEnd(z, '0'))) + ' '; });
+const expand = s => s.replace(new RegExp(`(\\d+)(?:[.,](\\d+))?\\s*(${SCALE})\\.?(?=\\s*[a-z]{2}|\\s*(?:$|[^a-z]))`, 'g'), (m, a, f = '', u) => { const z = /^(?:mlrd|milijard)/.test(u) ? 9 : u[0] === 'm' ? 6 : 3; return f.length > z ? m : String(BigInt(a + f.padEnd(z, '0'))) + ' '; });
 
 const KW = [
   ['sf', /straight\s*-?\s*flush[a-z]*|str[ei]it[a-z]*\s*-?\s*fl[aeou]s[a-z]*|spalvot[a-z]* eil[a-z]*/], ['full', /full?\s*-?\s*haus[a-z]*|full?\s*-?\s*house[a-z]*/],
@@ -312,11 +314,13 @@ const wordsToMath = s => degrees(s).replace(/(\d)\s+pakel(?:ti|tas|ta|kite|k)\s+
 
 // Kasdienės paprasto skaičiavimo formuluotės. Kiekvienas šablonas turi atitikti visą klausimą,
 // todėl ilgesnis ar kitoks sakinys lieka kitiems skaitytuvams. Grąžina reiškinį arba null.
-const AMOUNT = '(\\d+(?:[.,]\\d+)?)', UNIT = '(?:\\s*(?:eur[a-z]*|€|ct|kg|km|min[a-z]*|val[a-z]*))?', PERCENT = '\\s*(?:%|proc[a-z]*)';
+const AMOUNT = '(\\d+(?:[.,]\\d+)?)', UNIT = '(?:\\s*(?:eur[a-z]*|€|ct|kg|km|min[a-z]*|val[a-z]*))?', PERCENT = '\\s*(?:%|proc[a-z]*\\.?)', KEPT = '(?:\\s*(eur[a-z]*|€|ct|kg|km|min[a-z]*|val[a-z]*))?';
 const full = pattern => new RegExp(`^${pattern}$`);
 const MORE = full(`${AMOUNT}${PERCENT}\\s+(daugiau|maziau)\\s+(?:nei|negu|uz)\\s+${AMOUNT}${UNIT}`);
-const AFTER = full(`(?:is\\s+)?${AMOUNT}${UNIT}\\s+(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?(\\s*pvm)?`);
-const BEFORE_OF = full(`(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?\\s+(?:is|nuo|prie)\\s+${AMOUNT}${UNIT}`);
+const AFTER = full(`(?:is\\s+)?${AMOUNT}${KEPT}\\s+(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?${KEPT}(\\s*pvm)?`);
+const BEFORE_OF = full(`(atemus|pridejus)\\s+${AMOUNT}(${PERCENT})?${KEPT}\\s+(?:is|nuo|prie)\\s+${AMOUNT}${KEPT}`);
+// „2 val atėmus 30“ – 30 ko? Eurai gali būti parašyti tik prie vieno skaičiaus, matai – prie abiejų arba nė vieno
+const sameUnit = (a = '', b = '') => { const kind = u => /^(?:eur|€)/.test(u) ? '' : u.slice(0, 3); if (kind(a) !== kind(b)) fail('Neaišku, kokiais vienetais skaičiai: parašykite abu tais pačiais, pvz., „500 km atėmus 200 km“.'); };
 const PART = full(`(?:(\\d+|du|dvi|tris|trys|keturis|keturi|penkis|penki|sesis|sesi|septynis|septyni|astuonis|astuoni|devynis|devyni)\\s+)?(pus|trecdal|ketvirtadal|ketvirc|ketvirt|penktadal|sestadal|septintadal|astuntadal|devintadal|desimtadal|simtadal)([a-z]*)\\s+(?:nuo|is)\\s+${AMOUNT}${UNIT}`);
 const PARTS = { pus: 2, trecdal: 3, ketvirtadal: 4, ketvirc: 4, ketvirt: 4, penktadal: 5, sestadal: 6, septintadal: 7, astuntadal: 8, devintadal: 9, desimtadal: 10, simtadal: 100 };
 const COUNTS = { du: 2, dvi: 2, tris: 3, trys: 3, ketur: 4, penk: 5, ses: 6, septyn: 7, astuon: 8, devyn: 9 };
@@ -327,28 +331,43 @@ const everyday = s0 => {
     .replace(/^(?:labas[,.!]?\s*)?(?:prasau\s*)?(?:(?:kiek (?:yra|bus|gausis)|kiek|suskaiciuok|paskaiciuok|apskaiciuok|suskaiciuot|kam lygu|kas yra|istrauk(?:ite)?)(?![a-z])\s*:?\s*)?/, '')
     .replace(/\s*(?:=\s*)?[?.]*\s*$/, '');
   let changed = false;
-  const scale = /\d\s*(?:mln|mlrd|milijon|milijard|tukst)/.test(s);
-  if (scale) s = expand(joinThousands(s)).replace(/ {2,}/g, ' ').trim();
+  const scale = new RegExp(`\\d\\s*${SCALE}`).test(s);
+  if (scale) {
+    // „1 mln!“ – šūksnis, o ne milijono faktorialas
+    if (s.includes('!')) return null;
+    if (new RegExp(`\\^\\s*\\d+(?:[.,]\\d+)?\\s*${SCALE}|\\d\\s*${SCALE}\\.?\\s*\\^`).test(s)) fail('Neaišku, ar dauginti iš „mln“ prieš kėlimą laipsniu, ar po jo. Rašykite skaičių pilnai, pvz., „2000000^2“.');
+    // „1 mln 500 tūkst“ – vienas skaičius
+    s = s.replace(new RegExp(`\\d+(?:[.,]\\d+)?\\s*${SCALE}\\.?(?:\\s+\\d+(?:[.,]\\d+)?\\s*${SCALE}\\.?)+`, 'g'), m => `(${m.replace(/(?<=[a-z]\.?)\s+(?=\d)/g, ' + ')})`);
+    s = expand(joinThousands(s)).replace(/ {2,}/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+  }
   let m;
   if ((m = MORE.exec(s))) return `${m[3]} ${m[2] === 'daugiau' ? '+' : '-'} ${m[1]}%`;
   const after = AFTER.exec(s), before = BEFORE_OF.exec(s);
-  if (after) { if (after[5]) fail('„Atimti PVM“ gali reikšti du dalykus: kainą be PVM arba mažesnę sumą. Rašykite „121 / 1,21“ arba „121 minus 21%“.'); return `${after[1]} ${after[2] === 'atemus' ? '-' : '+'} ${after[3]}${after[4] ? '%' : ''}`; }
-  if (before) return `${before[4]} ${before[1] === 'atemus' ? '-' : '+'} ${before[2]}${before[3] ? '%' : ''}`;
+  if (after) {
+    const [, a, unit, verb, b, percent, other, vat] = after;
+    if (vat) fail('„Atimti PVM“ gali reikšti du dalykus: kainą be PVM arba mažesnę sumą. Rašykite „121 / 1,21“ arba „121 minus 21%“.');
+    if (!percent) sameUnit(unit, other);
+    return `${a} ${verb === 'atemus' ? '-' : '+'} ${b}${percent ? '%' : ''}`;
+  }
+  if (before) { const [, verb, b, percent, other, a, unit] = before; if (!percent) sameUnit(unit, other); return `${a} ${verb === 'atemus' ? '-' : '+'} ${b}${percent ? '%' : ''}`; }
   if ((m = PART.exec(s))) {
     const [, said, stem, ending, of] = m, count = said === undefined ? 1 : /^\d/.test(said) ? +said : COUNTS[Object.keys(COUNTS).find(k => said.startsWith(k))];
     // „pusė“, „trečdalis“, „trečdalį“ – viena dalis; „du trečdaliai“ – dvi; „trečdaliai“ be skaičiaus – neaišku kiek
-    const one = stem === 'pus' ? /^(?:e|es)$/.test(ending) : /^(?:is|i|io|ys|s)$/.test(ending);
-    if ((stem === 'pus' && said !== undefined) || (said === undefined && !one)) return null;
+    const one = stem === 'pus' ? /^(?:e|es)$/.test(ending) : stem !== 'ketvirc' ? /^(?:is|i|io)$/.test(ending) : ending === 'io';
+    const many = stem !== 'pus' && /^(?:iai|ius|iu|iais)$/.test(ending);
+    if (!one && !many) return null;
+    if (said === undefined ? !one : stem === 'pus' || (count === 1 ? !one || stem.startsWith('ketvir') : !many)) return null;
     const d = PARTS[stem]; return count === 1 ? `${of} / ${d}` : `${of} * ${count} / ${d}`;
   }
   // šaknis: „šaknis iš 16 + 9“ – iš 16 ar iš visko?
   const roots = [...s.matchAll(ROOT)];
-  if (roots.length) {
+  if (roots.length && !s.includes('=')) {
     if (/\bsakn(?:is|i|ies)\s+is\s+-?\d+(?:[.,]\d+)?\s*(?:(?:[-+*\/^]|×|÷|:|(?:plius|minus|kart|padaug|padal|dalint)[a-z]*)(?!\s*(?:kvadratin|kubin)?[a-z]*\s*sakn)|kvadratu|kubu)/.test(s)) fail('Neaišku, ar šaknis tik iš pirmo skaičiaus, ar iš viso reiškinio. Rašykite „šaknis iš (16 + 9)“ arba „√16 + 9“.');
     if (roots.some(r => r[1])) { s = s.replace(ROOT, (all, kind) => kind && kind[1] === 'u' ? 'cbrt ' : 'sqrt ').replace(/\b(sqrt|cbrt) (-\d+(?:[.,]\d+)?)/g, '$1($2)'); changed = true; }
   }
-  // „12 x 12“: daugyba, kai „x“ visur stovi tarp skaičių ir nėra lygybės
-  if (/[xх]/.test(s) && /^[\d\s().,+\-−*\/^%!√×÷xх]+$/.test(s) && !/(?:^|[^\d.,])0[xх]/.test(s)) {
+  // „12 x 12“: daugyba, kai „x“ visur stovi tarp skaičių ir nėra lygybės.
+  // „24x7“ ir „4x4“ be klausimo dažniausiai reiškia visai ką kita
+  if (!(/^(?:4[xх]4|24[xх]7)$/.test(s) && !/kiek|skaiciuok|kam lygu/.test(s0)) && /[xх]/.test(s) && /^[\d\s().,+\-−*\/^%!√×÷xх]+$/.test(s) && !/(?:^|[^\d.,])0[xх]/.test(s)) {
     const times = s.replace(/(?<=[\d)!%]\s*)[xх](?=\s*[\d√]|\s+\()/g, '*');
     if (!/[xх]/.test(times)) { s = times; changed = true; }
   }
@@ -357,7 +376,7 @@ const everyday = s0 => {
   // „1,5 mln eurų + 2“: daugiklis išskleistas ir liko tik skaičiai (su eurais) ir veiksmai
   const bare = s.replace(/(\d)\s*(?:eur[a-z]*|€)/g, '$1').replace(/\bplius\b/g, '+').replace(/\bminus\b/g, '-');
   if (/^[\d\s().,+\-−*\/^%!√×÷:]+$/.test(bare)) return bare;
-  if (/^[\d\s().,+\-−*\/^%!√×÷:]*(?:\d\s*(?:mln|mlrd|milijon[a-z]*|milijard[a-z]*|tukst[a-z]*)\.?[\d\s().,+\-−*\/^%!√×÷:]*)+$/.test(bare)) fail('Skaičiaus su „mln“ ar „tūkst.“ tiksliai išskleisti negaliu – parašykite jį pilnai, pvz., „1500000 + 2“.');
+  if (new RegExp(`^[\\d\\s().,+\\-−*\\/^%√×÷:]*(?:\\d\\s*${SCALE}\\.?[\\d\\s().,+\\-−*\\/^%√×÷:]*)+$`).test(bare)) fail('Skaičiaus su „mln“ ar „tūkst.“ tiksliai išskleisti negaliu – parašykite jį pilnai, pvz., „1500000 + 2“.');
   return null;
 };
 
