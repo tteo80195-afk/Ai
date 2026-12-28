@@ -130,7 +130,7 @@ Kad sustabdytumėte Trijulę, uždarykite juodą langą.
 
 Išbandyta:
 
-- `claude/dbd` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
+- `claude/perziura` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
   2–3 skyrių žingsniai, o 8 klausimai užduoti ir visiškai atjungus tinklą.
 - **Windows Server** kompiuteryje (GitHub automatinė patikra) `paleisti-be-interneto.bat`
   paleidžia serverį ir sukuria žaidimą.
