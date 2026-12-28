@@ -21,7 +21,8 @@ let job = null, tests = null, last = null;
 const busy = t => { $('busy').textContent = t || ''; $('stop').hidden = !t; $('run').disabled = !!t; };
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 
-const compute = async (text, keep) => {
+// fromLink – užduotis atėjo adresu, o ne iš žmogaus rankos: testas savaime nepaleidžiamas
+const compute = async (text, keep, fromLink) => {
   if (job) job.stop(); if (tests) tests(); $('task').value = text;
   const read = SK.normalise(text); // natūralios formuluotės; dviprasmė – priežastis neatsakyti
   if (read.problem) { job = null; busy(''); $('out').replaceChildren(el('p', { className: 'err', textContent: read.problem })); return; }
@@ -37,7 +38,7 @@ const compute = async (text, keep) => {
     if (r.op && (v.unknown.length || v.numbers)) throw new Error(v.numbers || `Nesupratau: ${v.unknown.join(', ')}. Atsakymo nerodau.`);
     if (v.unknown.length) r.warn.push(`Šių žodžių nesupratau: ${v.unknown.join(', ')}. Patikrink, ar atsakyta į tavo klausimą.`);
     if (v.numbers) r.warn.push(v.numbers);
-    last = r; show(r); if (!keep) remember(r);
+    last = r; show(r, fromLink); if (!keep) remember(r);
   }
   catch (e) { if (job === my) $('out').replaceChildren(el('p', { className: 'err', textContent: e.message })); }
   finally { clearTimeout(t); if (job === my) { job = null; busy(''); } }
@@ -48,7 +49,7 @@ const shortText = r => [r.input, r.answer, r.sub, ...r.extra, ...(r.table ? r.ta
 const fullText = r => shortText(r) + '\n\n' + r.steps.map(s => [s.h, ...s.l, ...(s.rows || []).map(x => x.filter(Boolean).join('  |  ')), s.end].filter(Boolean).join('\n')).join('\n\n') + (r.notes.length ? '\n\n' + r.notes.join('\n') : '') + (r.tested ? '\n\n' + r.tested : '');
 const table = (head, rows, bars, cls) => el('div', { className: 'scroll' + (rows.length > 25 ? ' tall' : '') }, el('table', {}, head && el('thead', {}, el('tr', {}, ...head.map(h => el('th', { textContent: h })))), el('tbody', {}, ...rows.map((r, i) => el('tr', {}, ...r.map((c, j) => { const td = el('td', { textContent: c }); if (bars && !j && bars[i] >= .5) { const b = el('span', { className: 'bar' }); b.style.width = Math.min(100, bars[i]) + '%'; td.append(b); } if (cls && cls[i] && j === r.length - 1) td.className = cls[i]; return td; }))))));
 
-const show = r => {
+const show = (r, fromLink) => {
   const box = el('div', { className: 'res' }), long = r.answer.length > 1200, a = el('p', { className: 'a' + (r.answer.length > 160 ? ' long' : r.answer.length > 45 ? ' mid' : ''), textContent: cut(r.answer) });
   const ans = el('div', { className: 'ans' }, el('p', { className: 'q', textContent: [r.type, r.title].filter(Boolean).join(': ') }), a, long && el('button', { type: 'button', className: 'link', textContent: 'Rodyti visus skaitmenis', onclick: e => { const all = a.textContent !== r.answer; a.textContent = all ? r.answer : cut(r.answer); e.currentTarget.textContent = all ? 'Sutrumpinti' : 'Rodyti visus skaitmenis'; } }), r.sub && el('p', { className: 's', textContent: r.sub }), ...r.extra.map(x => el('p', { className: 'e', textContent: cut(x) })), ...r.warn.map(x => el('p', { className: 'warn', textContent: x })), (r.form || r.understood) && el('p', { className: 'e', textContent: `Supratau taip: ${r.understood || SK.cardsText(r.form)}.` }));
   box.append(ans);
@@ -60,7 +61,7 @@ const show = r => {
   st.addEventListener('toggle', () => { if (!st.open || st.children.length > 1) return; st.append(el('div', {}, ...r.steps.map(s => el('div', { className: 'step' }, el('h3', { textContent: s.h }), ...s.l.map(x => el('p', { textContent: cut(x) })), s.rows && s.rows.length ? table(null, s.rows.slice(0, 400)) : null, s.rows && s.rows.length > 400 ? el('p', { className: 'muted', textContent: `Rodoma 400 eilučių iš ${s.rows.length}. Visos yra kopijuojant.` }) : null, s.end && el('p', { className: 'end', textContent: s.end }))))); });
   box.append(st, el('div', { className: 'row' }, copyBtn('Kopijuoti trumpai', () => shortText(r)), copyBtn('Kopijuoti su skaičiavimais', () => fullText(r))));
   $('out').replaceChildren(box);
-  if (r.trials) box.querySelector('.starttest').click();
+  if (r.trials && !fromLink) box.querySelector('.starttest').click();
 };
 const cardForm = q => {
   const by = k => q.targets.filter(t => t.kind === k), inp = (id, label, v, p = {}) => [el('div', {}, el('label', { htmlFor: id, textContent: label }), el('input', { id, value: v, ...p }))];
@@ -74,7 +75,7 @@ const cardForm = q => {
 };
 const tst = t => { t.classList.add('tst'); return t; };
 const testBox = r => {
-  const pick = [1e6, 5e6, 15e6, 50e6], want = r.trials || 15e6, sel = el('select', { id: 'trials' }, ...[...new Set([...pick, want])].sort((a, b) => a - b).map(n => el('option', { value: n, selected: n === want, textContent: n >= 1e6 && n % 1e5 === 0 ? `${String(n / 1e6).replace('.', ',')} mln. kartų` : `${SK.fmtInt(BigInt(n))} kartų` })));
+  const pick = [1e6, 5e6, 15e6, 50e6], want = Math.min(r.trials || 15e6, 100e6), sel = el('select', { id: 'trials' }, ...[...new Set([...pick, want])].sort((a, b) => a - b).map(n => el('option', { value: n, selected: n === want, textContent: n >= 1e6 && n % 1e5 === 0 ? `${String(n / 1e6).replace('.', ',')} mln. kartų` : `${SK.fmtInt(BigInt(n))} kartų` })));
   const out = el('div'), go = el('button', { type: 'button', className: 'main starttest', textContent: 'Paleisti testą' }), halt = el('button', { type: 'button', textContent: 'Stabdyti', hidden: true });
   halt.onclick = () => tests && tests();
   go.onclick = async () => {
@@ -111,5 +112,5 @@ $('clear').onclick = () => { if (job) job.stop(); if (tests) tests(); $('task').
 $('stop').onclick = () => job && job.stop();
 // Pokalbis gali atidaryti puslapį su užduotimi adrese: #u=…
 const given = () => { try { return location.hash.startsWith('#u=') ? decodeURIComponent(location.hash.slice(3)) : ''; } catch { return ''; } };
-drawHist(); if (given()) compute(given()); else compute(EX[0][1][0], true);
+drawHist(); if (given()) compute(given(), false, true); else compute(EX[0][1][0], true);
 }

@@ -111,15 +111,27 @@ export function calculate(text, { signal, timeoutMs = TIMEOUT_MS } = {}) {
 export const EXPLAIN_SYSTEM =
   "Tu trumpai paaiškini skaičiuotuvo rezultatą ta kalba, kuria parašytas klausimas. Skaičiuotuvas jau viską suskaičiavo tiksliai. Neskaičiuok pats, neapvalink ir nekeisk skaičių, nerašyk jokio skaičiaus, kurio nėra rezultate. Formulių ir skaičiavimo žingsnių nerašyk – juos jau parodė skaičiuotuvas. Rašyk 2–4 sakinius.";
 
+// „1. …“, „2. …“ at the starts of lines, counted from one, number a list and
+// state nothing. Any other number there is a number like any other.
+const unlist = (text) => {
+  let next = 1;
+  return text.replace(/^[ \t]*(\d{1,2})[.)][ \t]+(?=\S)/gm, (marker, digits) => {
+    const n = Number(digits);
+    if (n !== next && n !== 1) return marker;
+    next = n + 1;
+    return "• ";
+  });
+};
+
 const numbersIn = (text) => {
-  const tidy = text.replace(/^\s*\d+[.)]\s+/gm, "").replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1");
+  const tidy = unlist(text).replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1");
   return [...tidy.matchAll(/(\d+(?:[.,]\d+)*)(\s*(?:%|proc))?/g)].map(([, value, percent]) => ({ value: value.replace(/,/g, "."), percent: Boolean(percent) }));
 };
 
 // Formulas and worked arithmetic are the calculator's to show, not a model's.
 // „4+3“ is the name of a full house, so a plus counts only between spaces.
 export function writesSteps(explanation) {
-  return /=|[·×÷∑Σ]|\bC\s*\(|\d\s+[+*\/−-]\s+\d|kaip\s+skai[cč]iav/i.test(explanation);
+  return /=|[·×÷∑Σ]|\bC\s*\(|\d\s+[+*\/−x-]\s+\d|\d\s*[*^]\s*[\d(]|\d\s*\/\s*\(?\s*\d|(?:\d|\))\s*!\s*[\/*·×(]|kaip\s+skai[cč]iav/i.test(explanation);
 }
 
 // True when the explanation states no number that the calculator did not. A
@@ -129,4 +141,41 @@ export function keepsNumbers(explanation, source) {
   const values = new Set([...known.map((n) => n.value), "1", "100"]);
   const percents = new Set(known.filter((n) => n.percent).map((n) => n.value));
   return numbersIn(explanation).every((n) => (n.percent ? percents.has(n.value) : values.has(n.value)));
+}
+
+// The reply with the model's markup taken off. Markup can hide a number from
+// the check, join two into one or dress the model's words up as the
+// calculator's, so the plain text is both what is checked and what is shown.
+function plainText(reply) {
+  return reply
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/^[ \t]*(?:`{3,}|~{3,}).*$/gm, "")
+    .replace(/^[ \t]*(?:[-*_=–—][ \t]*){3,}$/gm, "")
+    .replace(/^[ \t]*(?:>[ \t]*)+/gm, "")
+    .replace(/^[ \t]*#+[ \t]*/gm, "")
+    .replace(/^[ \t]*[-*+][ \t]+/gm, "• ")
+    .replace(/[`*_~]+/g, "")
+    .replace(/\|/g, ";")
+    .replace(/[ \t]+$/gm, "")
+    .trim();
+}
+
+// What to show of a local model's explanation: { text }, or { hidden } with
+// the reason ("numbers" or "steps") when it must not be shown.
+export function readExplanation(reply, source) {
+  const visible = reply
+    .normalize("NFC")
+    .replace(/\r\n?/g, "\n")
+    // Characters that take no room would split a number without a trace.
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .replace(/(\d)\p{M}+/gu, "$1")
+    .replace(/[\p{Zs}\t]/gu, " ");
+  // Digits and percent signs the check below would not read as such.
+  if (/[^\P{N}0-9]|[％﹪٪‰‱⁄∕]/u.test(visible)) return { hidden: "numbers" };
+  const text = unlist(plainText(visible));
+  // A line still opening with a number would be renumbered by the chat.
+  if (!keepsNumbers(text, source) || /^[ \t]*\d+[.)][ \t]+\S/m.test(text)) return { hidden: "numbers" };
+  if (writesSteps(visible) || writesSteps(text)) return { hidden: "steps" };
+  return { text };
 }

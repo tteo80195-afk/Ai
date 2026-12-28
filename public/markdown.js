@@ -7,13 +7,23 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
 }
 
+// The server an address really leads to: not the name before "@", not the port.
+const hostOf = (url) =>
+  /^https?:\/\/([^/?#\\]*)/i.exec(url)?.[1].replace(/^.*@/, "").replace(/:\d*$/, "").replace(/^www\./i, "") ?? "";
+
+// Whether the text names that server itself, and not one that merely contains
+// its name, as „banko.lt“ contains „o.lt“.
+const names = (label, host) =>
+  new RegExp(`(?<![\\p{L}\\p{N}-])(?<![\\p{L}\\p{N}]\\.)(?:www\\.)?${host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}-]|\\.[\\p{L}\\p{N}])`, "iu").test(label);
+
 // A link whose text is not its address also shows where it really leads, so
 // that text planted in a web page or a file cannot dress up one site as
 // another.
 function link(url, label) {
   const anchor = `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-  const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(url)?.[1];
-  if (!host || label.toLowerCase().includes(host.toLowerCase())) return anchor;
+  const host = hostOf(url);
+  const disguised = /^https?:\/\/[^/?#\\]*@/i.test(url);
+  if (!host || (!disguised && (label === url || names(label, host)))) return anchor;
   return `${anchor}<span class="host"> (${host})</span>`;
 }
 
@@ -26,16 +36,18 @@ function inline(source) {
   });
   text = escapeHtml(text);
   // Numbered citations, written by Grok as [[1]](url).
-  text = text.replace(/\[\[(\d+)\]\]\((https?:\/\/[^\s)]+)\)/g, (_, number, url) => {
-    const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(url)?.[1] ?? "";
+  text = text.replace(/\[\[(\d+)\]\]\((https?:\/\/[^\s)\u0000]+)\)/g, (_, number, url) => {
+    const host = hostOf(url);
     spans.push(`<a class="cite" href="${url}" title="${host}" target="_blank" rel="noopener noreferrer">[${number}]</a>`);
     return `\u0000${spans.length - 1}\u0000`;
   });
-  text = text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, (_, label, url) => {
+  text = text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)\u0000]+|mailto:[^\s)\u0000]+)\)/g, (_, label, url) => {
     spans.push(link(url, label));
     return `\u0000${spans.length - 1}\u0000`;
   });
-  text = text.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, (url) => {
+  // An address stops where a span set aside above begins: one inside an
+  // attribute would close it early and let the text add attributes of its own.
+  text = text.replace(/https?:\/\/[^\s<\u0000]+[^\s<.,;:!?)\]\u0000]/g, (url) => {
     spans.push(link(url, url));
     return `\u0000${spans.length - 1}\u0000`;
   });
