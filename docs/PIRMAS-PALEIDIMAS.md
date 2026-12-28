@@ -7,15 +7,15 @@ nekainuoja. Versija su trimis debesies modeliais aprašyta 6 skyriuje.
 
 ## 1. Atsisiųskite
 
-Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/formuluotes-3** (atskiroje
+Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/vertejas** (atskiroje
 projekto versijoje). Žalias mygtukas **Code** pagrindiniame GitHub puslapyje atsiunčia senesnę
 versiją be skaičiuotuvo, todėl naudokite šią nuorodą:
 
-1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/formuluotes-3.zip>.
-   Atsisiųs failas **Ai-claude-formuluotes-3.zip**.
+1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/vertejas.zip>.
+   Atsisiųs failas **Ai-claude-vertejas.zip**.
 2. Aplanke „Atsisiuntimai“ spustelėkite jį dešiniuoju pelės mygtuku ir pasirinkite
    **Extract All…** („Išskleisti viską“). Iš neišskleisto ZIP programa neveiks.
-3. Atidarykite išskleistą aplanką **Ai-claude-formuluotes-3**. Jei jame yra dar vienas toks pat aplankas,
+3. Atidarykite išskleistą aplanką **Ai-claude-vertejas**. Jei jame yra dar vienas toks pat aplankas,
    atidarykite ir jį – reikia to, kuriame matyti failas `paleisti-be-interneto`.
 
 ## 2. Paleiskite
@@ -130,7 +130,7 @@ Kad sustabdytumėte Trijulę, uždarykite juodą langą.
 
 Išbandyta:
 
-- `claude/formuluotes-3` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
+- `claude/vertejas` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
   2–3 skyrių žingsniai, o 8 klausimai užduoti ir visiškai atjungus tinklą.
 - **Windows Server** kompiuteryje (GitHub automatinė patikra) `paleisti-be-interneto.bat`
   paleidžia serverį ir sukuria žaidimą.

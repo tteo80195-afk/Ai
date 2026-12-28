@@ -184,6 +184,14 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [ ] Kiekvienas šablonas atitinka tik visą klausimą: kitaip pasakytas klausimas dar gali būti
       nesuprastas
 
+## 5m etapas. Vietinis modelis kaip vertėjas
+
+- [x] Kai skaičiuotuvas nesupranta, vietinis modelis tik perrašo klausimą arba atsako NEŽINAU
+- [x] Perrašymas atmetamas, jei pasikeitė skaičiai, procentai, kas skaičiuojama ar palyginimas
+- [x] Atsakyme rodoma, kaip modelis suprato, ir prašoma patikrinti
+- [ ] Veiksmo teisingumo kodas patikrinti negali
+- [ ] Neišbandyta su tikra Ollama: patikrinta tik su netikru modeliu
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API
