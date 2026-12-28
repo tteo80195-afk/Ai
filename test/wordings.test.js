@@ -259,3 +259,34 @@ test("steps left out because the numbers are long are not blamed on many terms",
   assert.match(reply("1000 monetų, tiksliai 500 herbų").text, /negaliu \(skaičiai per ilgi\)/);
   assert.match(reply("su 17 kortų 5 poros").text, /negaliu \(per daug dėmenų\)/);
 });
+
+// ---------- what a third reader found ----------
+
+test("a count of items is not a price, and the price before a discount is not guessed", () => {
+  asks(["3 prekės su 20% nuolaida, kiek mokėsiu", "prekės 3 su 20% nuolaida", "kiek mokėsiu už 3 prekes su 20% nuolaida", "kiek kainuos 2 batai su 20% nuolaida", "2 kelnės su 50% nuolaida, kiek mokėsiu", "3 prekės su 20% nuolaida, kiek sutaupysiu", "kiek kainuoja 2 batai su 20% nuolaida"], /kiekis/);
+  asks(["kainavo 80 eur, atpigo 25%, kiek kainavo", "kainuoja 60 eur, atpigo 25%, kiek kainavo", "kaina 80 eur su 25% nuolaida, kiek kainavo"], /prieš pakeitimą/);
+  asks(["kiek bus 80 eur su nuolaida 120%", "kaina 80 eur, nuolaida 120%"], /100 %/);
+});
+
+test("„karalienė“ is a queen for every reader of cards", () => {
+  for (const [queen, dama] of [["su 5 kortom 1 karalienė ir 2 karaliai kartu", "su 5 kortom 1 dama ir 2 karaliai kartu"], ["su 5 kortom bent viena: 1 karalienė arba 2 karaliai", "su 5 kortom bent viena: 1 dama arba 2 karaliai"], ["su 5 kortom 2 karalienės", "su 5 kortom 2 damos"]]) {
+    assert.ok(reply(dama).understood, dama);
+    assert.equal(reply(queen).first, reply(dama).first, queen);
+  }
+});
+
+test("sharing is not multiplying, and tens are not dropped", () => {
+  asks(["12 obuolių po 3, kiek iš viso krepšių", "30 mokinių po 5, kiek iš viso eilių", "3 dėžės po 5 dešimtis, kiek iš viso", "turėjau 200, išleidau 5 dešimtis, kiek liko", "2 vaikai po 5 metelių, kiek iš viso", "3 mokiniai po 5 pamokų, kiek iš viso"]);
+  answers([["3 dienos po 8 valandas, kiek iš viso valandų", "24"], ["5 lentos po 2 metrus, kiek iš viso metrų", "10"], ["4 savaitės po 5 dienas, kiek iš viso dienų", "20"]]);
+});
+
+test("„daugiausiai 2“ is answered, „daugiausiai“ alone is not", () => {
+  answers([["4 kauliukai, daugiausiai 2 šešetai", "98,38 %"], ["20 bandymų, tikimybė 30%, daugiausiai 5 sėkmės", "41,637 %"], ["10 monetų daugiausiai 3 herbai", "17,188 %"]]);
+  asks(["3 kauliukai, kiek daugiausiai šešetų", "3 kauliukai bent 1 šešetas daugiausiai"], /parašykite skaičių/);
+  asks(["2 kauliukai bent suma daugiausiai 7", "2 kauliukai suma daugiausiai 7 daugiau", "2 kauliukai mažiau suma daugiausiai 7"], /dvi palyginimo/);
+});
+
+test("choosing anything one by one is answered, choosing kinds or pairs is asked about", () => {
+  answers([["keliais būdais galima išsirinkti 3 pieštukus iš 10", "120"], ["keliais būdais galima išsirinkti 2 vadovus iš 6", "15"]]);
+  asks(["keliais būdais galima išsirinkti 3 gėles iš 4 rūšių", "keliais būdais galima išsirinkti 3 poras iš 10"], /derinių iš/);
+});

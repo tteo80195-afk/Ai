@@ -143,7 +143,7 @@ const coins = s => {
 const N = '(\\d+(?:[.,]\\d+)?)', EUR = '(?:\\s*(?:eur[a-z]*|€))?', PCT = '\\s*(?:%|proc[a-z]*\\.?)';
 const ITEM = '(?:(?:prek(?:e|es|ei|iu)|daiktas|daikto|paslauga|batai|batu|striuke|megztinis|telefonas|bilietas|knyga|kelnes|suknele|televizorius|kompiuteris)\\s+)?';
 // „3 su 20% nuolaida“ gali būti trys prekės: turi matytis, kad skaičius yra kaina
-const priced = t => /eur|€|kain|prek|daikt|paslaug|bat|striuk|megzt|telefon|biliet|knyg|keln|sukn|televiz|kompiut/.test(t);
+const priced = t => /\d\s*(?:eur|€)/.test(t) || /(?<!kiek\s)(?:kaina(?:\s+buvo)?|kainavo|kainuoja)\s+\d/.test(t);
 const PRICE_Q = '(?:kiek\\s+(?:(?:dabar|ji|jis)\\s+){0,2}(?:kainuoja|kainuos|kainuotu|moketi|mokesiu|mokesime|reikes\\s+moketi|reiks\\s+moketi|sumoketi|sumokesiu)(?:\\s+dabar)?|kokia\\s+(?:dabar\\s+)?(?:yra\\s+)?(?:nauja\\s+)?kaina(?:\\s+dabar)?)';
 const UP = 'pabrango|pakilo|padidejo|isaugo', DOWN = 'atpigo|nukrito|sumazejo';
 const WAS = `(?:(?:prekes\\s+)?kaina\\s+)?${ITEM}(?:kainavo|kainuoja|buvo)\\s+${N}${EUR}\\s*,?\\s*(?:(?:o|ir)\\s+)?(?:(?:po\\s+to|dabar)\\s+)?(${UP}|${DOWN})\\s+${N}${PCT}\\s*,?\\s*(?:ir\\s+|tai\\s+)?`;
@@ -191,9 +191,11 @@ const AREA_MORE = [
 const CHOOSE = '(?:issirinkti|isrinkti|parinkti|atrinkti|pasirinkti)';
 const WAYS = '(?:keliais\\s+(?:skirtingais\\s+)?budais|kiek\\s+(?:yra\\s+)?(?:skirtingu\\s+)?budu)\\s+(?:yra\\s+)?(?:galima\\s+)?';
 // tik atskiri, vienas nuo kito besiskiriantys daiktai: „poras“ ar „rūšis“ rinktųsi kitaip
-const THING = '(?:zmon|zmog|mokin|student|draug|drauges|knyg|dalyk|daikt|skaiciu|kort|kandidat|zaidej|darbuotoj|atstov|nari|element|vaik|mergin|vaikin|berniuk|mergait|dalyvi)[a-z]*';
+const THING = '(?:spalv|zmon|zmog|mokin|student|draug|drauges|knyg|dalyk|daikt|skaiciu|kort|kandidat|zaidej|darbuotoj|atstov|nari|element|vaik|mergin|vaikin|berniuk|mergait|dalyvi)[a-z]*';
 const SOME = `(?:\\s+(?:skirting[a-z]*\\s+)?${THING})?`;
-const CHOICE = [full(`${WAYS}${CHOOSE}\\s+(\\d+)${SOME}\\s+is\\s+(\\d+)${SOME}`), full(`${WAYS}is\\s+(\\d+)${SOME}\\s+${CHOOSE}\\s+(\\d+)${SOME}`)];
+// prieš „iš“ tinka bet kuris daiktas, išskyrus tuos, kurie rinktųsi kitaip
+const PICKED = '(?:\\s+(?:skirting[a-z]*\\s+)?(?!(?:por|rus|tip|kart|vienod|skirting|komand|grup|trejet|ketvert|eil|rat|bud|dal|is(?![a-z]))[a-z]*)[a-z]+)?';
+const CHOICE = [full(`${WAYS}${CHOOSE}\\s+(\\d+)${PICKED}\\s+is\\s+(\\d+)${SOME}`), full(`${WAYS}is\\s+(\\d+)${SOME}\\s+${CHOOSE}\\s+(\\d+)${PICKED}`)];
 // „iš 6 mokinių“ pirma: grupės dydis, tada kiek renkama
 const FROM_FIRST = [
   full(`keliais\\s+(?:skirtingais\\s+)?budais\\s+is\\s+(\\d+)${SOME}\\s+(?:yra\\s+)?galima\\s+${CHOOSE}\\s+(\\d+)${SOME}`),
@@ -204,11 +206,14 @@ const CHOOSING = new RegExp(`^${WAYS}(?:.*\\s)?${CHOOSE}(?![a-z])`);
 const sum = (expr, unit = '') => () => { const r = exprResult(expr); return ready({ ...r, answer: r.answer + unit }); };
 const money = u => /^(?:eur|€)/.test(u) ? 'eur' : u.slice(0, 3);
 // skaičius, parašytas žodžiu, būtų tyliai pamestas („po 5 tūkstančius“)
-const BIG = /(?<![a-z])(?:simt|tukst|mln|mlrd|milij|bilij|trilij|tuzin)[a-z]*/;
+const BIG = /(?<![a-z])(?:simt|tukst|mln|mlrd|milij|bilij|trilij|tuzin|desimtis|desimtys|desimciu|desimtimis|desimti(?![a-z]))[a-z]*/;
+// ta pati žodžio šaknis: „valandas“ ir „valandų“
+const same = (a, b = '') => a.slice(0, 4) === b.slice(0, 4);
+const CONTAINER = /^(?:dez|krepsi|maise|pakel|pak|lentyn|eil|klas|vaz|stal|aplank|kuprin|paket|indel|leksc)/;
 // matai, kurių nevalia sudėti vienų su kitais
 const MEASURE = /^(?:eur|€|ct$|cent|doler|svar|kg|kilogram|g$|gram|ton|km|kilometr|m$|metr|cm|mm|l$|litr|ml$|val|min|sek)/;
 // „po 5 metų“ – tai „praėjus 5 metams“, o ne „po penkerius“
-const AFTER_TIME = /^(?:(?:metu|dienu|menesiu|savaiciu|valandu|minuciu|sekundziu|paru)$|(?:val|min|sek|sav|men|d|m)$)/;
+const AFTER_TIME = /^(?:(?:metu|meteliu|pamoku|dienu|menesiu|savaiciu|valandu|minuciu|sekundziu|paru)$|(?:val|min|sek|sav|men|d|m)$)/;
 
 const worded = s => {
   let m;
@@ -262,8 +267,10 @@ const worded = s => {
     // „kiek kiaušinių“ be „iš viso“ – tik apie tą patį daiktą, kuris suskaičiuotas
     if (named && (!thing || named.slice(0, 4) !== thing.slice(0, 4))) return null;
     // „3 kauliukai po 6 sienas, kiek iš viso“ gali klausti ir variantų; „… iš viso komandų“ – ne sandaugos
-    if (/^(?:kauliuk|monet|kart|proc|eur|ct$|cent|doler)/.test(group) || (thing && (/^sien/.test(thing) || AFTER_TIME.test(thing))) || /^(?:por|komand|grup|variant|kombinac|derin|bud|proc|dien|met|menes|savait|valand|minu)/.test(asked && asked !== thing ? asked : '')) return null;
-    if (asked && (thing ? asked.slice(0, 4) !== thing.slice(0, 4) : asked.slice(0, 4) === group.slice(0, 4))) return null;
+    if (/^(?:kauliuk|monet|kart|proc|eur|ct$|cent|doler)/.test(group) || (thing && (/^sien/.test(thing) || AFTER_TIME.test(thing))) || /^(?:por|komand|grup|variant|kombinac|derin|bud|proc|dien|metu|metai|metus|menes|savait|valand|minu)/.test(asked && !same(asked, thing) ? asked : '')) return null;
+    // „12 obuolių po 3, kiek krepšių“ yra dalyba: nepasakius, kas sudėta, klausti galima tik apie tarą
+    if (asked && !thing && !(CONTAINER.test(group) && !CONTAINER.test(asked))) return null;
+    if (asked && (thing ? !same(asked, thing) : same(asked, group))) return null;
     return sum(`${count} * ${size}`);
   }
   if (/vidurk/.test(s)) {
@@ -296,6 +303,8 @@ const worded = s => {
     if (k > n) fail(`Iš ${n} negalima išsirinkti ${k} be pasikartojimų.`);
     return () => ready(comboResult('C', n, k, false, null));
   }
+  // klausimas aiškiai apie rinkimą, bet pasakytas kitaip: modelis čia spėtų
+  if (CHOOSING.test(d) && /\d+[^\d]*?\sis\s+\d+|is\s+\d+[^\d]+\d+/.test(d)) fail('Nesupratau, iš ko ir kaip renkama. Jei tvarka nesvarbi ir nieko neimama du kartus, rašykite „derinių iš 10 po 3“.');
   return null;
 };
 

@@ -27,7 +27,7 @@ const KW = [
   ['sf', /straight\s*-?\s*flush[a-z]*|str[ei]it[a-z]*\s*-?\s*fl[aeou]s[a-z]*|spalvot[a-z]* eil[a-z]*/], ['full', /full?\s*-?\s*haus[a-z]*|full?\s*-?\s*house[a-z]*/],
   ['flush', /fl[aeou]s[a-z]*/], ['straight', /straight[a-z]*|stre?it[a-z]*|eil(?:e|es|iu|ese)\b/],
   ['pairs', /por(?:a|os|as|u|omis)\b|pairs?\b/], ['same', /vienod[a-z]*|of a kind/], ['same3', /trijul[a-z]*|trips\b|\bset(?:as|ai)?\b/], ['same4', /quads?\b|kare\b|ketvert[a-z]*/],
-  ['tuzas', /tuz[a-z]*/], ['karalius', /karal[a-z]*/], ['dama', /dam(?:a|os|as|u)\b/], ['valetas', /valet[a-z]*/],
+  ['tuzas', /tuz[a-z]*/], ['karalius', /karal(?!ien)[a-z]*/], ['dama', /dam(?:a|os|as|u)\b|karalien[a-z]*/], ['valetas', /valet[a-z]*/],
   ['sirdis', /sird[a-z]*/], ['bugnas', /bugn[a-z]*/], ['kryzius', /kryz[a-z]*/], ['vynas', /pik(?:as|ai|u|us)\b|vyn(?:as|ai|u|us)\b/],
 ];
 const BEFORE = new Set(['pairs', 'same', 'tuzas', 'karalius', 'dama', 'valetas', 'sirdis', 'bugnas', 'kryzius', 'vynas']);
@@ -232,6 +232,14 @@ const parsePercent = s => {
   if (/palukan/.test(s) && /\d+\s*(?:m\b|met)/.test(s)) fail('Palūkanas su metais suprantu tik tokia tvarka: „palūkanos 1000 eurų 5% 10 metų“.');
   if ((m = new RegExp(`${NUM}\\s*(?:yra|sudaro)\\s*kiek${P}\\s*(?:nuo|is)\\s*${NUM}`).exec(s)) || (m = new RegExp(`kiek${P}\\s*(?:yra|sudaro)?\\s*${NUM}\\s*(?:yra|sudaro)?\\s*(?:nuo|is)\\s*${NUM}`).exec(s))) { const a = num(m[1]), b = num(m[2]), v = R.mul(R.div(a, b), H); return r(money(v) + NB + '%', [`${fmtR(a)} / ${fmtR(b)} · 100 % = ${money(v)} %`], '', `kiek procentų ${fmtR(a)} sudaro nuo ${fmtR(b)}`); }
   if (/pakit|pokyt|skirtum|padidej|sumazej|pasikeit|isaug|nukrit/.test(s) && (m = new RegExp(`nuo\\s*${NUM}[^\\d-]*?iki\\s*${NUM}`).exec(s))) { if (!/%|proc|pokyt|pakit/.test(s) && /skirtum|\bkiek\b/.test(s)) fail('Ar klausiate, kiek procentų pasikeitė, ar skirtumo skaičiais? Rašykite „kiek procentų padidėjo nuo 80 iki 100“ arba „100 - 80“.'); const a = num(m[1]), b = num(m[2]), v = R.mul(R.div(R.sub(b, a), R.abs(a)), H); return r((v.n > 0n ? money(v).replace(/^(≈ )?/, '$1+') : money(v)) + NB + '%', [`(${fmtR(b)} − ${fmtR(a)}) / ${fmtR(R.abs(a))} · 100 % = ${money(v)} %`], v.n > 0n ? 'Padidėjo' : v.n < 0n ? 'Sumažėjo' : 'Nepakito', `pokytis nuo ${fmtR(a)} iki ${fmtR(b)} procentais`); }
+  if (/nuolaid|atpig|pabrang|padidej|sumazej|nukrit/.test(s) && /\bkiek\s+(?:(?:ji|jis|tada|pries\s+tai|anksciau)\s+)*(?:kainavo|buvo)(?![a-z]|\s*\d)/.test(s)) fail('Klausiate kainos prieš pakeitimą. Jos tylomis neskaičiuoju: jei po 25 % nuolaidos kaina 60, rašykite „60 / 0,75“.');
+  if (/nuolaid|atpig/.test(s)) {
+    if ([...s.matchAll(new RegExp(`${NUM}${P}`, 'g'))].some(x => R.num(num(x[1])) > 100)) fail('Kaina negali atpigti daugiau kaip 100 %.');
+    // „3 prekės su 20% nuolaida“ – trys prekės, o ne 3 eurų kaina
+    const item = '(?:prek|bat|keln|daikt|bilet|knyg|marskin|suknel|strik|megztin|telefon|televizor|kompiuter|paslaug)[a-z]*';
+    const counted = new RegExp(`(?<![\\d.,])\\d+\\s+${item}|(?<![a-z])${item}\\s+\\d+(?![\\d.,]|\\s*(?:%|proc|eur|€))`);
+    if (counted.test(s) && !/\d\s*(?:eur|€)/.test(s)) fail('Neaišku, ar skaičius yra kaina, ar prekių kiekis. Parašykite kainą su „eur“, pvz., „80 eur prekė su 20% nuolaida“.');
+  }
   const after = new RegExp(`\\bpo\\s+${NUM}${P}`).test(s) || /\bpo\s+(?:nuolaid|padidin|pabrang|atpig|sumazin|pakel|brangim|pigim)/.test(s);
   // „kiek bus 100 po 10 % pabrangimo“ – aišku; „80 eurų po 25 % nuolaidos“ – kaina prieš ar po?
   if (after && !/\b(?:kiek (?:bus|kainuos|kainuotu|reikes moketi)|kokia bus)\b/.test(s)) fail('Neaišku, ar suma yra kaina prieš pakeitimą, ar po jo. Jei prieš, rašykite, pvz., „80 minus 25%“ (ar „plius“); jei po, pradinę kainą gausite padaliję, pvz., „80 / 0,75“.');
