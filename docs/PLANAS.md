@@ -140,6 +140,13 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 - [x] `test/numbers.test.js`: atsitiktinės dbd ir mbk poros įvairiais rašymo būdais sutikrintos su atskiru skaičiavimu
 - [ ] Tikrinta tik sugalvotomis formuluotėmis; pats variklis (`SK.solve`) be šios patikros tarpus tebeskaito kaip tūkstančius
 
+## 5i etapas. Instrukcija išbandymui
+
+- [x] `docs/PIRMAS-PALEIDIMAS.md` perrašytas: `claude/dbd` ZIP, versija be interneto, 8 klausimai su atsakymais, penki režimai
+- [x] `test/guide.test.js` užduoda instrukcijos klausimus programai ir sutikrina režimus, žaidimus, failus ir mygtukus
+- [ ] Žmogus dar neperėjo šios instrukcijos namų Windows kompiuteryje
+- [ ] Suliejus į `main`, instrukcijoje ir teste pakeisti atsisiuntimo nuorodą
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API
