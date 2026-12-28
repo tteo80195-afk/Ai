@@ -254,3 +254,8 @@ test("typed without diacritics, „negauti ne vieno“ still means none", () => 
   assert.equal(reply("2 kauliukai neiskrenta ne vienas sesetas").first, reply("2 kauliukai be šešetų").first);
   asks(["su 5 kortom ne vieno tuzo", "3 kauliukai ne vienas sesetas"], /daugiau nei vienas/);
 });
+
+test("steps left out because the numbers are long are not blamed on many terms", () => {
+  assert.match(reply("1000 monetų, tiksliai 500 herbų").text, /negaliu \(skaičiai per ilgi\)/);
+  assert.match(reply("su 17 kortų 5 poros").text, /negaliu \(per daug dėmenų\)/);
+});

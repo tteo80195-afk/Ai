@@ -8,6 +8,9 @@
 
 const MAX_TERMS = 12; // rows shown for one combination
 const MAX_CHARS = 2400; // of one combination
+// Why steps are left out: the reason given has to be the true one.
+const MANY = "per daug dėmenų";
+const LONG = "skaičiai per ilgi";
 const MAX_PATTERNS = 400;
 const MAX_TARGETS = 3;
 const BACK = { tuzas: 1, karalius: 2, dama: 3, valetas: 4 };
@@ -260,7 +263,8 @@ function combination(SK, t, q, model, target) {
   if (totals.length > 1) lines.push(line("Iš viso", totals.map(num).join(" + "), num(sum(totals))));
 
   if (sum(totals) !== value) return hidden; // never show steps that do not add up
-  if (terms > MAX_TERMS * (q.J ? 2 : 1) || lines.join("\n").length > MAX_CHARS) return hidden;
+  if (terms > MAX_TERMS * (q.J ? 2 : 1)) return hidden;
+  if (lines.join("\n").length > MAX_CHARS) return { ...hidden, why: LONG };
   return { value, lines };
 }
 
@@ -327,7 +331,7 @@ function cardSteps(SK, result, { op, exact }) {
     const found = combination(SK, t, q, model, target);
     out.push("", `*${title}*`);
     if (found.lines) out.push(...found.lines);
-    else out.push("", `Tinkančių rankų: ${num(found.value)}. Šio skaičiavimo trumpai parodyti negaliu (per daug dėmenų), todėl žingsnių nerašau.${op ? "" : ` ${CALCULATOR_PAGE}`}`, "");
+    else out.push("", `Tinkančių rankų: ${num(found.value)}. Šio skaičiavimo trumpai parodyti negaliu (${found.why ?? MANY}), todėl žingsnių nerašau.${op ? "" : ` ${CALCULATOR_PAGE}`}`, "");
     if (withChance) out.push(chance(found.value));
     return found.value;
   };
@@ -398,7 +402,7 @@ function diceSteps(SK, result) {
   const shown = backwards ? rows.filter((r) => !fits(r.x)) : direct;
   const out = [`Iš viso variantų: ${s}^${n} = ${num(total)}.`, ""];
   const lines = shown.map((r) => line(r.label, ...r.parts));
-  if (shown.length > MAX_TERMS || lines.join("\n").length > MAX_CHARS) return [...out, `Tinkančių variantų: ${num(good)}. Šio skaičiavimo trumpai parodyti negaliu (per daug dėmenų), todėl žingsnių nerašau.`].join("\n");
+  if (shown.length > MAX_TERMS || lines.join("\n").length > MAX_CHARS) return [...out, `Tinkančių variantų: ${num(good)}. Šio skaičiavimo trumpai parodyti negaliu (${shown.length > MAX_TERMS ? MANY : LONG}), todėl žingsnių nerašau.`].join("\n");
   if (q.mode === "sum") out.push(`Būdų gauti sumą x: suma per i iš (−1)^i · C(${n}; i) · C(x − ${s}·i − 1; ${n - 1}).`, "");
   let value = sum(shown.map((r) => r.value));
   if (backwards) out.push("Trumpiau skaičiuoti atvirkščiai – atimti netinkančius.", "");
@@ -443,7 +447,7 @@ function trialSteps(SK, result) {
   if (!all.length || shown.length > MAX_TERMS || lines.join("\n").length > MAX_CHARS) {
     // The calculator's page lists no more than the first 200 terms.
     const count = cmp === "ge" ? n - k + 1 : cmp === "le" ? k + 1 : 1;
-    return `Šio skaičiavimo trumpai parodyti negaliu (per daug dėmenų), todėl žingsnių nerašau.${count <= 200 ? ` ${CALCULATOR_PAGE}` : ""}`;
+    return `Šio skaičiavimo trumpai parodyti negaliu (${count > MAX_TERMS && shown.length > MAX_TERMS ? MANY : LONG}), todėl žingsnių nerašau.${count <= 200 ? ` ${CALCULATOR_PAGE}` : ""}`;
   }
   let value = sum(rows.map((r) => r.value));
   const out = [`Vieno bandymo sėkmės tikimybė ${num(a)} / ${num(b)}. Iš viso ${num(b)}^${n} = ${num(total)} lygiaverčių baigčių.`, "", ...lines];

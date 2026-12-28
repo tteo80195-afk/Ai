@@ -157,9 +157,9 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [x] Puslapio saugumas ir vietinio modelio paaiškinimo patikra
 - [x] Pokalbis be interneto nebeperima paprastų žinučių
 - [x] Testai tam, ką buvo galima sugadinti nepastebėtai; puslapio skriptas dabar vykdomas testuose
-- [ ] Smulkūs žingsnių tekstai: „per daug dėmenų“ kartais nurodo netikrą priežastį; džokeriais
+- [ ] Smulkūs žingsnių tekstai: džokeriais
       dengiamos eilutės neturi rezultato; paaiškinimas maždaug padvigubina skaičiavimo laiką
-- [ ] `(1+1/10^6)^(10^6)` atmetamas kaip per didelis; „1.500“ skaitoma kaip dešimtainis skaičius
+- [ ] `(1+1/10^6)^(10^6)` atmetamas kaip per didelis
 - [ ] Skaičiuotuvo puslapis neturi laiko ribos (yra mygtukas „Stabdyti“)
 - [ ] Neišbandyta: su tikra Ollama (ir jos konteksto dydis), senose naršyklėse, telefone
 
@@ -179,6 +179,8 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [x] Tūzų ir rūšių skaičius rankoje (daugiausiai, mažiau, daugiau, nė vieno, nuo–iki, „arba“)
 - [x] „Visi herbai“, „bent 2 skaičiai“; procentai nuo procentų; trumpi tekstiniai uždaviniai
 - [x] „Suma ne N“ dabar atsakoma (anksčiau atmesta); kiti neiginiai atmetami kaip buvo
+- [x] 1234 šabloniniai klausimai su atskirai suskaičiuotais atsakymais: neteisingų skaičių nerasta,
+      suprasta 1224 (likę 10 – „ne vieno“ be diakritikų, perklausiama)
 - [ ] Kiekvienas šablonas atitinka tik visą klausimą: kitaip pasakytas klausimas dar gali būti
       nesuprastas
 
