@@ -81,7 +81,16 @@ function cards(SK, question, result, { game }) {
   return { text: out.join("\n\n") };
 }
 
+// „Negauti“, „bent viena“, „abi kartu“.
+function combined(result, { game }) {
+  const out = [`**${result.head}: ${result.answer}**`, result.sub.slice(result.head.length + 2), table(result.table.head, result.table.rows), ...result.extra, `Supratau taip: ${result.understood}.`];
+  if (game) out.push("Žaidimo pavadinimo taisyklių nežinau – skaičiuoju tik pagal tai, kas parašyta aukščiau.");
+  out.push(...result.notes);
+  return { text: out.join("\n\n") };
+}
+
 function format(SK, question, result, read) {
+  if (result.op) return combined(result, read);
   if (result.type === "Kortos") return cards(SK, question, result, read);
   const out = [bold(result.answer)];
   if (result.sub) out.push(result.sub);
@@ -117,6 +126,14 @@ export function answerQuestion(SK, text) {
   if (unknown.length) return no(`Nesupratau: ${unknown.slice(0, 5).map((word) => `„${word}“`).join(", ")}.`);
   if (numbers) return no(numbers);
   if (result.warn.length) return no(result.warn.map(reasonFor).join(" "));
+  if (read.op) {
+    try {
+      result = SK.opResult(result, read.op);
+    } catch (err) {
+      if (err instanceof SK.SkError) return no(err.message);
+      throw err;
+    }
+  }
   const formatted = format(SK, question, result, read);
   return formatted.reason ? no(formatted.reason) : { understood: true, text: formatted.text };
 }

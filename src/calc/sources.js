@@ -2,7 +2,7 @@
 // used both by the server and by the calculator page.
 import { readFileSync } from "node:fs";
 
-export const ENGINE_FILES = ["engine-math.js", "engine-chance.js", "engine-text.js", "engine-phrasing.js", "engine-strict.js"];
+export const ENGINE_FILES = ["engine-math.js", "engine-chance.js", "engine-text.js", "engine-phrasing.js", "engine-joint.js", "engine-strict.js"];
 
 // Line endings are normalised, because the page's security policy names each
 // script by the hash of its exact text.

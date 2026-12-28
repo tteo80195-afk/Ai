@@ -24,7 +24,56 @@ const size = w => /^\d/.test(w) ? +w : /^(?:q|kare|ketv)/.test(w) ? 4 : /^(?:por
 const fullHouse = (a, b) => ` full house ${Math.max(a, b)}+${Math.min(a, b)} `;
 const COMPARE = /\b(?:reciau|dazniau|sunkiau|lengviau|geriau|geriausia[a-z]*|stipriau[a-z]*|stipresn[a-z]*)\b/;
 const COMBO = '(?:straight flush|straight|flush|full house(?: \\d\\+\\d)?|quads?|trips|por(?:a|os|as|u)|vienod[a-z]*|tuz[a-z]*|karal[a-z]*|dam(?:a|os|as|u)|valet[a-z]*|sird[a-z]*|bugn[a-z]*|kryz[a-z]*)';
-const JOINED = new RegExp('\\b' + COMBO + '(?:[ \\t]+\\d+)*[ \\t]*(?:\\bir\\b|\\bar\\b|\\barba\\b|\\bbei\\b|\\bsu\\b|\\bplius\\b|\\+|&)[ \\t]*(?:\\d+[ \\t]+)*' + COMBO);
+const JOINED = new RegExp('\\b' + COMBO + '(?:[ \\t]+\\d+)*[ \\t]*,?[ \\t]*(?:(?:\\bir\\b|\\bar\\b|\\barba\\b|\\bbei\\b|\\bsu\\b|\\bplius\\b|\\bo\\b|\\+|&|/)[ \\t]*)+(?:\\d+[ \\t]+)*' + COMBO);
+
+// „Negauti“, „bent viena“, „abi kartu“: atpažįstama tik prie pat kombinacijos arba su aiškiu žodžiu;
+// atpažinta frazė išimama, o visi kiti neiginiai lieka ir klausimas atmetamas.
+const NOUN = '(?:straight flush|straight|flush|full house|quads|trips|por|vienod|tuz|karal|dam|valet|sird|bugn|kryz|vyn|pik)';
+const NEG = 'ne(?:gauti|gausiu|gausime|gaunu|gausi|surinkti|surinksiu|istraukti|istrauksiu|tureti|turesiu|bus|iskris|iskristi|pasitaikys|pasitaikyti)';
+const BOTH = '(?=[ \\t]*(?:kombinacij|kartu\\b|is[ \\t]+karto|[:,;?.!]|$))';
+const ANY = [
+  '\\b(?:bent|nors)[ \\t]+(?:viena|vienas|vieno)(?![ \\t]*(?:kart|kort|tuz|karal|dam|valet|sird|bugn|kryz|vyn|pik|por|vienod))(?:[ \\t]+is[ \\t]+(?:ju|siu|tu|abieju|2)(?:[ \\t]+2)?)?(?:[ \\t]+kombinacij[a-z]*)?',
+  '\\bbet[ \\t]+kuri[a-z]*(?:[ \\t]+viena)?[ \\t]+is[ \\t]+(?:ju|siu|abieju|2)',
+  `\\b(?:ar|arba)[ \\t]+(?:abu|abi)\\b${BOTH}(?:[ \\t]+kartu\\b)?`,
+];
+const ALL = [
+  `\\b(?:abi|abu)\\b${BOTH}(?:[ \\t]+kombinacij[a-z]*)?(?:[ \\t]+(?:kartu|is[ \\t]+karto)\\b)?`,
+  '\\b(?:tuo[ \\t]+(?:pat|paciu)|vienu)[ \\t]+metu\\b',
+  '\\b(?:vienoje|toje[ \\t]+pacioje|tose[ \\t]+paciose)[ \\t]+(?:rankoje|kortose)\\b',
+  '\\bis[ \\t]+karto\\b',
+  // „kartu“, bet ne „15 mln. kartų“ ar „kiek kartų“
+  '(?<!(?:\\d{3}|mln|milijon[a-z]*|tukst[a-z]*|kiek)\\.?[ \\t]*)\\bkartu\\b(?![ \\t]+su[ \\t]+(?:\\d+[ \\t]+)?(?:dz|j)oker)(?:[ \\t]+su\\b)?',
+];
+const operator = input => {
+  let s = input; const found = [];
+  const take = (patterns, name) => { for (const p of patterns) s = s.replace(new RegExp(p, 'g'), () => { if (!found.includes(name)) found.push(name); return ' '; }); };
+  take(ANY, 'any');
+  take(ALL, 'all');
+  const negated = s.match(new RegExp(`\\b${NEG}\\b`, 'g')) || [];
+  if (negated.length === 1) {
+    const before = new RegExp(`\\b${NEG}\\b(?=[ \\t]+(?:bent[ \\t]+)?(?:\\d+[ \\t]+)?${NOUN})`);
+    const after = new RegExp(`(${NOUN}[a-z]*(?:[ \\t]+\\d+(?:\\+\\d+)?)?[ \\t]+)${NEG}\\b`);
+    if (before.test(s)) { s = s.replace(before, ' '); found.push('not'); } else if (after.test(s)) { s = s.replace(after, '$1'); found.push('not'); }
+  }
+  return { s, found };
+};
+
+// Kaip perklausti, kai „ir“, „ar“ ar neiginys dviprasmis: su tomis pačiomis kombinacijomis.
+const rephrase = s => {
+  try {
+    const { q, warn } = SK.parseCards(s);
+    if (q.targets.length !== 2 || warn.length || q.targets.some(t => t.kind === 'sf')) return null;
+    const [a, b] = q.targets.map(t => SK.targetLabel(t).replace(/^./, c => c.toLowerCase()));
+    const hand = `su ${q.n} kortų` + (q.R !== 13 ? ` iš ${q.R * 4} kortų kaladės` : '') + (q.D > 1 ? `, ${q.D} kaladės` : '') + (q.J ? `, ${q.J} džokeriai` : '');
+    return [`„${hand}, bent vieną: ${a} arba ${b}“`, ...(q.J ? [] : [`„${hand}, ${a} ir ${b} kartu“`]), `„${hand}, kas rečiau: ${a} ar ${b}“`];
+  } catch (e) { if (e instanceof SK.SkError) return null; throw e; }
+};
+
+// „Nė vienos“ iš dviejų yra lentelės eilutė atsakyme apie „bent vieną“.
+const neither = s => {
+  const ways = rephrase(s.replace(new RegExp(`\\b(?:${NEG}|nei|ne[ \\t]+(?:vienos|1)|ne)\\b`, 'g'), ' '));
+  return 'Apie dvi kombinacijas neiginio tiesiogiai neskaičiuoju. ' + (ways ? `Klauskite ${ways[0]}` : 'Klauskite „bent vieną: … arba …“') + ' – atsakyme yra eilutė „Nė vienos“.';
+};
 
 const cards = input => {
   let s = input, game = false, m;
@@ -70,16 +119,26 @@ const cards = input => {
     s = s.replace(/\bsu (\d+)(?=[ \t]*(?:$|[?.!]))/g, 'su $1 kortu');
   }
 
+  const { s: rest, found } = operator(s);
+  const op = found[0] || null;
   let problem = null;
   const hands = new Set([...s.matchAll(/\bsu (\d+)[ \t]*kort/g)].map(x => x[1]));
   if (ofCards && !/\b\d+[ \t]*kort/.test(s)) problem = `Neaišku, ką reiškia „${ofCards}“: kombinaciją iš tiek kortų ar tiek kortų rankoje? Parašykite abu, pvz., „su 15 kortų flush 8“.`;
   else if (/\b(?:turiu|turime|turint|turedam[a-z]*|jau)[ \t]+(?:\d+[ \t]+)?(?:straight|flush|full|quads|trips|por|tuz|karal|dam|valet|sird|bugn|kryz|vyn|pik)/.test(s)) problem = 'Sąlyginės tikimybės (kai dalis kortų jau rankoje) skaičiuoti nemoku.';
   else if (hands.size > 1) problem = 'Nurodyti keli kortų skaičiai, todėl nežinau, kiek kortų rankoje.';
   else if (/\bkiek[ \t]+(?:reikia[ \t]+)?kort[a-z]*\b(?![ \t]*\d)/.test(s)) problem = 'Atvirkštinio klausimo (kiek kortų reikia) skaičiuoti nemoku.';
-  else if (/(?<!(?:\d{3}|mln|milijon[a-z]*|tukst[a-z]*)\.?[ \t]*)\bkartu\b/.test(input)) problem = '„Kartu“ (abi kombinacijos vienoje rankoje) skaičiuoti nemoku.';
   else if (/full house[ \t]*(?:\+[ \t]*(?![ \t\d])|\()/.test(s)) problem = 'Nesupratau, iš ko sudarytas jūsų full house. Rašykite, pvz., „full house 4+3“.';
-  else if ((m = JOINED.exec(s)) && (/\+|&/.test(m[0].replace(/\d\+\d/g, '')) || !COMPARE.test(s))) problem = '„Ir“, „ar“ ar „+“ tarp kombinacijų čia dviprasmiški: abi kartu, bent viena ar kiekviena atskirai? Klauskite „kas rečiau … ar …“ arba atskirkite kableliu.';
-  return { text: s.replace(/[ \t]+/g, ' ').trim(), game, problem };
+  else if (found.length > 1) problem = 'Klausime kartu yra keli iš „negauti“, „bent viena“ ir „abi kartu“ – tokio derinio neskaičiuoju. Klauskite po vieną.';
+  else if (op && COMPARE.test(rest)) problem = 'Palyginti („kas rečiau“) su „negauti“, „bent viena“ ar „abi kartu“ dar nemoku. Klauskite apie kiekvieną atskirai.';
+  else if (op && /\b(?:tiksliai|lygiai|tik)\b/.test(rest)) problem = 'Su „negauti“, „bent viena“ ar „abi kartu“ moku tik „gauti bent tiek“, ne „tiksliai“.';
+  else if (op === 'all' && new RegExp(`\\b${COMBO}(?:[ \\t]+\\d+)*[ \\t]*,?[ \\t]*\\b(?:ar|arba)\\b`).test(rest)) problem = '„Ar“ tarp kombinacijų prieštarauja „abi kartu“. Rašykite „… ir … kartu“ arba „bent vieną: … arba …“.';
+  else if ((op === 'not' && JOINED.test(rest)) || (!op && new RegExp(`\\b(?:${NEG}|nei|ne[ \\t]+vienos)\\b`).test(s) && !/\\b(?:bet|o)\\b/.test(s) && (s.match(new RegExp(`\\b${COMBO}`, 'g')) || []).length === 2)) {
+    problem = neither(s);
+  } else if (!op && (m = JOINED.exec(s)) && (/\+|&|\//.test(m[0].replace(/\d\+\d/g, '')) || !COMPARE.test(s))) {
+    const ways = rephrase(s);
+    problem = '„Ir“, „ar“ ar „+“ tarp kombinacijų čia dviprasmiški: abi kartu, bent viena ar kiekviena atskirai? ' + (ways ? `Perklauskite, pvz.: ${ways.join(', ')}.` : 'Rašykite „… ir … kartu“, „bent vieną: … arba …“ arba „kas rečiau … ar …“.');
+  }
+  return { text: rest.replace(/[ \t]+/g, ' ').trim(), game, problem, op };
 };
 
 // „3 kauliukais išmesti bent 15“: skaičius, didesnis už sienelių skaičių, gali būti tik akių suma.
@@ -107,7 +166,7 @@ const dice = input => {
 };
 
 const normalise = input => {
-  const s = SK.strip(input), same = { text: input, game: false, problem: null };
+  const s = SK.strip(input.normalize('NFC').replace(/kartų/giu, 'kartus')), same = { text: input, game: false, problem: null };
   if (/derin|variacij|variscij|gretin|kelin|perstat|permutac|loterij|monet/.test(s)) return same;
   if (/kauliuk/.test(s)) return dice(s);
   return /kort|flush|fl[aeo]s|full|straight|stre?it|poker|quads|trips|vienos (?:rusies|spalvos)|vienod/.test(s) ? cards(s) : same;

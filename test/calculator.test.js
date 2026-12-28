@@ -46,7 +46,7 @@ test("the rarer combination is named, with both exact chances", () => {
 
 test("what is not understood is said so, never guessed", () => {
   for (const [question, reason] of [
-    ["kokia tikimybė negauti flush 8 su 15 kortų", /Neiginio \(„negauti“\)/],
+    ["kokia tikimybė negauti nei vieno tūzo su 15 kortų", /Neiginio \(„negauti“\)/],
     ["su 15 kortų flush 8 be tūzų", /Neiginio \(„be“\)/],
     ["5 kauliukai suma ne 17", /Neiginio/],
     ["jei turiu 2 tūzus, kokia tikimybė flush 5 su 7 kortom", /Sąlyginės tikimybės/],
@@ -127,7 +127,7 @@ test("offline chat: an explanation with other numbers is not shown", async (t) =
 test("offline chat: a calculation not understood never reaches the model", async (t) => {
   const model = await startModel(t, "Atsakymas yra 7.");
   const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });
-  const { text } = await ask(url, "kokia tikimybė negauti flush 8 su 15 kortų");
+  const { text } = await ask(url, "kokia tikimybė negauti nei vieno tūzo su 15 kortų");
   assert.match(text, /nesupratau, todėl neskaičiuoju/);
   assert.equal(model.requests.length, 0);
   // Anything else still goes to the model.

@@ -7,12 +7,12 @@ const EX = [
   ['Kauliukai, loterija, monetos', ['5 kauliukai, bent 2 šešetai', 'loterija 6 iš 48', '10 monetų, bent 7 herbai']],
   ['Lygtys ir procentai', ['x^2 - 4x + 13 = 0', 'x + y = 10; x - y = 2', '200 + 15%']],
 ];
-const SRC = $('engine').textContent, GLUE = `;onmessage=e=>{const m=e.data;try{if(m.solve!==undefined)postMessage({r:SK.solve(m.solve)});else{const s=SK.makeSim(m.sim,m.seed);let d=0;while(d<m.n){const k=Math.min(100000,m.n-d);s.run(k);d+=k;postMessage({d:k})}postMessage({c:s.counts()})}}catch(x){postMessage({err:x instanceof SK.SkError?x.message:x instanceof RangeError?'Skaičiai per dideli šiam įrenginiui.':'Vidinė klaida: '+x.message})}}`;
+const SRC = $('engine').textContent, GLUE = `;onmessage=e=>{const m=e.data;try{if(m.solve!==undefined){const r=SK.solve(m.solve);postMessage({r:m.op?SK.opResult(r,m.op):r})}else{const s=SK.makeSim(m.sim,m.seed);let d=0;while(d<m.n){const k=Math.min(100000,m.n-d);s.run(k);d+=k;postMessage({d:k})}postMessage({c:s.counts()})}}catch(x){postMessage({err:x instanceof SK.SkError?x.message:x instanceof RangeError?'Skaičiai per dideli šiam įrenginiui.':'Vidinė klaida: '+x.message})}}`;
 let url = null; const worker = () => { try { url = url || URL.createObjectURL(new Blob([SRC + GLUE], { type: 'text/javascript' })); return new Worker(url); } catch { return null; } };
 const errText = x => x instanceof SK.SkError ? x.message : x instanceof RangeError ? 'Skaičiai per dideli šiam įrenginiui.' : 'Vidinė klaida: ' + x.message;
 const ask = msg => { // vienas fono skaičiavimas; jei fono gijų nėra – čia pat
   let w = worker(), stop; const p = new Promise((ok, no) => {
-    const local = () => { try { ok(SK.solve(msg.solve)); } catch (x) { no(new Error(errText(x))); } };
+    const local = () => { try { const r = SK.solve(msg.solve); ok(msg.op ? SK.opResult(r, msg.op) : r); } catch (x) { no(new Error(errText(x))); } };
     if (!w) return setTimeout(local, 20);
     w.onmessage = e => { w.terminate(); e.data.err ? no(new Error(e.data.err)) : ok(e.data.r); }; w.onerror = e => { e.preventDefault(); w.terminate(); local(); }; w.postMessage(msg); stop = () => { w.terminate(); no(new Error('Sustabdyta.')); };
   }); return { p, stop: () => stop && stop() };
@@ -25,7 +25,7 @@ const compute = async (text, keep) => {
   if (job) job.stop(); if (tests) tests(); $('task').value = text;
   const read = SK.normalise(text); // natūralios formuluotės; dviprasmė – priežastis neatsakyti
   if (read.problem) { job = null; busy(''); $('out').replaceChildren(el('p', { className: 'err', textContent: read.problem })); return; }
-  const my = job = ask({ solve: read.text }), t = setTimeout(() => job === my && busy('Skaičiuoju…'), 150);
+  const my = job = ask({ solve: read.text, op: read.op }), t = setTimeout(() => job === my && busy('Skaičiuoju…'), 150);
   try {
     const r = await my.p; if (job !== my) return;
     r.input = text.trim();
@@ -33,6 +33,7 @@ const compute = async (text, keep) => {
     if (never.length) r.warn.push(`${never.join(', ')} su tiek kortų ir tokia kalade neįmanoma (0 %), todėl į „rečiausią“ viršuje neįskaičiuota.`);
     const v = SK.review(read.text, r); // ko skaitytuvas nesuprato
     if (v.denied) throw new Error(`Neiginio („${v.denied}“) skaičiuoti nemoku, todėl atsakymo nerodau.`);
+    if (r.op && (v.unknown.length || v.numbers)) throw new Error(v.numbers || `Nesupratau: ${v.unknown.join(', ')}. Atsakymo nerodau.`);
     if (v.unknown.length) r.warn.push(`Šių žodžių nesupratau: ${v.unknown.join(', ')}. Patikrink, ar atsakyta į tavo klausimą.`);
     if (v.numbers) r.warn.push(v.numbers);
     last = r; show(r); if (!keep) remember(r);
@@ -48,7 +49,7 @@ const table = (head, rows, bars, cls) => el('div', { className: 'scroll' + (rows
 
 const show = r => {
   const box = el('div', { className: 'res' }), long = r.answer.length > 1200, a = el('p', { className: 'a' + (r.answer.length > 160 ? ' long' : r.answer.length > 45 ? ' mid' : ''), textContent: cut(r.answer) });
-  const ans = el('div', { className: 'ans' }, el('p', { className: 'q', textContent: [r.type, r.title].filter(Boolean).join(': ') }), a, long && el('button', { type: 'button', className: 'link', textContent: 'Rodyti visus skaitmenis', onclick: e => { const all = a.textContent !== r.answer; a.textContent = all ? r.answer : cut(r.answer); e.currentTarget.textContent = all ? 'Sutrumpinti' : 'Rodyti visus skaitmenis'; } }), r.sub && el('p', { className: 's', textContent: r.sub }), ...r.extra.map(x => el('p', { className: 'e', textContent: cut(x) })), ...r.warn.map(x => el('p', { className: 'warn', textContent: x })), r.form && el('p', { className: 'e', textContent: `Supratau taip: ${SK.cardsText(r.form)}.` }));
+  const ans = el('div', { className: 'ans' }, el('p', { className: 'q', textContent: [r.type, r.title].filter(Boolean).join(': ') }), a, long && el('button', { type: 'button', className: 'link', textContent: 'Rodyti visus skaitmenis', onclick: e => { const all = a.textContent !== r.answer; a.textContent = all ? r.answer : cut(r.answer); e.currentTarget.textContent = all ? 'Sutrumpinti' : 'Rodyti visus skaitmenis'; } }), r.sub && el('p', { className: 's', textContent: r.sub }), ...r.extra.map(x => el('p', { className: 'e', textContent: cut(x) })), ...r.warn.map(x => el('p', { className: 'warn', textContent: x })), (r.form || r.understood) && el('p', { className: 'e', textContent: `Supratau taip: ${r.understood || SK.cardsText(r.form)}.` }));
   box.append(ans);
   if (r.table) { let max = Math.max(...r.table.bars, 1e-9); box.append(el('div', {}, table(r.table.head, r.table.rows, r.table.bars.map(b => r.type === 'Kortos' ? b : b / max * 100)), r.notes.length ? el('ul', { className: 'notes' }, ...r.notes.map(n => el('li', { textContent: n }))) : null)); }
   if (r.form) box.append(cardForm(r.form));

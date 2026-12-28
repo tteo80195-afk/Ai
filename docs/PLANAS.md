@@ -118,6 +118,13 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 - [x] `test/phrasing.test.js`: skaičiai sutikrinti su pilnu visų rankų ir metimų perrinkimu, trys iš jų dar ir simuliacija
 - [ ] Išbandyta su tikrų naudotojų klausimais (kol kas tik su sugalvotais)
 
+## 5f etapas. „Negauti“, „bent viena“, „abi kartu“
+
+- [x] Tikslus skaičiavimas (`src/calc/engine-joint.js`): porų, vienodų, full house, straight, flush ir konkrečių kortų kombinacijoms
+- [x] `test/joint.test.js`: 24 kortų kaladėje sutinka su visų rankų perrinkimu (taip pat su džokeriais ir dviem kaladėmis); 15 kortų – su simuliacija
+- [x] Dviprasmis „ir“ ar „ar“ atmetamas ir pasiūloma, kaip perklausti
+- [ ] „Abi kartu“ su džokeriais, straight flush junginiai, daugiau nei dvi kombinacijos
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

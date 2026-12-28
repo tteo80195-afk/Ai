@@ -30,17 +30,27 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
   spalvos ar keturias ir tris vienodas, turiu 15 kortų“, „su 3 kauliukais išmesti bent 15“
   (skaičius, didesnis už sienelių skaičių, suprantamas kaip akių suma). „Vienos spalvos“ ir
   „vienos rūšies“ reiškia flush, „keturios ir trys vienodos“ – full house 4+3.
+- Su kortų kombinacijomis galima klausti trijų dalykų (skaičiuojama tiksliai):
+  - „su 15 kortų kokia tikimybė negauti flush 8“ → 98,0096 %;
+  - „15 kortų, gauti bent vieną: flush 8 arba full house 4+3“ → 4,3012 %;
+  - „15 kortų, gauti flush 8 ir full house 4+3 kartu“ → 0,01074 % (ta pati korta gali
+    priklausyti abiem kombinacijoms).
 - Vietinis modelis, jei yra, tik paaiškina. Jo paaiškinimas nerodomas, jei jame yra skaičius,
   kurio nėra klausime ar skaičiuotuvo atsakyme.
 - Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
   formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
-- Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio, „flush 8 ir straight 10“,
+- Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio ir „flush 8 ir straight 10“
+  be „kartu“ (tada pasiūloma, kaip perklausti),
   „flush iš 7 kortų“ (7 kortų flush ar 7 kortos rankoje?), „su 2 kauliukais išmesti 6“ (suma ar
   akis?), „turiu 4 širdis, kokia tikimybė…“ (sąlyginė tikimybė), „kiek kortų reikia…“.
 
 Ribos, kurias verta žinoti:
 
 - Atpažįstamos tik numatytos formuluotės – tai taisyklės, ne kalbos supratimas.
+- „Bent viena“ ir „abi kartu“ – tik dviem kombinacijoms, be straight flush; „negauti“ – vienai.
+  „Abi kartu“ su džokeriais neskaičiuojama, nes neaišku, ar džokeris abiem turi būti ta pati
+  korta. Labai dideli deriniai (daug kortų, dvi kaladės ir džokeriai) atmetami.
+- Skaičiuotuvo puslapyje šiems trims klausimams testo mygtuko nėra.
 - Žaidimų (pvz., švytenės) taisyklių skaičiuotuvas nežino: pavadinimą praleidžia ir apie tai
   parašo.
 - Ar klausimas yra skaičiavimas, sprendžiama pagal taisykles. Neįprastai suformuluotas
