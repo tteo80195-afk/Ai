@@ -86,7 +86,7 @@ const cards = input => {
   s = all(s, 'full?[ \\t-]*(?:house|hauz|haus)[a-z]*', 'full house');
   s = digits(s);
   // full house: „quads + trips“, „4 ir 3“, „keturias ir tris vienodas“
-  s = s.replace(new RegExp(`full house[ \\t]*[+:=]?[ \\t]*\\(?[ \\t]*${HALF}[ \\t]*(?:\\+|\\bir\\b|\\bbei\\b)[ \\t]*${HALF}(?:[ \\t]+vienod[a-z]*)?(?![ \\t]*(?:\\d|por|tuz))[ \\t]*\\)?`, 'g'), (x, a, b) => fullHouse(size(a), size(b)));
+  s = s.replace(new RegExp(`full house[ \\t]*(?:[+:=][ \\t]*)?(?:\\([ \\t]*)?${HALF}[ \\t]*(?:\\+|\\bir\\b|\\bbei\\b)[ \\t]*${HALF}(?:[ \\t]+vienod[a-z]*)?(?![ \\t]*(?:\\d|por|tuz))[ \\t]*\\)?`, 'g'), (x, a, b) => fullHouse(size(a), size(b)));
   s = s.replace(/\(?[ \t]*\b(?:quads?|kare)\b[ \t]*(?:\+|\bir\b)[ \t]*\b(?:trips|trijul[a-z]*)\b[ \t]*\)?/g, () => fullHouse(4, 3));
   s = s.replace(new RegExp(`(?<!(?:\\d|${FLUSH}|${STRAIGHT})[ \\t]*)\\b(\\d+)${KORT}(?:[ \\t]+vienod[a-z]*)?[ \\t]*(?:\\+|\\bir\\b|\\bbei\\b)[ \\t]*(\\d+)${KORT}[ \\t]+vienod(?!os[ \\t]+(?:rusies|spalvos))[a-z]*`, 'g'), (x, a, b) => +a > 1 && +b > 1 ? fullHouse(+a, +b) : x);
   // „8 vienos spalvos“ → flush 8; su „iš eilės“ → straight flush 8

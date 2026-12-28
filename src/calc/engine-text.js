@@ -143,7 +143,8 @@ const parseTrials = s => {
 const CN = { C: 'Deriniai (tvarka nesvarbi)', A: 'Gretiniai, arba variacijos (tvarka svarbi)', P: 'Kėliniai (visų elementų perstatymai)' };
 const listCombos = (type, rep, items, k, lim) => {
   const out = [], cur = [], used = new Set(), n = items.length;
-  const go = from => { if (out.length >= lim) return; if (cur.length === k) { out.push(cur.map(i => items[i]).join(' ')); return; } for (let i = type === 'C' ? from : 0; i < n; i++) { if (type !== 'C' && !rep && used.has(i)) continue; cur.push(i); used.add(i); go(type === 'C' ? (rep ? i : i + 1) : 0); cur.pop(); if (!rep) used.delete(i); } };
+  const go = from => { if (out.length >= lim) return; if (cur.length === k) { out.push(cur.map(i => items[i]).join(' ')); return; } // derinyje paskutinės vietos negali būti per arti galo: kitaip perrenkami visi aklavietės poaibiai
+  const end = type === 'C' && !rep ? n - (k - cur.length) + 1 : n; for (let i = type === 'C' ? from : 0; i < end; i++) { if (type !== 'C' && !rep && used.has(i)) continue; cur.push(i); used.add(i); go(type === 'C' ? (rep ? i : i + 1) : 0); cur.pop(); if (!rep) used.delete(i); } };
   go(0); return out;
 };
 const comboResult = (type, n, k, rep, items) => {

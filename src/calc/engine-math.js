@@ -588,8 +588,9 @@ const polyRoots = (c, v, steps) => {
       else if (p.length > 3) { steps.push(`Lieka ${polyText(p, v)} = 0 – šaknys rastos skaitiškai, 60 skaitmenų tikslumu.`); out.push(...numericRoots(p).map(r => ({ v: r, m }))); }
     }
     b = divP(b, g)[0]; e = f.length ? divP(f, g)[0] : []; m++;
-    if (m > 40) break;
+    if (m > deg) break;
   }
+  if (!out.length) fail('Šios lygties šaknų suskaičiuoti nepavyko.');
   return out;
 };
 const ratRoots = c => { // sveikieji koeficientai

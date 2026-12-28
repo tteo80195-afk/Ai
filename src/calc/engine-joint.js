@@ -15,7 +15,7 @@ const tracker = (t, w, q) => {
   const Rn = q.R, s = intern(), memo = new Map();
   const cached = (step) => (id, r, c) => { const k = (id * 16 + r) * 64 + c; let v = memo.get(k); if (v === undefined) { v = s.id(step(s.at(id), r, c)); memo.set(k, v); } return v; };
   if (t.kind === 'pairs' || t.kind === 'same' || t.kind === 'full') {
-    const sizes = t.kind === 'pairs' ? new Array(t.k).fill(2) : t.kind === 'same' ? [t.k] : [t.a, t.b]; // mažėjančiai
+    const sizes = t.kind === 'pairs' ? new Array(Math.min(t.k, Rn + 1)).fill(2) : t.kind === 'same' ? [t.k] : [t.a, t.b]; // mažėjančiai
     if (sizes.length > Rn) return { start: 0, step: id => id, ok: () => false };
     // didžiausios rangų grupės; džokeriai papildo, ko joms trūksta
     return { start: s.id(sizes.map(() => 0)), step: cached((top, r, c) => [...top, Math.min(c, sizes[0])].sort((a, b) => b - a).slice(0, sizes.length)), ok: id => s.at(id).reduce((sum, have, i) => sum + Math.max(0, sizes[i] - have), 0) <= w };

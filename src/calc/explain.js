@@ -223,7 +223,7 @@ function combination(SK, t, q, model, target) {
     else if (target.kind === "flush") found = flushTerms(t, q, target.k, w);
     else if (target.kind === "straight") found = straightTerms(t, q, target.k, w);
     else if (target.kind === "sf") found = straightFlushTerms(t, q, target.k, w);
-    else found = groupTerms(t, q, target.kind === "pairs" ? new Array(target.k).fill(2) : target.kind === "same" ? [target.k] : [target.a, target.b], w);
+    else found = groupTerms(t, q, target.kind === "pairs" ? new Array(Math.min(target.k, q.R + 1)).fill(2) : target.kind === "same" ? [target.k] : [target.a, target.b], w);
     if (!found) return hidden;
     terms += found.rows.length;
 
@@ -272,7 +272,7 @@ function together(SK, t, q, targets, both) {
   const flush = targets.find((x) => x.kind === "flush");
   const ranks = targets.find((x) => x.kind === "pairs" || x.kind === "same" || x.kind === "full");
   if (!flush || !ranks || q.J || q.D > 1 || 2 * flush.k <= q.n) return null;
-  const sizes = ranks.kind === "pairs" ? new Array(ranks.k).fill(2) : ranks.kind === "same" ? [ranks.k] : [ranks.a, ranks.b];
+  const sizes = ranks.kind === "pairs" ? new Array(Math.min(ranks.k, q.R + 1)).fill(2) : ranks.kind === "same" ? [ranks.k] : [ranks.a, ranks.b];
   const rest = (m) => {
     let states = new Map([["0|", { used: 0, top: [], ways: 1n }]]);
     for (let rank = 0; rank < q.R; rank++) {

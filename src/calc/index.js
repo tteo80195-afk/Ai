@@ -94,34 +94,26 @@ export function isSurelyCalculation(text) {
 export function calculate(text, { signal, timeoutMs = TIMEOUT_MS } = {}) {
   return new Promise((resolve) => {
     const failed = (reason) => resolve({ understood: false, reason });
+    if (signal?.aborted) return failed("Sustabdyta.");
     const worker = new Worker(new URL("worker.js", import.meta.url), { workerData: text, resourceLimits: { maxOldGenerationSizeMb: 512 } });
-    const stop = () => {
+    let why = "Skaičiuotuve įvyko klaida.";
+    // A stopped calculation is answered only once its thread is gone, so that
+    // whoever counts answers in progress counts this one while it still runs.
+    const stop = (reason) => {
+      why = reason;
       worker.terminate();
-      failed("Sustabdyta.");
     };
-    const timer = setTimeout(() => {
-      worker.terminate();
-      failed("Skaičiavimas truktų per ilgai.");
-    }, timeoutMs);
-    signal?.addEventListener("abort", stop, { once: true });
-    const done = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", stop);
-    };
-    worker.once("message", (result) => {
-      done();
-      resolve(result);
-    });
-    worker.once("error", (err) => {
-      done();
-      console.error(err);
-      failed("Skaičiuotuve įvyko klaida.");
-    });
+    const abort = () => stop("Sustabdyta.");
+    const timer = setTimeout(() => stop("Skaičiavimas truktų per ilgai."), timeoutMs);
+    signal?.addEventListener("abort", abort, { once: true });
+    worker.once("message", resolve);
+    worker.once("error", (err) => console.error(err));
     // A worker that dies without a word (out of memory, say) still gets an answer;
     // after a message has arrived this changes nothing.
     worker.once("exit", () => {
-      done();
-      failed("Skaičiuotuve įvyko klaida.");
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      failed(why);
     });
   });
 }

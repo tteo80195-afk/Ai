@@ -10,7 +10,12 @@ const MAX_ROWS = 25;
 // as one whose letters are arranged („žodžio LABAS“) is.
 export function cleanQuestion(text) {
   return text
-    .replace(/(?<!(?:žodž|raid)\p{L}*\s+["„“']?)(?<![\p{L}])(?:labas|sveiki|prašau|prašom|ačiū)(?![\p{L}])[,!.]?/giu, " ")
+    // long runs of blanks would make the patterns below take a time that grows with their square
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n[\n ]*/g, "\n")
+    // the named word is matched with the greeting and kept: looking behind for it takes a time that grows with the square of the text
+    .replace(/((?:žodž|raid)\p{L}{0,12} ["„“']?)?(?<![\p{L}])(?:labas|sveiki|prašau|prašom|ačiū)(?![\p{L}])[,!.]?/giu, (found, named) => (named ? found : " "))
+    .replace(/[^\S\n]+/g, " ")
     .replace(/(?<![\p{L}])(?:ir\s+)?paaiškink(?:ite)?(?:\s+(?:kaip|kodėl))?(?:\s+(?:taip|gavai|gaunasi|skaičiuojama|skaičiuojasi))?\s*(?=[?.!]*\s*$)/iu, " ")
     .replace(/^\s*paaiškink(?:ite)?\s*[,:]\s*/iu, "")
     .replace(/[,;]?\s+(?:ir\s+)?kodėl(?:\s+taip)?\s*(?=[?.!]*\s*$)/iu, " ")
@@ -69,7 +74,8 @@ function cards(SK, question, result, { game }) {
     else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${name(first)}: ${chance(first)}${first.n === 0n ? " (neįmanoma)" : ""}** (${rest.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
   } else if (rows.length === 1) {
     const [label, atLeast, oneIn, exactly] = rows[0];
-    out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (vidutiniškai 1 kartą iš ${oneIn}).`);
+    const often = oneIn === "visada" ? "pavyksta visada" : oneIn === "niekada" ? "neįmanoma" : `vidutiniškai 1 kartą iš ${oneIn}`;
+    out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (${often}).`);
   } else {
     out.push("**Tikimybės** (kiekviena kombinacija skaičiuota atskirai – ne „bent viena iš jų“ ir ne „abi kartu“):");
   }

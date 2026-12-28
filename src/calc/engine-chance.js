@@ -46,6 +46,13 @@ const maskCosts = (Rn, aceLow) => { // [L][mask] -> kiek kortų trūksta iki L i
 };
 const bits = x => { let n = 0; while (x) { x &= x - 1; n++; } return n; };
 const MC = {};
+// kiek yra būdų m kortų išdalyti į ne daugiau kaip „parts“ rangų po ne daugiau kaip „max“
+const countPartitions = (m, parts, max, memo = new Map()) => {
+  if (!m) return 1; if (!parts || max * parts < m) return 0;
+  const key = m * 4096 + parts * 64 + max; let v = memo.get(key);
+  if (v === undefined) { v = 0; for (let c = Math.min(max, m); c >= 1; c--) v += countPartitions(m - c, parts - 1, c, memo); memo.set(key, v); }
+  return v;
+};
 const cardModel = q => {
   const Rn = q.R, Sn = q.S || 4, D = q.D, J = q.J, n = q.n, N = Rn * Sn * D + J;
   if (n < 1 || n > N) fail(`Iš ${N} kortų negalima ištraukti ${n}.`);
@@ -58,6 +65,7 @@ const cardModel = q => {
   const ontoD = (x, c) => { let s = 0n; for (let i = 0; i <= x; i++) { const v = binom(x, i) * binom((x - i) * D, c); s += i % 2 ? -v : v; } return s; };
   const groups = (sizes, rows) => { // kiek rankų turi grupes sizes (mažėjančiai) skirtingais rangais
     if (sizes.length > Rn) return 0n; let s = 0n;
+    if (ws.reduce((sum, w) => sum + countPartitions(n - w, Rn, cap), 0) > 1e6) fail('Tiek kortų, kaladžių ir džokerių vienu metu nesuskaičiuoju: variantų per daug. Sumažinkite kortų ar džokerių skaičių.');
     for (const w of ws) for (const { p, w: wt, f } of rp(n - w)) {
       let cost = 0; for (let i = 0; i < sizes.length && cost <= w; i++) cost += Math.max(0, sizes[i] - (p[i] || 0));
       if (cost <= w) { const v = wt * binom(J, w); s += v; rows && rows.push([jt(w) + (p.join('-') || 'nėra kitų'), jf(w) + f, v]); }
@@ -87,7 +95,7 @@ const cardModel = q => {
   const spec = (K, k, rows) => { let s = 0n; for (let j = k; j <= Math.min(K, n); j++) { const v = binom(K, j) * binom(N - K, n - j); if (!v) continue; s += v; rows && rows.push([`tiksliai ${j}`, `C(${K}; ${j}) · C(${N - K}; ${n - j})`, v]); } return s; };
   const atLeast = (t, rows, d = 0) => {
     const k = t.k + d;
-    if (t.kind === 'pairs') return groups(new Array(k).fill(2), rows); if (t.kind === 'same') return groups([k], rows);
+    if (t.kind === 'pairs') return k > Rn ? 0n : groups(new Array(k).fill(2), rows); if (t.kind === 'same') return groups([k], rows);
     if (t.kind === 'full') return groups([t.a, t.b], rows); if (t.kind === 'straight') return straight(k, rows);
     if (t.kind === 'flush') return flush(k, rows); if (t.kind === 'sf') return sf(k, rows);
     return spec(RANKS[t.what] ? cap : sc, k, rows);

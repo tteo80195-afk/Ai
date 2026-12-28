@@ -2,8 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { answerQuestion } from "../src/calc/answer.js";
-import { isCalculation, isSurelyCalculation, readExplanation } from "../src/calc/index.js";
+import { answerQuestion, cleanQuestion } from "../src/calc/answer.js";
+import { calculate, isCalculation, isSurelyCalculation, readExplanation } from "../src/calc/index.js";
 import { createEngine } from "../src/calc/sources.js";
 import { renderMarkdown } from "../public/markdown.js";
 import { post, readEvents, startApp } from "./helpers/app.js";
@@ -270,4 +270,48 @@ test("narrow screens: the calculator's heading wraps and a table number is not b
   assert.match(page, /header\{[^}]*flex-wrap:wrap/);
   assert.match(page, /h1\{flex:none/);
   assert.match(readFileSync(new URL("../public/style.css", import.meta.url), "utf8"), /\.md th, \.md td \{[^}]*overflow-wrap: normal/);
+});
+
+// ---------- questions that hung the calculator or ate the memory ----------
+
+const quickly = (ms, question, run = () => reply(question)) => {
+  const started = performance.now();
+  const got = run();
+  assert.ok(performance.now() - started < ms, `${question.slice(0, 40)} took ${Math.round(performance.now() - started)} ms`);
+  return got;
+};
+
+test("a size written in the question never becomes memory of that size", () => {
+  for (const question of ["su 5 kortų 100000000 poros", "su 5 kortų 100000000 porų ir flush 5 kartu", "su 5 kortų negauti 100000000 poros", "su 5 kortų flush 100000000"]) {
+    assert.ok(quickly(3000, question).text, question);
+  }
+});
+
+test("cards, decks and jokers that cannot be counted in time are refused at once", () => {
+  assert.match(quickly(3000, "su 60 kortų 8 kaladės 8 džokeriai 1 pora").refused, /variantų per daug/);
+  assert.match(reply("su 30 kortų 8 kaladės 8 džokeriai 1 pora").first, /100 %/);
+});
+
+test("choosing all but a few, and roots repeated many times, are answered", () => {
+  assert.equal(quickly(3000, "deriniai iš 40 po 38").first, "780");
+  assert.equal(quickly(3000, "deriniai iš 1000 po 999").first, "1 000");
+  assert.equal(quickly(5000, "(x-1)^30*(x-1)^20=0").first, "x = 1 (kartotinė, 50 k.)");
+});
+
+test("long runs of blanks and words are read in a time that does not explode", () => {
+  for (const [name, long] of [["blanks", `kiek full house${" ".repeat(5000)}x`], ["greetings", `kiek ${"labas ".repeat(3000)}x`], ["lines", `kiek${"\n".repeat(5000)}x`]]) {
+    quickly(3000, name, () => SK.normalise(cleanQuestion(long)));
+  }
+  assert.equal(cleanQuestion("labas, žodžio LABAS raidžių kėliniai, ačiū"), "žodžio LABAS raidžių kėliniai");
+});
+
+test("a calculation that is stopped holds its place until its thread is gone", async () => {
+  const threads = () => process.getActiveResourcesInfo().filter((kind) => kind === "MessagePort").length;
+  const before = threads();
+  const stopped = await calculate("su 60 kortų 8 kaladės 8 džokeriai 1 pora", { timeoutMs: 300 });
+  assert.equal(stopped.understood, false);
+  assert.equal(threads(), before);
+  const controller = new AbortController();
+  controller.abort();
+  assert.equal((await calculate("2+2", { signal: controller.signal })).reason, "Sustabdyta.");
 });
