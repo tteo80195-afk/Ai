@@ -158,3 +158,41 @@ test("a word problem that could mean two things is asked about", () => {
   asks(["vidurkis 2,4,9"], /kur baigiasi/);
   asks(["10 žmonių po 2, kiek iš viso porų", "5 dėžės po 4 obuolius, kiek iš viso dėžių"]);
 });
+
+// ---------- what a second reader found in the wordings above ----------
+
+test("„daugiausiai“ without a number is not read as „at most one“", () => {
+  asks(["3 kauliukai, kiek daugiausiai šešetų", "10 monetų, daugiausiai herbų", "10 bandymų po 20%, daugiausiai sėkmių", "3 kauliukai, kokia tikimybė gauti daugiausiai akių", "3 kauliukai bent 1 šešetas daugiausiai"]);
+});
+
+test("no word that changes the sum is dropped", () => {
+  asks([
+    "3 dėžės po 5 tūkstančius, kiek iš viso", "3 dėžės po 5 tūkst, kiek iš viso", "turėjau 3 milijonus, gavau 100, kiek turiu", "turėjau 2 šimtus, gavau 50, kiek turiu",
+    "1000 eurų po 5 metų, kiek tai iš viso", "10 eurų po 2 dienų, kiek iš viso",
+    "turėjau 5 eur, išleidau 2, kiek liko procentų", "turėjau 50 eurų išleidau 20 kiek liko dienų", "Turėjau 5 obuolius, suvalgiau 2, kiek liko bananų",
+  ]);
+  answers([["Turėjau 5 obuolius, suvalgiau 2, kiek liko obuolių", "3"], ["turėjau 100, išleidau 30, kiek liko pinigų", "70"], ["turėjau 100, išleidau 30, kiek liko eurų", "70"]]);
+});
+
+test("choosing with repetition, of kinds, of pairs or in a circle is not a plain combination", () => {
+  asks(["keliais būdais galima išsirinkti 3 iš 10 kartojant", "keliais būdais galima išsirinkti 3 nebūtinai skirtingus iš 10", "keliais būdais galima išsirinkti 3 vienodus iš 10"], /tvarka/);
+  asks(["keliais būdais galima išsirinkti 3 gėles iš 4 rūšių", "keliais būdais galima išsirinkti 3 poras iš 10", "keliais būdais galima išsirinkti 3 iš 10 ratu"]);
+  answers([["keliais būdais galima išsirinkti 2 mokinius iš 10 mokinių", "45"]]);
+});
+
+test("ordinary messages with numbers are left to the model", () => {
+  for (const message of [
+    "Kokiu būdu sutvarkyti 2 failus iš 3 aplankų?", "Mes abudu pakartojom 3 temas iš 10, ar užteks?",
+    "Mano pažymiai 7,8,9 ir vidurkis prastas, ką daryti?", "Turėjau 2 kates, gavau 1 šunį, kiek dabar turiu rūpesčių",
+  ]) {
+    assert.equal(isSurelyCalculation(message), false, message);
+    asks([message]);
+  }
+});
+
+test("impossible discounts, item counts, two rooms and queens", () => {
+  asks(["Prekė kainavo 80 eur, atpigo 120%, kiek kainuoja", "80 eur su 150% nuolaida, kiek mokėsiu"], /100 %/);
+  asks(["kiek mokėsiu už 3 su 20% nuolaida", "3 su 20% nuolaida, kiek mokėsiu", "kambariai 4 ir 5 m plotas"]);
+  assert.match(reply("su 5 kortom be karalienių").text, /damų: nė vieno/);
+  answers([["Prekė kainavo 80 eurų, atpigo 15%. Kiek kainuoja dabar?", "68"]]);
+});
