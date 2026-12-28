@@ -364,7 +364,8 @@ const everyday = s0 => {
 const solve = text => {
   const orig = text.replace(/[\u00a0\u202f\t]/g, ' ').trim(); if (!orig) fail('Parašyk užduotį.'); if (orig.length > 20000) fail('Užduotis per ilga (riba 20 000 ženklų).');
   if (/\d[.,]\(\d/.test(orig)) fail('Periodinių trupmenų įvesti nemoku. Rašykite paprastąja trupmena, pvz., „1/3“.');
-  if (/(?<![\d.,])[1-9]\d{0,2}\.000(?![\d])/.test(orig)) fail('Neaišku, ar taškas skiria tūkstančius, ar dešimtąsias. Tūkstančius rašykite be taško („1000“).');
+  // „1.500“ – pusantro tūkstančio ar pusantro?
+  if (/(?<![\d.,])[1-9]\d{0,2}\.\d{3}(?![\d])/.test(orig)) fail('Neaišku, ar taškas skiria tūkstančius, ar dešimtąsias. Tūkstančius rašykite be taško („1500“), o dešimtaines – su kableliu („1,5“).');
   // „2026-12-24“ ir „1:30 + 2:45“ būtų perskaityti kaip atimtis ir dalyba
   if (/(?<!\d)(?:19|20)\d\d-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\d|3[01])(?!\d)/.test(orig)) fail('Datų neskaičiuoju.');
   if (/(?<![\d:])\d{1,2}:[0-5]\d\s*(?:[-+−–]|plius\b|minus\b|ir\b)\s*\d{1,2}:[0-5]\d(?![\d:])/i.test(orig)) fail('Laiko neskaičiuoju. Jei tai dalyba, dvitaškį apsupkite tarpais, pvz., „100 : 25 + 2“.');

@@ -50,6 +50,8 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
   nerodomas, jei jame yra skaičius, kurio nėra klausime ar skaičiuotuvo atsakyme, arba savas
   skaičiavimas (formulė, lygybės ženklas). Ankstesnių atsakymų žingsniai modeliui taip pat
   neperduodami.
+- **Skaičiai su tašku.** „1.500“ gali būti pusantro tūkstančio arba pusantro, todėl perklausiama:
+  tūkstančius rašykite be taško, dešimtaines – su kableliu.
 - **Skaičiai su tarpais.** Tarpas gali skirti tūkstančius arba du skaičius, todėl:
   - kur gali būti keli skaičiai (dbd, mbk, max, min, log, round, kortos, kauliukai,
     deriniai), dviprasmis tarpas („dbd 48 180“, „flush 8 100“) neatspėjamas, o perklausiama;

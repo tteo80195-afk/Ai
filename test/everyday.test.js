@@ -105,6 +105,11 @@ test("7: „mln“, „mlrd“ and „tūkst.“ in a sum", () => {
   asks(["1,23456789 tūkst + 1"], /parašykite jį pilnai/);
 });
 
+test("a dot before exactly three digits may be thousands, so it is asked about", () => {
+  asks(["1.500 + 2.500", "kiek bus 1.500 eurų plius 21%", "20% nuo 1.000"], /tūkstančius, ar dešimtąsias/);
+  answers([["0.125 + 1", "1,125"], ["1,500 + 2", "3,5"], ["2.5 + 1", "3,5"]]);
+});
+
 test("8: a chance of nothing is called impossible", () => {
   const got = reply("su 15 kortų flush 14");
   assert.equal(got.first, "Bent Flush 14: 0 % (neįmanoma).");
