@@ -134,6 +134,7 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 
 ## 5h etapas. Skaičių skaitymas
 
+- [x] Savininko sprendimas: „dbd 48 180“ lieka klausimu, o ne atsakymu 12
 - [x] „dbd 48 180“ nebeatsakoma 48 180: dviprasmis tarpas dbd, mbk, max, min, log, round, kortų, kauliukų ir derinių klausimuose perklausiamas (`src/calc/engine-numbers.js`)
 - [x] Nebeprametamas skaičius („kėliniai 3 4“, „perstatymai iš 5 po 3“), o „apvalink(3,7)“ ir „log(2,5)“ perklausiami
 - [x] `test/numbers.test.js`: atsitiktinės dbd ir mbk poros įvairiais rašymo būdais sutikrintos su atskiru skaičiavimu

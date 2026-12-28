@@ -2,6 +2,7 @@
 // readings are possible the calculator asks; it never glues two numbers into one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createEngine } from "../src/calc/sources.js";
 import { answerQuestion } from "../src/calc/answer.js";
 import { isCalculation } from "../src/calc/index.js";
@@ -168,6 +169,30 @@ test("where only one number fits, the space is thousands and the answer says so"
     assert.equal(got.value, expected, question);
     assert.match(got.text, new RegExp(`Tarpą skaičiuje supratau kaip tūkstančių skirtuką: „[\\d ]+“ = ${read}\\.`), question);
   }
+});
+
+// Every function of the engine and every kind of task: with „48 180“ in it, the
+// answer is a question (or a refusal), or it says that the space was thousands.
+test("no function or kind of task glues two numbers without saying so", () => {
+  const source = readFileSync(new URL("../src/calc/engine-math.js", import.meta.url), "utf8");
+  const names = [...source.matchAll(/def\('([^']+)'/g)].flatMap((found) => found[1].split(" "));
+  assert.ok(names.length > 30 && names.includes("dbd") && names.includes("max"), "the function list was not read");
+  const templates = [
+    ...names.flatMap((name) => [`${name} X`, `${name}(X)`, `kiek yra ${name} X`, `${name} X + 1`, `2*${name}(X)`]),
+    "X", "X + 1", "X!", "X %", "X^2", "√X", "X mod 7", "x = X", "x + X = 0", "10 % nuo X", "padidink X 10 %", "X eurų palūkanos 5 % 2 metų",
+    "išskaidyk X", "ar X pirminis", "dalikliai X", "deriniai X", "deriniai iš X po 2", "deriniai iš 10 po X", "variacijos X", "kėliniai X",
+    "loterija X iš 49", "loterija 6 iš X", "2 kauliukai suma X", "X kauliukai suma 10", "10 monetų bent X herbai", "metant monetą X kartų herbas bent 5",
+    "su X kortų flush 5", "su 15 kortų flush X", "su 15 kortų X poros", "su 15 kortų full house X", "X tūzai su 5 kortom", "su 15 kortų flush 8 X kartų",
+  ];
+  let silent = [];
+  for (const template of templates) {
+    for (const pair of ["48 180", "4 100"]) {
+      const question = template.replace("X", pair);
+      const got = run(question);
+      if (got.value !== undefined && !got.text.includes("Tarpą skaičiuje supratau kaip tūkstančių skirtuką")) silent.push(question);
+    }
+  }
+  assert.deepEqual(silent, []);
 });
 
 test("questions written with words reach the calculator", () => {
