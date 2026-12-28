@@ -689,13 +689,24 @@ async function send(text, files = pending.filter((file) => file.id)) {
   scrollToBottom();
 
   let frame = 0;
+  let headShown = false;
+  // A calculator's answer is long and says the result first, so it is read
+  // from its start rather than followed to its end.
+  const follow = (stick) => {
+    if (turn.lead !== "calc") {
+      if (stick) scrollToBottom();
+    } else if (turn.answer && !headShown) {
+      headShown = true;
+      els.scroll.scrollTop += node.getBoundingClientRect().top - els.scroll.getBoundingClientRect().top - 8;
+    }
+  };
   const repaint = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       const stick = nearBottom();
       renderTurn(turn, node);
-      if (stick) scrollToBottom();
+      follow(stick);
     });
   };
 
@@ -811,7 +822,7 @@ async function send(text, files = pending.filter((file) => file.id)) {
     if (frame) cancelAnimationFrame(frame);
     const stick = nearBottom();
     renderTurn(turn, node);
-    if (stick) scrollToBottom();
+    follow(stick);
     save();
   }
 }

@@ -615,7 +615,8 @@ main {
 
 .md .table-wrap { overflow-x: auto; margin: 0 0 0.85em; }
 .md table { border-collapse: collapse; margin: 0; font-size: 0.94em; }
-.md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+/* a number broken across two lines reads as another number; a wide table scrolls instead */
+.md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: normal; }
 .md th { background: var(--sunken); font-weight: 600; }
 
 /* ---------- composer ---------- */

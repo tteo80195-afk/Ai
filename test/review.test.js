@@ -1,6 +1,7 @@
 // What an independent review of the calculator found, each kept as a test.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { answerQuestion } from "../src/calc/answer.js";
 import { isCalculation, isSurelyCalculation, readExplanation } from "../src/calc/index.js";
 import { createEngine } from "../src/calc/sources.js";
@@ -261,4 +262,12 @@ test("offline chat: a follow-up gets the earlier answer without its steps, and i
   const sent = model.requests[0].messages.map((message) => message.content).join("\n");
   assert.match(sent, /Rečiau – Flush 8/);
   assert.doesNotMatch(sent, /Kaip skaičiavau/);
+});
+
+// Seen in a browser at 320–1280 px; no browser runs here, so only the rules are held.
+test("narrow screens: the calculator's heading wraps and a table number is not broken", () => {
+  const page = readFileSync(new URL("../src/calc/style.css", import.meta.url), "utf8");
+  assert.match(page, /header\{[^}]*flex-wrap:wrap/);
+  assert.match(page, /h1\{flex:none/);
+  assert.match(readFileSync(new URL("../public/style.css", import.meta.url), "utf8"), /\.md th, \.md td \{[^}]*overflow-wrap: normal/);
 });
