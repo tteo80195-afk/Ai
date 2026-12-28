@@ -26,13 +26,23 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
 
 - Pvz.: „su 15 kortų kas rečiau full house 4+3 ar flush 8“ → rečiau flush 8: 1,9904 % prieš
   2,3215 %. Po atsakymu visada parašyta, kaip užduotis suprasta („Supratau taip: …“).
+- Kortų ir kauliukų klausimus galima rašyti šnekamąja kalba: „kas sunkiau surinkti 8 vienos
+  spalvos ar keturias ir tris vienodas, turiu 15 kortų“, „su 3 kauliukais išmesti bent 15“
+  (skaičius, didesnis už sienelių skaičių, suprantamas kaip akių suma). „Vienos spalvos“ ir
+  „vienos rūšies“ reiškia flush, „keturios ir trys vienodos“ – full house 4+3.
 - Vietinis modelis, jei yra, tik paaiškina. Jo paaiškinimas nerodomas, jei jame yra skaičius,
   kurio nėra klausime ar skaičiuotuvo atsakyme.
 - Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
   formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
+- Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio, „flush 8 ir straight 10“,
+  „flush iš 7 kortų“ (7 kortų flush ar 7 kortos rankoje?), „su 2 kauliukais išmesti 6“ (suma ar
+  akis?), „turiu 4 širdis, kokia tikimybė…“ (sąlyginė tikimybė), „kiek kortų reikia…“.
 
 Ribos, kurias verta žinoti:
 
+- Atpažįstamos tik numatytos formuluotės – tai taisyklės, ne kalbos supratimas.
+- Žaidimų (pvz., švytenės) taisyklių skaičiuotuvas nežino: pavadinimą praleidžia ir apie tai
+  parašo.
 - Ar klausimas yra skaičiavimas, sprendžiama pagal taisykles. Neįprastai suformuluotas
   klausimas gali nukeliauti modeliui kaip paprastas. Skaičiuotuvo atsakymą atpažinsite iš
   užrašo „Skaičiuotuvas“.

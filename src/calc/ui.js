@@ -22,10 +22,16 @@ const busy = t => { $('busy').textContent = t || ''; $('stop').hidden = !t; $('r
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 
 const compute = async (text, keep) => {
-  if (job) job.stop(); if (tests) tests(); $('task').value = text; const my = job = ask({ solve: text }), t = setTimeout(() => job === my && busy('Skaičiuoju…'), 150);
+  if (job) job.stop(); if (tests) tests(); $('task').value = text;
+  const read = SK.normalise(text); // natūralios formuluotės; dviprasmė – priežastis neatsakyti
+  if (read.problem) { job = null; busy(''); $('out').replaceChildren(el('p', { className: 'err', textContent: read.problem })); return; }
+  const my = job = ask({ solve: read.text }), t = setTimeout(() => job === my && busy('Skaičiuoju…'), 150);
   try {
     const r = await my.p; if (job !== my) return;
-    const v = SK.review(text, r); // ko skaitytuvas nesuprato
+    r.input = text.trim();
+    const never = r.form ? r.targets.filter(x => !x.eq && x.n === 0n).map(x => `„${x.label.replace(/^Bent /, '')}“`) : [];
+    if (never.length) r.warn.push(`${never.join(', ')} su tiek kortų ir tokia kalade neįmanoma (0 %), todėl į „rečiausią“ viršuje neįskaičiuota.`);
+    const v = SK.review(read.text, r); // ko skaitytuvas nesuprato
     if (v.denied) throw new Error(`Neiginio („${v.denied}“) skaičiuoti nemoku, todėl atsakymo nerodau.`);
     if (v.unknown.length) r.warn.push(`Šių žodžių nesupratau: ${v.unknown.join(', ')}. Patikrink, ar atsakyta į tavo klausimą.`);
     if (v.numbers) r.warn.push(v.numbers);
@@ -42,7 +48,7 @@ const table = (head, rows, bars, cls) => el('div', { className: 'scroll' + (rows
 
 const show = r => {
   const box = el('div', { className: 'res' }), long = r.answer.length > 1200, a = el('p', { className: 'a' + (r.answer.length > 160 ? ' long' : r.answer.length > 45 ? ' mid' : ''), textContent: cut(r.answer) });
-  const ans = el('div', { className: 'ans' }, el('p', { className: 'q', textContent: [r.type, r.title].filter(Boolean).join(': ') }), a, long && el('button', { type: 'button', className: 'link', textContent: 'Rodyti visus skaitmenis', onclick: e => { const all = a.textContent !== r.answer; a.textContent = all ? r.answer : cut(r.answer); e.currentTarget.textContent = all ? 'Sutrumpinti' : 'Rodyti visus skaitmenis'; } }), r.sub && el('p', { className: 's', textContent: r.sub }), ...r.extra.map(x => el('p', { className: 'e', textContent: cut(x) })), ...r.warn.map(x => el('p', { className: 'warn', textContent: x })));
+  const ans = el('div', { className: 'ans' }, el('p', { className: 'q', textContent: [r.type, r.title].filter(Boolean).join(': ') }), a, long && el('button', { type: 'button', className: 'link', textContent: 'Rodyti visus skaitmenis', onclick: e => { const all = a.textContent !== r.answer; a.textContent = all ? r.answer : cut(r.answer); e.currentTarget.textContent = all ? 'Sutrumpinti' : 'Rodyti visus skaitmenis'; } }), r.sub && el('p', { className: 's', textContent: r.sub }), ...r.extra.map(x => el('p', { className: 'e', textContent: cut(x) })), ...r.warn.map(x => el('p', { className: 'warn', textContent: x })), r.form && el('p', { className: 'e', textContent: `Supratau taip: ${SK.cardsText(r.form)}.` }));
   box.append(ans);
   if (r.table) { let max = Math.max(...r.table.bars, 1e-9); box.append(el('div', {}, table(r.table.head, r.table.rows, r.table.bars.map(b => r.type === 'Kortos' ? b : b / max * 100)), r.notes.length ? el('ul', { className: 'notes' }, ...r.notes.map(n => el('li', { textContent: n }))) : null)); }
   if (r.form) box.append(cardForm(r.form));

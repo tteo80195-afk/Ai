@@ -42,11 +42,12 @@ export function isCalculation(text) {
   if (text.length > MAX_QUESTION_CHARS) return false;
   const s = plain(text).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1");
   if (WRITING.test(s) || PROGRAMMING.test(s)) return false;
-  const numbers = (s.match(/\d+(?:[.,]\d+)?|\b(?:du|dvi|trys|tris|keturi|penki|sesi|septyni|astuoni|devyni|desimt)[a-z]*/g) ?? []).length;
+  const numbers = (s.match(/\d+(?:[.,]\d+)?|\b(?:du|dvi|dviem|trys|tris|triju|trim|keturi|penki|sesi|septyni|astuoni|devyni|desimt)[a-z]*/g) ?? []).length;
   const probability = /tikimyb|\bsans(?:as|ai|u)\b|reciau|dazniau/.test(s);
-  const game = /flush|straight|streit|full\s*-?\s*(?:house|haus)|kalad|poker|dzoker|quads|trips|\bkort(?:a|os|u|as|om|omis)\b|kauliuk/.test(s);
+  const game = /flush|straight|streit|full\s*-?\s*(?:house|haus)|kalad|poker|dzoker|quads|trips|vienos (?:rusies|spalvos)|\bkort(?:a|os|u|as|om|omis)\b|kauliuk/.test(s);
 
   if (probability && (numbers || game)) return true;
+  if (game && /sunkiau|lengviau|ismesti|ismetus|iskris/.test(s)) return true;
   if (game && (numbers || (/\bkiek\b/.test(s) && /flush|straight|full/.test(s)))) return true;
   // Arrangements of listed letters or of a word's letters need no number.
   if (/kelini|permutac|derini|variacij|gretin/.test(s) && /zodz|raidz|\p{L}\s*,\s*\p{L}/u.test(s)) return true;

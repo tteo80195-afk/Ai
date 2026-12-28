@@ -111,6 +111,13 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 - [x] Pokalbyje be interneto skaičiavimą sprendžia skaičiuotuvas; ko nesupranta – pasako, o ne spėja
 - [~] Vietinis modelis tik paaiškina, paaiškinimas su kitais skaičiais nerodomas (patikrinta tik su Ollama pakaitalu)
 
+## 5e etapas. Natūralios lietuviškos formuluotės
+
+- [x] Kortų ir kauliukų klausimai šnekamąja kalba perrašomi į vienareikšmę formą (`src/calc/engine-phrasing.js`), atsakyme parodoma, kaip suprasta
+- [x] Neiginiai, dviprasmės ir sąlyginės tikimybės atmetami
+- [x] `test/phrasing.test.js`: skaičiai sutikrinti su pilnu visų rankų ir metimų perrinkimu, trys iš jų dar ir simuliacija
+- [ ] Išbandyta su tikrų naudotojų klausimais (kol kas tik su sugalvotais)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

@@ -9,13 +9,13 @@ const NUMBER_WORD = 'viena|vienas|vieno|vienos|du|dvi|dvieju|trys|tris|triju|(?:
 const COMMON = words(NUMBER_WORD + '|su|is|ir|ar|o|a|kas|kuri|kuris|kokia|koks|kokie|kokios|kiek|yra|bus|gausis|bent|tiksliai|lygiai|arba|po|nuo|iki|per|man|kad|tik|'
   + 'tikimyb[a-z]*|sans(?:as|ai|u|us)|procent[a-z]*|proc|reciau|dazniau|sunkiau|lengviau|geriau|geriausia|geriausiai|stipriau[a-z]*|stipresn[a-z]*|'
   + 'gaut(?:i|um|u)?|gausiu|gausime|surinkti|istraukti|traukiant|turiu|turi|turint|pasitaiko|skaiciuok[a-z]*|suskaiciuok[a-z]*|apskaiciuok[a-z]*|paskaiciuok[a-z]*|'
-  + 'kart(?:a|as|u|us|ai)?|mln|milijon[a-z]*|tukst[a-z]*|test[a-z]*|patikrin[a-z]*|simuliuo[a-z]*');
+  + 'butu|gaut[a-z]*|kart(?:a|as|u|us|ai)?|mln|milijon[a-z]*|tukst[a-z]*|test[a-z]*|patikrin[a-z]*|simuliuo[a-z]*');
 const BY_TYPE = {
   Kortos: words('kort[a-z]{0,4}|cards?|kalad[a-z]*|poker[a-z]*|flush[a-z]*|fl[aeo]s[a-z]*|straight[a-z]*|stre?it[a-z]*|full?|fullhouse|fullhaus|house[a-z]*|haus[a-z]*|'
     + 'por(?:a|os|as|u|omis)|pairs?|vienod[a-z]*|of|kind|trijul[a-z]*|trips|set(?:as|ai)?|quads?|kare|ketvert[a-z]*|tuz[a-z]*|karal[a-z]*|dam(?:a|os|as|u)|valet[a-z]*|'
     + 'sird[a-z]*|bugn[a-z]*|kryz[a-z]*|vyn(?:as|ai|u|us)|pik(?:as|ai|u|us)|(?:dz|j)oker[a-z]*|eil(?:e|es|iu|ese)|spalvot[a-z]*|spalvos|rusies|vienos|standartin[a-z]*|'
     + 'ranka|rankoje|zem[a-z]*|auksta[a-z]*|gali|buti|kombinacij[a-z]*'),
-  Kauliukai: words('kauliuk[a-z]*|d|met[a-z]*|ismet[a-z]*|iskris[a-z]*|iskrenta|sum[a-z]*|sien[a-z]*|pusi[a-z]*|ak(?:iu|is|u|utes|uciu)|vienet[a-z]*|dvejet[a-z]*|trejet[a-z]*|ketvert[a-z]*|'
+  Kauliukai: words('kauliuk[a-z]*|d|met[a-z]*|ismet[a-z]*|mes(?:ti|damas|dama|im)[a-z]*|ismes[a-z]*|iskris[a-z]*|iskrenta|sum[a-z]*|sien[a-z]*|pusi[a-z]*|ak(?:iu|is|ys|u|utes|uciu)|vienet[a-z]*|dvejet[a-z]*|trejet[a-z]*|ketvert[a-z]*|'
     + 'penket[a-z]*|seset[a-z]*|septynet[a-z]*|astuonet[a-z]*|devynet[a-z]*|vienod[a-z]*|visi|daugiau|maziau|daugiausia|maziausiai|nedaugiau|nemaziau|didesn[a-z]*|mazesn[a-z]*|virs|lygi|lygu|ne|nei|ne?vieno|kaip|uz'),
 };
 BY_TYPE.Monetos = BY_TYPE.Bandymai = words('monet[a-z]*|herb[a-z]*|bandym[a-z]*|sekm[a-z]*|suvi[a-z]*|zaidim[a-z]*|met[a-z]*|ismet[a-z]*|iskris[a-z]*|iskrenta|daugiau|maziau|daugiausia|maziausiai|nedaugiau|nemaziau|virs|ne|nei|kaip|uz');

@@ -31,7 +31,16 @@ const table = (head, rows) =>
 const cut = (value) => (value.length > MAX_ANSWER_CHARS ? `${value.slice(0, 600)} … ${value.slice(-60)} (visus skaitmenis rodo skaičiuotuvo puslapis)` : value);
 const bold = (value) => cut(value).split("\n").map((line) => `**${line}**`).join("\n");
 
-function cards(SK, question, result) {
+// What the words in the result stand for, so that a wrong reading is noticed.
+function meaning(target) {
+  if (target.kind === "full") return `full house ${target.a}+${target.b} – ${target.a} vienodos ir ${target.b} vienodos (skirtingų rangų)`;
+  if (target.kind === "flush") return `flush ${target.k} – ${target.k} vienos rūšies kortos`;
+  if (target.kind === "straight") return `straight ${target.k} – ${target.k} iš eilės`;
+  if (target.kind === "sf") return `straight flush ${target.k} – ${target.k} vienos rūšies iš eilės`;
+  return null;
+}
+
+function cards(SK, question, result, { game }) {
   const q = SK.strip(question);
   const [, ...columns] = result.table.head;
   const rows = result.table.rows;
@@ -43,7 +52,10 @@ function cards(SK, question, result) {
   const out = [];
 
   if (rare || often) {
-    if (result.form.targets.length < 2 || targets.length !== result.form.targets.length) {
+    if (result.form.targets.length < 2) {
+      return { reason: `Palyginimui reikia dviejų kombinacijų, o supratau tik vieną: ${SK.targetLabel(result.form.targets[0])}. Jei lyginate, pvz., 3 ir 4 vienodas, rašykite „3 ar 4 vienodos“.` };
+    }
+    if (targets.length !== result.form.targets.length) {
       return { reason: "Palyginimui reikia bent dviejų kombinacijų, kurias abi moku skaičiuoti vienodai (full house „tiksliai“ neskaičiuoju)." };
     }
     const sorted = [...targets].sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
@@ -51,7 +63,7 @@ function cards(SK, question, result) {
     const [first, ...rest] = sorted;
     const name = (target) => target.label.replace(/^(Bent|Tiksliai) /, "");
     if (rest.every((other) => other.n === first.n)) out.push(`**Vienodai dažnai: ${chance(first)}** (${sorted.map(name).join(", ")}).`);
-    else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${name(first)}: ${chance(first)}** (${rest.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
+    else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${name(first)}: ${chance(first)}${first.n === 0n ? " (neįmanoma)" : ""}** (${rest.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
   } else if (rows.length === 1) {
     const [label, atLeast, oneIn, exactly] = rows[0];
     out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (vidutiniškai 1 kartą iš ${oneIn}).`);
@@ -60,12 +72,17 @@ function cards(SK, question, result) {
   }
   out.push(table(["Kombinacija", ...columns], rows));
   out.push(`Supratau taip: ${SK.cardsText(result.form)}.`);
+  const meanings = result.form.targets.map(meaning).filter(Boolean);
+  if (meanings.length) out.push(`${meanings.join("; ")}.`);
+  const never = result.targets.filter((target) => !target.eq && target.n === 0n).map((target) => `„${target.label.replace(/^Bent /, "")}“`);
+  if (never.length) out.push(`${never.join(", ")} su tiek kortų ir tokia kalade neįmanoma. Jei žaidžiate su džokeriais ar keliomis kaladėmis, parašykite, pvz., „2 džokeriai“.`);
+  if (game) out.push("Žaidimo pavadinimo taisyklių nežinau – skaičiuoju tik pagal tai, kas parašyta aukščiau.");
   out.push(result.notes[0]);
   return { text: out.join("\n\n") };
 }
 
-function format(SK, question, result) {
-  if (result.type === "Kortos") return cards(SK, question, result);
+function format(SK, question, result, read) {
+  if (result.type === "Kortos") return cards(SK, question, result, read);
   const out = [bold(result.answer)];
   if (result.sub) out.push(result.sub);
   if (result.table && result.table.rows.length > 1) {
@@ -74,15 +91,19 @@ function format(SK, question, result) {
   }
   if (result.type === "Procentai") out.push(result.steps[0].l.join("\n"));
   for (const line of result.extra) out.push(cut(line));
-  const understood = [result.type, result.title].filter(Boolean).join(": ");
+  // For chances, the event asked about is part of how the question was read.
+  const event = result.targets?.length <= 3 ? `; ${result.targets.map((target) => target.label.toLowerCase()).join(", ")}` : "";
+  const understood = [result.type, result.title].filter(Boolean).join(": ") + event;
   out.push(`Supratau taip: ${understood.includes("`") ? understood : `\`${cut(understood)}\``}`);
   return { text: out.join("\n\n") };
 }
 
 // Resolves a question to { understood: true, text } or { understood: false, reason }.
 export function answerQuestion(SK, text) {
-  const question = cleanQuestion(text);
   const no = (reason) => ({ understood: false, reason });
+  const read = SK.normalise(cleanQuestion(text));
+  if (read.problem) return no(read.problem);
+  const question = read.text;
   let result;
   try {
     result = SK.solve(question);
@@ -96,7 +117,7 @@ export function answerQuestion(SK, text) {
   if (unknown.length) return no(`Nesupratau: ${unknown.slice(0, 5).map((word) => `„${word}“`).join(", ")}.`);
   if (numbers) return no(numbers);
   if (result.warn.length) return no(result.warn.map(reasonFor).join(" "));
-  const formatted = format(SK, question, result);
+  const formatted = format(SK, question, result, read);
   return formatted.reason ? no(formatted.reason) : { understood: true, text: formatted.text };
 }
 
