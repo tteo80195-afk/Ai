@@ -142,10 +142,26 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 
 ## 5i etapas. Instrukcija išbandymui
 
-- [x] `docs/PIRMAS-PALEIDIMAS.md` perrašytas: `claude/dbd` ZIP, versija be interneto, 8 klausimai su atsakymais, penki režimai
+- [x] `docs/PIRMAS-PALEIDIMAS.md` perrašytas: `claude/dbd` (po peržiūros – `claude/perziura`) ZIP, versija be interneto, 8 klausimai su atsakymais, penki režimai
 - [x] `test/guide.test.js` užduoda instrukcijos klausimus programai ir sutikrina režimus, žaidimus, failus ir mygtukus
 - [ ] Žmogus dar neperėjo šios instrukcijos namų Windows kompiuteryje
 - [ ] Suliejus į `main`, instrukcijoje ir teste pakeisti atsisiuntimo nuorodą
+
+## 5j etapas. Peržiūra prieš suliejimą
+
+Visus pakeitimus nuo `main` iki `claude/instrukcija` peržiūrėjo aštuoni atskiri agentai, nematę,
+kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas su testu.
+
+- [x] Tyliai neteisingi atsakymai: kortos, kauliukai, monetos, procentai, dideli ir labai maži skaičiai
+- [x] Klausimai, nuo kurių skaičiuotuvas užstrigdavo ar imdavo daug atminties
+- [x] Puslapio saugumas ir vietinio modelio paaiškinimo patikra
+- [x] Pokalbis be interneto nebeperima paprastų žinučių
+- [x] Testai tam, ką buvo galima sugadinti nepastebėtai; puslapio skriptas dabar vykdomas testuose
+- [ ] Smulkūs žingsnių tekstai: „per daug dėmenų“ kartais nurodo netikrą priežastį; džokeriais
+      dengiamos eilutės neturi rezultato; paaiškinimas maždaug padvigubina skaičiavimo laiką
+- [ ] `(1+1/10^6)^(10^6)` atmetamas kaip per didelis; „1.500“ skaitoma kaip dešimtainis skaičius
+- [ ] Skaičiuotuvo puslapis neturi laiko ribos (yra mygtukas „Stabdyti“)
+- [ ] Neišbandyta: su tikra Ollama (ir jos konteksto dydis), senose naršyklėse, telefone
 
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 

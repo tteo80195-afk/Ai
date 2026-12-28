@@ -45,7 +45,8 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
   - „Tiksliai tiek“ lentelės stulpelio žingsniai rodomi tik tada, kai klausiate „tiksliai“.
 - Vietinis modelis, jei yra, tik paaiškina; žingsnių jis negauna ir jų nekeičia. Jo paaiškinimas
   nerodomas, jei jame yra skaičius, kurio nėra klausime ar skaičiuotuvo atsakyme, arba savas
-  skaičiavimas (formulė, lygybės ženklas).
+  skaičiavimas (formulė, lygybės ženklas). Ankstesnių atsakymų žingsniai modeliui taip pat
+  neperduodami.
 - **Skaičiai su tarpais.** Tarpas gali skirti tūkstančius arba du skaičius, todėl:
   - kur gali būti keli skaičiai (dbd, mbk, max, min, log, round, kortos, kauliukai,
     deriniai), dviprasmis tarpas („dbd 48 180“, „flush 8 100“) neatspėjamas, o perklausiama;
@@ -55,10 +56,17 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
     atsakyme tai parašoma.
 - Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
   formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
+- **Išimtis: žinutė, kuri tik atrodė kaip skaičiavimas** (pvz., „Kokia kortų kaladė geriausia
+  2 žaidėjams?“). Jei yra vietinis modelis, ji perduodama jam, o po atsakymu parašoma, kad
+  skaičių niekas netikrino. Jei po skaičiuotuvo atsakymo tęsiate pokalbį ir modelis atsako su
+  skaičiais, po juo taip pat parašoma, kad skaičiuotuvas jų netikrino.
 - Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio ir „flush 8 ir straight 10“
   be „kartu“ (tada pasiūloma, kaip perklausti),
   „flush iš 7 kortų“ (7 kortų flush ar 7 kortos rankoje?), „su 2 kauliukais išmesti 6“ (suma ar
   akis?), „turiu 4 širdis, kokia tikimybė…“ (sąlyginė tikimybė), „kiek kortų reikia…“.
+- Taip pat atmetama: pakartojimai („gauti porą per 10 kartų“), džokeriai be skaičiaus („su
+  džokeriais“), neiginiai („ne vienas“, „nei herbo“), „iš 121 eur atimti 21 % PVM“ (kaina be
+  PVM ar 21 % mažesnė suma?).
 
 Ribos, kurias verta žinoti:
 

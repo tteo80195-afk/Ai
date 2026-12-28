@@ -7,18 +7,16 @@ nekainuoja. Versija su trimis debesies modeliais aprašyta 6 skyriuje.
 
 ## 1. Atsisiųskite
 
-Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/dbd** (atskiroje
+Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/perziura** (atskiroje
 projekto versijoje). Žalias mygtukas **Code** pagrindiniame GitHub puslapyje atsiunčia senesnę
 versiją be skaičiuotuvo, todėl naudokite šią nuorodą:
 
-1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/dbd.zip>.
-   Atsisiųs failas **Ai-claude-dbd.zip**.
+1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/perziura.zip>.
+   Atsisiųs failas **Ai-claude-perziura.zip**.
 2. Aplanke „Atsisiuntimai“ spustelėkite jį dešiniuoju pelės mygtuku ir pasirinkite
    **Extract All…** („Išskleisti viską“). Iš neišskleisto ZIP programa neveiks.
-3. Atidarykite išskleistą aplanką **Ai-claude-dbd**. Jei jame yra dar vienas toks pat aplankas,
+3. Atidarykite išskleistą aplanką **Ai-claude-perziura**. Jei jame yra dar vienas toks pat aplankas,
    atidarykite ir jį – reikia to, kuriame matyti failas `paleisti-be-interneto`.
-
-Atsisiųstame aplanke yra sena šios instrukcijos kopija. Skaitykite šią, GitHub puslapyje.
 
 ## 2. Paleiskite
 
@@ -41,7 +39,7 @@ nėra vietinio modelio. Viršuje spauskite **Į pokalbį**.
 **Skaičiuotuvas.** Pokalbyje parašykite skaičiavimo klausimą ir spauskite Enter. Atsakymą rasite
 po užrašu „Skaičiuotuvas“. Jis skaičiuoja kortų, kauliukų, loterijos ir bandymų tikimybes,
 variantus, didelius skaičius, lygtis ir procentus. Kai klausimo nesupranta, tai pasako, o ne spėja.
-Yra ir atskiras skaičiuotuvo puslapis – nuoroda **Skaičiuotuvas** pokalbio viršuje.
+Yra ir atskiras skaičiuotuvo puslapis – nuoroda **Skaičiuotuvas** meniu ☰ (viršuje kairėje).
 
 **Žaidimų dirbtuvė.** Penki žaidimai: Žodžių aiškinimas, Atminties kortos, Dvidešimt vienas,
 Ruletė, Vaisių automatas. Pasirinkite žaidimą, pakeiskite nustatymus ir spauskite

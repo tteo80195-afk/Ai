@@ -104,12 +104,12 @@ test("the games, files, buttons and links the guide names are there", () => {
     assert.ok(existsSync(`${ROOT}${file}`), file);
   }
   // The download must name one branch, and the same one everywhere.
-  assert.ok(GUIDE.includes("https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/dbd.zip"));
-  assert.ok(GUIDE.includes("Ai-claude-dbd.zip"));
+  assert.ok(GUIDE.includes("https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/perziura.zip"));
+  assert.ok(GUIDE.includes("Ai-claude-perziura.zip"));
 
   const pages = {
     "Į pokalbį": ["public/zaidimai.html", "public/nustatymai.html"],
-    "Skaičiuotuvas": ["public/app.js"],
+    "Skaičiuotuvas": ["public/index.html", "public/app.js"],
     "Atsisiųsti žaidimą": ["public/zaidimai.html"],
     "Tikrinti": ["public/setup.js", "public/nustatymai.html"],
     "Išsami patikra": ["public/setup.js"],
