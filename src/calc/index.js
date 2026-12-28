@@ -50,7 +50,7 @@ export function isCalculation(text) {
   if (game && /sunkiau|lengviau|ismesti|ismetus|iskris/.test(s)) return true;
   if (game && (numbers || (/\bkiek\b/.test(s) && /flush|straight|full/.test(s)))) return true;
   // Arrangements of listed letters or of a word's letters need no number.
-  if (/kelini|permutac|derini|variacij|gretin/.test(s) && /zodz|raidz|\p{L}\s*,\s*\p{L}/u.test(s)) return true;
+  if (/kelini|perstat|permutac|derini|variacij|gretin/.test(s) && /zodz|raidz|\p{L}\s*,\s*\p{L}/u.test(s)) return true;
   if (!numbers) return false;
 
   // A bare expression or equation.
@@ -60,7 +60,10 @@ export function isCalculation(text) {
   if (/\d\s*[+*×÷^]\s*[\d(√]|\d\s+[-−/:]\s+\d|\d\s*=|=\s*\d|√\s*[(\d-]|\d!(?![a-z])|\b(?:sqrt|cbrt|sin|cos|tan|ln|log|fib|dbd|mbk|c)\s*\(\s*-?\d/.test(s)) return true;
   if (/apskaic|suskaic|paskaic|skaiciuok\b|isspresk|spresk/.test(s)) return true;
   if (/plius|minus|padaugin|padalin|padalyt|dalinti is|kvadratu|kubu\b|faktorial|saknis/.test(s) && (numbers > 1 || /\bkiek\b|faktorial|saknis/.test(s))) return true;
-  if (/derini|variacij|gretin|kelini|permutac|pirmin|skaidyk|kombinacij|lygt|loterij|herb/.test(s)) return true;
+  if (/derini|variacij|gretin|kelini|perstat|permutac|pirmin|skaidyk|dalikli|kombinacij|lygt|loterij|herb/.test(s)) return true;
+  // Functions written as words: „dbd 48 ir 180“, „max 4 6“, „apvalink 3,7“.
+  if (/\b(?:dbd|mbk|gcd|lcm)\b|bendr[a-z]* (?:dalikl|kartotin)/.test(s)) return true;
+  if (/^\s*(?:(?:kiek (?:yra|bus|gausis))\s+)?(?:max|min|log|lg|round|apvalink|fib|sqrt)\s*[(\d-]/.test(s)) return true;
   if (/%|procent/.test(s) && /\bkiek\b|nuo\s*\d|pakit|nuolaid|palukan|padidin|sumazin|pvm|pride[dk]|atim/.test(s)) return true;
   // A word problem: how much, two numbers, and a word that joins them.
   return numbers > 1 && /\bkiek\b/.test(s) && /liko|lieka|liks|is viso|kartu|\bpo\b|\bper\b|kiek (?:bus|gausis|gaus|uztruk|reik)|uztruks/.test(s);

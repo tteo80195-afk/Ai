@@ -137,6 +137,7 @@ export function answerQuestion(SK, text) {
   }
   const formatted = format(SK, question, result, read);
   if (formatted.reason) return no(formatted.reason);
+  if (read.note) formatted.text += `\n\n${read.note}`;
   // `summary` is the answer alone: what a model may be shown and asked about.
   const steps = explain(SK, solved, { op: read.op, exact: /tiksliai|lygiai/.test(SK.strip(question)) });
   return { understood: true, text: `${formatted.text}\n\n${steps}`, summary: formatted.text };

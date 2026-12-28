@@ -46,6 +46,13 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
 - Vietinis modelis, jei yra, tik paaiškina; žingsnių jis negauna ir jų nekeičia. Jo paaiškinimas
   nerodomas, jei jame yra skaičius, kurio nėra klausime ar skaičiuotuvo atsakyme, arba savas
   skaičiavimas (formulė, lygybės ženklas).
+- **Skaičiai su tarpais.** Tarpas gali skirti tūkstančius arba du skaičius, todėl:
+  - kur gali būti keli skaičiai (dbd, mbk, max, min, log, round, kortos, kauliukai,
+    deriniai), dviprasmis tarpas („dbd 48 180“, „flush 8 100“) neatspėjamas, o perklausiama;
+    aiškiai parašyta suprantama: „dbd 48 ir 180“ → 12, „mbk 4 6“ → 12;
+  - kur vietos yra tik vienam skaičiui (reiškiniai, lygtys, procentai, pirminiai), tai
+    tūkstančiai: „1 000 + 2 000“ → 3 000. Jei galima buvo suprasti ir kitaip („48 180 + 1“),
+    atsakyme tai parašoma.
 - Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
   formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
 - Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio ir „flush 8 ir straight 10“

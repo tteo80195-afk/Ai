@@ -166,7 +166,11 @@ const dice = input => {
 };
 
 const normalise = input => {
-  const s = SK.strip(input.normalize('NFC').replace(/kartų/giu, 'kartus')), same = { text: input, game: false, problem: null };
+  // pirma skaičiai: ar tarpai tarp jų perskaitomi vienareikšmiškai
+  const numbers = SK.readNumbers(input);
+  if (numbers.problem) return { text: input, game: false, problem: numbers.problem };
+  const text = numbers.text || input, note = numbers.note;
+  const s = SK.strip(text.normalize('NFC').replace(/kartų/giu, 'kartus')), same = { text, game: false, problem: null, note };
   if (/derin|variacij|variscij|gretin|kelin|perstat|permutac|loterij|monet/.test(s)) return same;
   if (/kauliuk/.test(s)) return dice(s);
   return /kort|flush|fl[aeo]s|full|straight|stre?it|poker|quads|trips|vienos (?:rusies|spalvos)|vienod/.test(s) ? cards(s) : same;

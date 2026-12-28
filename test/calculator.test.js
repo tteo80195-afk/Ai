@@ -137,6 +137,14 @@ test("offline chat: an explanation with other numbers is not shown", async (t) =
   assert.match(text, /paaiškinimas neparodytas/);
 });
 
+test("offline chat: numbers that could be read two ways are asked about, not sent to the model", async (t) => {
+  const model = await startModel(t, "Atsakymas yra 7.");
+  const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });
+  const { text } = await ask(url, "dbd 48 180");
+  assert.match(text, /„dbd 48 ir 180“/);
+  assert.equal(model.requests.length, 0);
+});
+
 test("offline chat: a calculation not understood never reaches the model", async (t) => {
   const model = await startModel(t, "Atsakymas yra 7.");
   const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });

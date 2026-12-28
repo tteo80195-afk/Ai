@@ -29,6 +29,7 @@ const compute = async (text, keep) => {
   try {
     const r = await my.p; if (job !== my) return;
     r.input = text.trim();
+    if (read.note) r.warn.push(read.note);
     const never = r.form ? r.targets.filter(x => !x.eq && x.n === 0n).map(x => `„${x.label.replace(/^Bent /, '')}“`) : [];
     if (never.length) r.warn.push(`${never.join(', ')} su tiek kortų ir tokia kalade neįmanoma (0 %), todėl į „rečiausią“ viršuje neįskaičiuota.`);
     const v = SK.review(read.text, r); // ko skaitytuvas nesuprato
