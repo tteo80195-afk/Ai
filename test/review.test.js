@@ -163,3 +163,34 @@ test("trials, named cards, words and primes are read as asked or refused", () =>
     "2026-12-24 - 2026-12-01", "Kiek bus 1:30 + 2:45?",
   ]);
 });
+
+test("the maths behind the words is not guessed either", () => {
+  answers([
+    ["5 raidžių perstatymai", "120"],
+    ["8 žodžių perstatymai", "40 320"],
+    ["perstatymai: a, a, b, b", "6"],
+    ["kėliniai iš A, A, B", "3"],
+    ["pirminiai dauginamieji 360", "360 = 2³ · 3² · 5"],
+    ["ar 97 pirminis skaičius", "97 yra pirminis"],
+    ["kiek procentų padidėjo nuo 80 iki 100", "+25 %"],
+    ["palūkanos 1000 eurų 5% 2 metai", "1 102,50"],
+    ["sin(30 laipsnių)", "≈ 0,5"],
+    ["floor(√2*10)", "14"],
+  ]);
+  assert.match(reply("e^100 + 1").first, /^≈ 2,688117141816/);
+  // „5 herbai“ without „bent“ or „tiksliai“ is answered one way and shows the other
+  assert.match(reply("kokia tikimybė kad iš 10 metimų monetos 5 herbai").text, /„tiksliai 5“: 24,609/);
+  assert.match(reply("3 kauliukai, 2 šešetai").text, /„tiksliai 2“/);
+  refuses([
+    // numbers and words that were read as something else
+    "kėliniai dvidešimt du", "dvidešimt viena moneta, bent herbas", "kiek yra šimtas plius du", "0,(3)", "max(2,5)", "min(0,5)", "1.000 + 2", "12,5% nuo 1.000",
+    "2,5 kauliukai suma 7", "deriniai iš 10,5 po 3", "3 kauliukai suma -5", "kėliniai -5", "10 monetų, bent 2,5 herbo", "1 kauliukas, šešetas arba daugiau",
+    "15% nuo 1/3", "kėliniai iš A, B, C, D po 2", "kėliniai žodžio MAMA raidžių po 2", "kiek eurų padidėjo kaina nuo 80 iki 100?", "palūkanos -1000 eurų 5% 2 metai",
+    "koks yra 100 pirminis skaičius?", "pirminis skaičius po 100", "10 pirminių skaičių",
+    // results 60 digits cannot stand behind
+    "floor(sqrt(5)^2)", "floor(log(8)/log(2))", "ceil(100*sin(30°))", "√5*√5 mod 5", "10^60+√2=10^60", "x + √2 + 10^60 = 10^60",
+    "x^2 - 10^26x + 1 = 0", "√2+10^60-10^60", "sin(10^-100)/10^-100", "ln(1+10^-100)",
+    // a composite that passes every Miller–Rabin base in use
+    "ar 3317044064679887385961981 pirminis",
+  ]);
+});

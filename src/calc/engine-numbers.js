@@ -49,7 +49,7 @@ const readList = (name, text) => {
 
 // name( … ): skliaustų viduje skiria kabliataškis, „ir“ arba kablelis su tarpu.
 const inside = (name, body) => {
-  if (!many(name) && /^\s*-?\d+,\d+\s*$/.test(body)) return { problem: `„${name}(${body.trim()})“ dviprasmiška: ${body.trim().replace(',', ' ir ')} – du skaičiai ar vienas su kableliu? Rašykite „${name}(${body.trim().replace(',', '.')})“ arba „${name}(${body.trim().replace(',', '; ')})“.` };
+  if ((!many(name) || /^(?:max|min)$/.test(name)) && /^\s*-?\d+,\d+\s*$/.test(body)) return { problem: `„${name}(${body.trim()})“ dviprasmiška: ${body.trim().replace(',', ' ir ')} – du skaičiai ar vienas su kableliu? Rašykite „${name}(${body.trim().replace(',', '.')})“ arba „${name}(${body.trim().replace(',', '; ')})“.` };
   let text = body;
   if (/\d\s*,\s+-?\d|\d\s+,\s*-?\d|\d\s+ir\s+-?\d/.test(text)) text = text.replace(/\s*,\s+|\s+,\s*|\s+ir\s+/g, '; ');
   for (const r of runs(text).reverse()) {

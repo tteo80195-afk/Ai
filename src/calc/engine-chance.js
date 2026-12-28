@@ -147,6 +147,8 @@ const chance = (o, list, T) => { // list: {label, n}
     table: { head: [o.col || 'Įvykis', 'Tikimybė', '1 iš', 'Palankių variantų'], rows: list.map(x => [x.label, pct(x.n, T), oneIn(x.n, T), fmtInt(x.n).length > 40 ? SK.short(fmtInt(x.n)) : fmtInt(x.n)]), bars: list.map(x => R.num(rat(x.n * 100n, T))) },
     targets: list.map(x => ({ label: x.label, n: x.n, d: T })) };
 };
+// „5 herbai“ be „bent“ ar „tiksliai“: atsakyta „bent“, tad parodoma ir kita reikšmė
+const alsoExactly = (r, q, n, T) => q.assumed ? { ...r, extra: [...(r.extra || []), `Skaičiavau „bent ${q.k}“. Jei klausėte „tiksliai ${q.k}“: ${pct(n, T)}.`] } : r;
 const CMP = { ge: ['bent', (a, b) => a >= b], le: ['ne daugiau kaip', (a, b) => a <= b], eq: ['tiksliai', (a, b) => a === b] };
 const diceResult = q => { // {n, s, mode: sum|face|same|dist, cmp, k, face}
   const { n, s } = q; if (n < 1 || n > 100 || s < 2 || s > 100) fail('Kauliukų gali būti 1–100, sienelių 2–100.');
@@ -167,12 +169,12 @@ const diceResult = q => { // {n, s, mode: sum|face|same|dist, cmp, k, face}
     if (q.face > s || q.face < 1) fail(`Kauliukas su ${s} sienelėm neturi akučių skaičiaus ${q.face}.`);
     const rows = []; let c = 0n; for (let j = 0; j <= n; j++) if (CMP[q.cmp][1](j, q.k)) { const v = binom(n, j) * BigInt(s - 1) ** BigInt(n - j); c += v; rows.push([`tiksliai ${j}`, `C(${n}; ${j}) · ${s - 1}${SK.sup(n - j)}`, fmtInt(v)]); }
     steps.push({ h: 'Palankūs variantai', l: [], rows, end: `Iš viso ${fmtInt(c)} iš ${fmtInt(T)} = ${pct(c, T)}` });
-    return { ...chance(o, [{ label: `Skaičius ${q.face} iškrenta ${CMP[q.cmp][0]} ${q.k} k.`, n: c }], T), sim: { kind: 'dice', q } };
+    return { ...alsoExactly(chance(o, [{ label: `Skaičius ${q.face} iškrenta ${CMP[q.cmp][0]} ${q.k} k.`, n: c }], T), q, q.k <= n ? binom(n, q.k) * BigInt(s - 1) ** BigInt(n - q.k) : 0n, T), sim: { kind: 'dice', q } };
   }
   const below = k => { let P = [1n]; for (let i = 0; i < s; i++) { const Q = new Array(n + 1).fill(0n); P.forEach((a, x) => { for (let j = 0; j < k && x + j <= n; j++) Q[x + j] += a * binom(n - x, j); }); P = Q; } return P[n] || 0n; };
   const bad = below(q.k), c = q.cmp === 'eq' ? below(q.k + 1) - bad : T - bad;
   steps.push({ h: 'Palankūs variantai', l: [`Variantų, kur nė vienas skaičius nepasikartoja ${q.k} kartų: ${fmtInt(bad)}`, `Palankių: ${fmtInt(c)}`] });
-  return { ...chance(o, [{ label: `${CMP[q.cmp === 'eq' ? 'eq' : 'ge'][0]} ${q.k} vienodi`, n: c }], T), sim: { kind: 'dice', q: { ...q, cmp: q.cmp === 'eq' ? 'eq' : 'ge' } } };
+  return { ...alsoExactly(chance(o, [{ label: `${CMP[q.cmp === 'eq' ? 'eq' : 'ge'][0]} ${q.k} vienodi`, n: c }], T), q, below(q.k + 1) - bad, T), sim: { kind: 'dice', q: { ...q, cmp: q.cmp === 'eq' ? 'eq' : 'ge' } } };
 };
 const lottoResult = q => { // {n, k, n2, k2}
   const { n, k, n2 = 0, k2 = 0 } = q; if (k > n || k < 1 || k2 > n2 || n > 1000 || n2 > 1000 || k > 40 || k2 > 40) fail('Tokios loterijos nesuprantu: turi būti „kiek iš kiek“, pvz. 6 iš 48.');
@@ -189,7 +191,8 @@ const trialsResult = q => { // {n, p: trupmena, cmp, k, what}
   for (let j = 0; j <= n; j++) if (CMP[q.cmp][1](j, k)) { const v = binom(n, j) * a ** BigInt(j) * b ** BigInt(n - j); c += v; if (rows.length < 200) rows.push([`tiksliai ${j}`, `C(${n}; ${j}) · ${SK.fmtR(p)}^${j} · ${SK.fmtR(rat(b, p.d))}^${n - j}`, pct(v, T)]); }
   const r = chance({ type: q.what === 'herbai' ? 'Monetos' : 'Bandymai', title: `${n} band., sėkmės tikimybė ${pct(p.n, p.d)}`, notes: ['Bandymai nepriklauso vienas nuo kito.'], steps: [{ h: 'Bernulio formulė', l: ['P(tiksliai j) = C(n; j) · p^j · (1 − p)^(n − j)'], rows, end: `Suma: ${pct(c, T)}` }] }, [{ label: `${CMP[q.cmp][0]} ${k} ${q.what || 'sėkm.'}`, n: c }], T);
   if (SK.digitsOf(T) > 40) { r.table.head = r.table.head.slice(0, 3); r.table.rows = r.table.rows.map(x => x.slice(0, 3)); }
-  return { ...r, frac: p, sim: { kind: 'trials', q: { n, k, cmp: q.cmp, p: R.num(p) } } };
+  const same = k <= n ? binom(n, k) * a ** BigInt(k) * b ** BigInt(n - k) : 0n;
+  return { ...alsoExactly(r, q, same, T), frac: p, sim: { kind: 'trials', q: { n, k, cmp: q.cmp, p: R.num(p) } } };
 };
 
 // ---------- atsitiktinis testas ----------

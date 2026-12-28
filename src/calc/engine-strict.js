@@ -24,7 +24,7 @@ BY_TYPE.Variantai = words('derin[a-z]*|variacij[a-z]*|variscij[a-z]*|gretin[a-z]
   + 'zodz[a-z]*|raidz[a-z]*|element[a-z]*|objekt[a-z]*|zmon[a-z]*|zmog[a-z]*|komand[a-z]*|poru|rinkti|isrinkti|budu|budai|galima|skirting[a-z]*');
 BY_TYPE.Procentai = words('pakit[a-z]*|pokyt[a-z]*|skirtum[a-z]*|padidej[a-z]*|sumazej[a-z]*|pasikeit[a-z]*|isaug[a-z]*|nukrit[a-z]*|padidin[a-z]*|sumazin[a-z]*|pakel[a-z]*|pabrang[a-z]*|atpig[a-z]*|'
   + 'nuolaid[a-z]*|palukan[a-z]*|prided[a-z]*|pridek|prideti|atim[a-z]*|plius|minus|pvm|sudaro|met(?:ai|u|us|ams|ais)|m|eur[a-z]*|ct|suma|sumos|kain[a-z]*');
-BY_TYPE.Pirminiai = words('pirmin[a-z]*|skaidy[a-z]*|isskaid[a-z]*|daugikli[a-z]*|dalikli[a-z]*|dauginamai[a-z]*|skaici[a-z]*');
+BY_TYPE.Pirminiai = words('pirmin[a-z]*|skaidy[a-z]*|isskaid[a-z]*|daugikli[a-z]*|dalikli[a-z]*|dauginam[a-z]*|skaici[a-z]*|turi');
 
 const NONE = /\bn[ei]i? (?=(?:vien|karto))/g;
 // Žodžiai pažįstami, bet skaitytuvas juos supranta ne taip, kaip parašyta.

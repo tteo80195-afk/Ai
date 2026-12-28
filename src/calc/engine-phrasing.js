@@ -169,6 +169,8 @@ const normalise = input => {
   // pirma skaičiai: ar tarpai tarp jų perskaitomi vienareikšmiškai
   const numbers = SK.readNumbers(input);
   if (numbers.problem) return { text: input, game: false, problem: numbers.problem };
+  // „dvidešimt du“ būtų perskaityta kaip du skaičiai, o „du tūkstančiai“ – kaip du
+  if (/\b(?:dvidesimt|trisdesimt)\s+(?:vien|du\b|dvi|try|tri|ketur|penk|ses|septyn|astuon|devyn)|\b(?:simt[a-z]*|tukstanc[a-z]+)\b/.test(SK.strip(input)) && !/\d\s*tukst/.test(SK.strip(input))) return { text: input, game: false, problem: 'Sudėtinius skaičius rašykite skaitmenimis, pvz., „22“ arba „2000“.' };
   const text = numbers.text || input, note = numbers.note;
   const s = SK.strip(text.normalize('NFC').replace(/kartų/giu, 'kartus')), same = { text, game: false, problem: null, note };
   if (/derin|variacij|variscij|gretin|kelin|perstat|permutac|loterij|monet/.test(s)) return same;

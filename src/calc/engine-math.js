@@ -113,9 +113,17 @@ const snap = (r, a, b) => { // apytikslis likutis, kuris tėra apvalinimo triuk�
   const m = R.cmp(R.abs(a), R.abs(b)) > 0 ? R.abs(a) : R.abs(b);
   return r.n !== 0n && R.cmp(R.mul(R.abs(r), rat(p10(50))), m) < 0 ? R0 : r;
 };
+// Apytikslė reikšmė laiko 60 skaitmenų. Kai mažas dėmuo dingsta šalia milžiniško, tolesnė
+// atimtis ar lygybė būtų melas („10^60 + √2 = 10^60“), todėl geriau neskaičiuoti.
+const TINY = rat(1n, p10(30)), HUGE = rat(p10(30)), LOST = rat(p10(45)); // lieka bent 15 mažojo dėmens skaitmenų
+const absorbed = (a, b) => {
+  const [small, big] = R.cmp(R.abs(a), R.abs(b)) < 0 ? [R.abs(a), R.abs(b)] : [R.abs(b), R.abs(a)];
+  return R.cmp(big, HUGE) > 0 && R.cmp(small, TINY) > 0 && R.cmp(R.mul(small, LOST), big) < 0;
+};
 const C = {
   add: (p, q) => {
     const x = p.x || q.x; let a = R.add(p.a, q.a), b = R.add(p.b, q.b);
+    if (x && (absorbed(p.a, q.a) || absorbed(p.b, q.b))) fail('Skaičiai per daug skiriasi dydžiu: apytiksliam skaičiavimui neužtenka tikslumo, todėl rezultato nerodau.');
     if (x) { a = snap(a, p.a, q.a); b = snap(b, p.b, q.b); }
     return cx(a, b, x);
   },
@@ -161,6 +169,7 @@ const C = {
   },
   ln: z => {
     if (isZero(z)) fail('Nulio logaritmas neapibrėžtas.');
+    if (isReal(z) && z.a.n > 0n) { const d = R.sub(z.a, R1); if (d.n !== 0n && R.cmp(R.abs(d), rat(1n, p10(30))) < 0) fail('Logaritmo argumentas per arti vieneto, kad užtektų tikslumo.'); }
     if (isReal(z) && z.a.n > 0n) return !z.x && z.a.n === z.a.d ? I(0) : cx(lnR(z.a), R0, true);
     const m = R.add(R.mul(z.a, z.a), R.mul(z.b, z.b));
     return cx(R.div(lnR(m), rat(2n)), C.arg(z).a, true);
@@ -291,9 +300,18 @@ const def = (names, min, max, f) => { const [n, ...r] = names.split(' '); FN[n] 
 const needInt = (z, w) => isInt(z) ? z.a.n : fail(`${w}: reikia sveikojo skaičiaus, o ne ${short(fmt(z))}.`);
 const needNat = (z, w, max = 1000000) => { const n = needInt(z, w); if (n < 0n) fail(`${w}: skaičius negali būti neigiamas.`); if (n > BigInt(max)) fail(`${w}: skaičius per didelis (riba ${fmtInt(max)}).`); return Number(n); };
 const needReal = (z, w) => isReal(z) ? z.a : fail(`${w}: menamiesiems skaičiams neapibrėžta.`);
+// floor, ceil, round ir mod šokinėja ties sveikuoju skaičiumi, o apytikslė reikšmė nepasako, kurioje pusėje ji yra
+const clear = (r, z, w) => {
+  if (!z) return r;
+  const k = R.floor(R.add(r, rat(1n, 2n))), size = R.cmp(R.abs(r), R1) > 0 ? R.abs(r) : R1;
+  if (R.cmp(R.mul(R.abs(R.sub(r, rat(k))), rat(p10(40))), size) < 0) fail(`${w}: reikšmė apytikslė ir yra ties pačia riba, todėl negaliu pasakyti, į kurią pusę.`);
+  return r;
+};
+// sin, ln ir kiti su beveik nuliniu (bet ne nuliniu) argumentu pamestų visus reikšminius skaitmenis
+const notTiny = (r) => { if (r.n !== 0n && R.cmp(R.abs(r), TINY) < 0) fail('Argumentas per mažas, kad užtektų tikslumo.'); return r; };
 const one = I(1), two = I(2);
 const trig = z => { // sin ir cos
-  if (isReal(z)) { if (isZero(z) && !z.x) return [I(0), I(1)]; const [s, c] = sincos(z.a); return [cx(s, R0, true), cx(c, R0, true)]; }
+  if (isReal(z)) { if (isZero(z) && !z.x) return [I(0), I(1)]; notTiny(z.a); const [s, c] = sincos(z.a); return [cx(s, R0, true), cx(c, R0, true)]; }
   const iz = C.mul(IM, z), p = C.exp(iz), q = C.exp(C.neg(iz));
   return [C.div(C.sub(p, q), C.mul(two, IM)), C.div(C.add(p, q), two)];
 };
@@ -326,8 +344,8 @@ def('atan arctan arctg', 1, 1, z => isReal(z) ? (isZero(z) ? z : cx(atanR(z.a), 
 def('sinh', 1, 1, z => C.div(C.sub(C.exp(z), C.exp(C.neg(z))), two)); def('cosh', 1, 1, z => C.div(C.add(C.exp(z), C.exp(C.neg(z))), two));
 def('tanh', 1, 1, z => C.div(FN.sinh.f(z), FN.cosh.f(z)));
 def('re', 1, 1, z => cx(z.a, R0, z.x)); def('im', 1, 1, z => cx(z.b, R0, z.x)); def('conj', 1, 1, z => ({ a: z.a, b: R.neg(z.b), x: z.x })); def('arg', 1, 1, C.arg);
-def('floor', 1, 1, z => cx(rat(R.floor(needReal(z, 'floor'))))); def('ceil', 1, 1, z => cx(rat(-R.floor(R.neg(needReal(z, 'ceil'))))));
-def('round apvalink', 1, 2, (z, k) => { const p = p10(k ? needNat(k, 'round', 1000) : 0), r = needReal(z, 'round'); return cx(rat(divRound(r.n * p, r.d), p)); });
+def('floor', 1, 1, z => cx(rat(R.floor(clear(needReal(z, 'floor'), z.x, 'floor'))))); def('ceil', 1, 1, z => cx(rat(-R.floor(R.neg(clear(needReal(z, 'ceil'), z.x, 'ceil'))))));
+def('round apvalink', 1, 2, (z, k) => { const p = p10(k ? needNat(k, 'round', 1000) : 0), r = needReal(z, 'round'); if (z.x) clear(R.add(R.mul(R.abs(r), rat(p)), rat(1n, 2n)), true, 'round'); return cx(rat(divRound(r.n * p, r.d), p)); });
 def('fact', 1, 1, z => cx(rat(factBig(needInt(z, 'Faktorialas')))));
 def('c derin', 2, 2, (n, k) => cx(rat(bigBinom(needNat(n, 'C(n; k)'), needNat(k, 'C(n; k)')))));
 def('a gretin', 2, 2, (n, k) => { const N = needNat(n, 'A(n; k)'), K = needNat(k, 'A(n; k)'); if (K > 20000) fail('Gretinių skaičius per didelis.'); return cx(rat(K > N ? 0n : prodRange(N - K + 1, N))); });
@@ -450,7 +468,7 @@ const evalNode = (n, log, root = true) => {
         }
         const b = sub(n.b); let v;
         if (n.o === '+') v = C.add(a, b); else if (n.o === '-') v = C.sub(a, b); else if (n.o === '*') v = C.mul(a, b); else if (n.o === '/') v = C.div(a, b);
-        else if (n.o === 'mod') { const x = needReal(a, 'mod'), y = needReal(b, 'mod'); if (!y.n) fail('Dalyba iš nulio neapibrėžta.'); v = cx(R.sub(x, R.mul(y, rat(R.floor(R.div(x, y))))), R0, a.x || b.x); }
+        else if (n.o === 'mod') { const x = needReal(a, 'mod'), y = needReal(b, 'mod'); if (!y.n) fail('Dalyba iš nulio neapibrėžta.'); clear(R.div(x, y), a.x || b.x, 'mod'); v = cx(R.sub(x, R.mul(y, rat(R.floor(R.div(x, y))))), R0, a.x || b.x); }
         else v = n.a.t === 'c' && n.a.v === 'e' ? C.exp(b) : C.pow(a, b);
         if (n.o === '*' && n.b.t === 'c' && n.b.v === 'i') return v; // „2i“ – ne atskiras veiksmas
         return done({ t: 'b', o: n.o, a: N(a), b: N(b) }, v);
@@ -470,6 +488,8 @@ const isPrime = n => { // deterministinis iki 3,3·10^24
   if (n < 2n) return false; for (const p of SMALL) if (n % p === 0n) return n === p;
   let d = n - 1n, s = 0; while (!(d & 1n)) { d >>= 1n; s++; }
   next: for (const a of SMALL) { let x = modpow(a, d, n); if (x === 1n || x === n - 1n) continue; for (let i = 1; i < s; i++) { x = x * x % n; if (x === n - 1n) continue next; } return false; }
+  // virš šios ribos yra sudėtinių skaičių, praeinančių visas šias bazes, pvz., pati riba
+  if (n >= 3317044064679887385961981n) fail('Virš 3,3·10^24 mano pirminumo patikra neįrodo, kad skaičius pirminis, todėl to netvirtinu.');
   return true;
 };
 const factorize = n => {
@@ -535,6 +555,12 @@ const numericRoots = c => { // paprastos šaknys: Durand–Kerner, tada Niutonas
   return out;
 };
 const solvePoly = (c, v, steps) => {
+  const roots = polyRoots(c, v, steps);
+  // laisvasis narys ne nulis, tad nulis nėra sprendinys – tai pamestas mažas skaičius
+  if (!isZero(c[0]) && roots.some(r => isZero(r.v))) fail('Viena šaknis per maža, kad užtektų tikslumo ją parodyti.');
+  return roots;
+};
+const polyRoots = (c, v, steps) => {
   const deg = c.length - 1, exact = c.every(z => !z.x), real = c.every(isReal);
   if (deg === 1) { const x = C.div(C.neg(c[0]), c[1]); steps.push(`${v} = ${short(fmt(C.neg(c[0])))} / ${prec({ t: 'n', v: c[1] }) < 5 ? `(${fmt(c[1])})` : short(fmt(c[1]))} = ${short(fmt(x))}`); return [{ v: x, m: 1 }]; }
   if (deg === 2) {
