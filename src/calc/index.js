@@ -67,7 +67,7 @@ export function isCalculation(text) {
   // Functions written as words: „dbd 48 ir 180“, „max 4 6“, „apvalink 3,7“.
   if (/\b(?:dbd|mbk|gcd|lcm)\b|bendr[a-z]* (?:dalikl|kartotin)/.test(s)) return true;
   if (/^\s*(?:(?:kiek (?:yra|bus|gausis))\s+)?(?:max|min|log|lg|round|apvalink|fib|sqrt)\s*[(\d-]/.test(s)) return true;
-  if (/%|procent/.test(s) && /\bkiek\b|nuo\s*\d|pakit|nuolaid|palukan|padidin|sumazin|pvm|pride[dk]|atim/.test(s)) return true;
+  if (/%|procent/.test(s) && /\bkiek\b|nuo\s*\d|pakit|nuolaid|palukan|padidin|sumazin|pabrang|atpig|pvm|pride[dk]|atim/.test(s)) return true;
   // A word problem: how much, two numbers, and a word that joins them.
   return numbers > 1 && /\bkiek\b/.test(s) && /liko|lieka|liks|is viso|kartu|\bpo\b|\bper\b|kiek (?:bus|gausis|gaus|uztruk|reik)|uztruks/.test(s);
 }

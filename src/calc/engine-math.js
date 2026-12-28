@@ -457,7 +457,7 @@ const evalNode = (n, log, root = true) => {
       case 'n': return n.v;
       case 'c': return n.v === 'pi' ? PI : n.v === 'e' ? Ec : IM;
       case 'v': return fail(`Nežinau, kam lygus „${n.v}“. Jei tai lygtis, parašyk ją su „=“, pvz. 2x + 5 = 11.`);
-      case 'neg': return C.neg(sub(n.a));
+      case 'neg': { const a = sub(n.a), v = C.neg(a); if (n.a.t !== 'n' && log && log.length < 300) log.push(`minusas prieš ${short(fmt(a))}: ${short(fmt(v))}`); return v; }
       case 'p': { const a = sub(n.a), v = n.o === '!' ? FN.fact.f(a) : n.o === '%' ? C.div(a, I(100)) : C.div(C.mul(a, PI), I(180)); return done({ ...n, a: N(a) }, v); }
       case 'f': { if (n.v === 'exp' && n.args[0].t === 'n' && isZero(n.args[0].v)) return one; const a = n.args.map(sub); return done({ ...n, args: a.map(N) }, FN[n.v].f(...a)); }
       case 'b': {

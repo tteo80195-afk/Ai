@@ -46,6 +46,8 @@ const review = (input, r) => {
   // „flush be džokerių“ ir „be pasikartojimų“ suprantama, kiti neiginiai – ne
   const no = /\bne(?!\s+(?:daugiau|maziau)\b)\b|\bne(?!daugiau\b|maziau\b)[a-z]{3,}|\bn[ei]i? (?=(?:vien|karto))|\bbe\b(?!\s+(?:dzoker|joker|pasikarto|karto))|\bisskyrus\b/.exec(s);
   if (no) { out.denied = no[0].trim(); return out; }
+  // „daugiau nei“, „rečiau flush nei“ yra palyginimas; kitas „nei“ – neiginys
+  if (/\bnei\b/.test(s) && !/\b(?:daugiau|maziau|didesn[a-z]*|mazesn[a-z]*|reciau|dazniau|geriau|sunkiau|lengviau|stipr[a-z]*)\b[^,;]*?\bnei\b/.test(s)) { out.denied = 'nei'; return out; }
   out.numbers = misread(s, r.type); // tas pats laukas: priežastis, kodėl atsakymu pasikliauti negalima
   if (out.numbers) return out;
   // išvardytos raidės ir perstatomas žodis nėra užduoties žodžiai

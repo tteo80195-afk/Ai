@@ -90,7 +90,7 @@ const reply = (question) => {
   const got = answerQuestion(SK, question);
   if (!got.understood) return { refused: got.reason };
   const lines = got.text.replace(/\*\*/g, "").replace(/[\u00a0\u2009\u202f]/g, " ").split("\n");
-  return { first: lines[0], text: got.text };
+  return { first: lines[0], text: got.text.replace(/[\u00a0\u2009\u202f]/g, " ") };
 };
 // Each pair is a question and the first line it must be answered with.
 const answers = (pairs) => {
@@ -314,4 +314,54 @@ test("a calculation that is stopped holds its place until its thread is gone", a
   const controller = new AbortController();
   controller.abort();
   assert.equal((await calculate("2+2", { signal: controller.signal })).reason, "Sustabdyta.");
+});
+
+// ---------- a number belongs to the combination it was written with ----------
+
+test("a number before the next combination is that combination's", () => {
+  answers([
+    ["su 5 kortom kas dažniau flush ar 2 tūzai", "Dažniau – 2 tūzai: 4,1684 % (Flush 5: 0,19808 %)."],
+    ["su 7 kortom kas rečiau flush ar 2 poros", "Rečiau – Flush 5: 3,0566 % (2 poros: 26,639 %)."],
+    ["su 7 kortom kas rečiau straight ar 3 vienodos", "Rečiau – Straight 5: 4,8244 % (3 vienodos: 7,6896 %)."],
+    ["su 7 kortom kas dažniau: tūzas ar 3 vienodos", "Dažniau – 1 tūzas: 44,964 % (3 vienodos: 7,6896 %)."],
+    ["su 15 kortų kas rečiau: širdys ar 8 bugnai", "Rečiau – 8 būgnai: 0,4976 % (1 širdis: 99,439 %)."],
+    ["su 7 kortom straight flush ar 4 vienodos, kas rečiau", "Rečiau – Straight flush 5: 0,031083 % (4 vienodos: 0,16807 %)."],
+  ]);
+  assert.match(reply("su 7 kortom flush ir 2 tūzai kartu").first, /flush 5 ir 2 tūzai\): 0,17849 %/);
+  assert.match(reply("su 5 kortom kas dažniau: 2 tūzai ar 2 karaliai ar 4 vienodos").first, /^Dažniau – 2 karaliai ir 2 tūzai \(vienodai\): 4,1684 %/);
+});
+
+test("card questions that would be read as another are refused", () => {
+  refuses([
+    "kokia tikimybė gauti porą per 10 kartų su 5 kortom", "su 5 kortom kiek kartų iš 1000 gausiu porą", "kokia tikimybė du kartus iš eilės gauti porą su 5 kortom",
+    "su 5 kortom kas dažniau: karalių trijulė ar flush", "su 5 kortom kas rečiau: 2 tūzai ir 2 karaliai ar flush", "su 5 kortom kas dažniau tūzų pora ar straight", "su 5 kortom 5 širdys iš eilės",
+    "su 7 kortom kas dažniau tiksliai 1 tūzas ar bent 2 tūzai", "tiksliai full house 3+2 su 7 kortom", "su 15 kortų kas rečiau: flush 8 ir 4 tūzai ar straight 10",
+    "flush su 7 kortom iš 2 kaladžių po 2 džokerius", "flush su 5 kortom su džokeriais", "su 5 kortom gauti porą ir džokerį", "su 15 kortų flush 8 džokeriai", "su 15 kortų flush 8 nebus džokerių",
+    "su 5 kortom straight, tūzas tik žemas", "flush iš kaladės su 36 kortom", "su 10 kortų du flush", "su 10 kortų flush 5+5", "su 7 kortom full house 3+2+2", "4 širdys ar 3 pikai su 15 kortų",
+  ]);
+});
+
+test("negations and comparisons on dice and coins are not turned round", () => {
+  refuses([
+    "su 4 kauliukais tikimybė kad iškris ne vienas šešetas", "metant monetą 10 kartų herbas iškris ne vieną kartą", "3 kauliukais tikimybė kad iškris nei šešetas, nei penketas",
+    "3 kauliukai nei šešetų", "metant monetą 3 kartus nei herbo", "5 kauliukais ne daugiau kaip 2 vienodi", "5 kauliukai mažiau nei 3 vienodi", "3 kauliukai du vienodi šešetai",
+    "tikimybė metant monetą 10 kartų herbas iškris 3 ar 4 kartus", "tikimybė metant monetą 10 kartų herbas iškris 3-5 kartus",
+  ]);
+  answers([
+    ["5 kauliukai daugiau nei 3 vienodi", "2,0062 %"],
+    ["3 kauliukai suma daugiau arba lygiai 10", "62,5 %"],
+    ["3 kauliukai suma 10 arba didesnė", "62,5 %"],
+    ["3 kauliukai suma > = 10", "62,5 %"],
+    ["10 monetų daugiau arba lygiai 8 herbai", "5,4688 %"],
+    ["10 bandymų tikimybė 30 % mažiau arba lygiai 3 sėkmės", "64,961 %"],
+  ]);
+});
+
+test("percentages: the reading is shown, and a turned-round one refused", () => {
+  for (const [question, understood] of [["20 % nuo 1,5 mln eurų", "20 % nuo 1 500 000"], ["150 eur plius 21% PVM", "150 + 21 %"], ["200 eur pabrango 10 %", "200 + 10 %"], ["kiek procentų padidėjo nuo 80 iki 100", "pokytis nuo 80 iki 100 procentais"]]) {
+    assert.ok(reply(question).text.includes(`Supratau taip: \`Procentai: ${understood}\``), reply(question).text);
+  }
+  refuses(["iš 121 eur atimti 21 % PVM", "kaina su PVM 121 eur, PVM 21 %, kiek PVM", "atimti 20 % nuo 80", "sumažinti 80 iki 20 %", "80 padidinti iki 120 %", "kaina po 20 % nuolaidos 80 eur", "loterijoje 6 iš 49 kokia tikimybė atspėti 3 iš 6"]);
+  assert.ok(isCalculation("200 eur pabrango 10 %"));
+  assert.match(SK.solve("-2^2").steps[0].l.join("; "), /minusas prieš 4: −4/);
 });

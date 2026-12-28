@@ -123,7 +123,7 @@ const cardsResult = q => {
   const poss = rows.filter(r => r.ge > 0n), notes = [];
   const has = k => q.targets.some(t => t.kind === k);
   notes.push('„Bent“ reiškia tiek arba daugiau, pvz. flush 8 įeina ir į flush 6. „Tiksliai“ – geriausia tos rūšies kombinacija yra būtent tokia.');
-  if (has('pairs')) notes.push('Trys ar keturios vienodos kortos laikomos viena pora.');
+  if (has('pairs')) notes.push('Trys ar keturios vienodos kortos laikomos viena pora, o full house – dviem poromis, todėl „tiksliai“ čia skiriasi nuo pokerio lentelių.');
   if (has('full')) { const f = q.targets.find(t => t.kind === 'full'); notes.push(`Full house ${f.a}+${f.b}: vieno rango bent ${f.a} kortos ir kito rango bent ${f.b}.`); }
   if (has('straight') || has('sf')) notes.push(q.aceLow ? 'Tūzas eilėje gali būti ir žemiausias, ir aukščiausias.' : 'Tūzas eilėje tik aukščiausias.');
   if (q.J) notes.push('Džokeris pakeičia bet kurią kortą' + (has('spec') ? ', bet konkrečių kortų (pvz. tūzų) skaičiuje nedalyvauja.' : '.'));

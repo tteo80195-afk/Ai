@@ -23,7 +23,7 @@ const HALF = '(\\d+|quads?|kare|ketvert[a-z]*|trips|trijul[a-z]*|set(?:as)?|pora
 const size = w => /^\d/.test(w) ? +w : /^(?:q|kare|ketv)/.test(w) ? 4 : /^(?:pora|pair)/.test(w) ? 2 : 3;
 const fullHouse = (a, b) => ` full house ${Math.max(a, b)}+${Math.min(a, b)} `;
 const COMPARE = /\b(?:reciau|dazniau|sunkiau|lengviau|geriau|geriausia[a-z]*|stipriau[a-z]*|stipresn[a-z]*)\b/;
-const COMBO = '(?:straight flush|straight|flush|full house(?: \\d\\+\\d)?|quads?|trips|por(?:a|os|as|u)|vienod[a-z]*|tuz[a-z]*|karal[a-z]*|dam(?:a|os|as|u)|valet[a-z]*|sird[a-z]*|bugn[a-z]*|kryz[a-z]*)';
+const COMBO = '(?:straight flush|straight|flush|full house(?: \\d\\+\\d)?|quads?|trips|por(?:a|os|as|u)|vienod[a-z]*|tuz[a-z]*|karal[a-z]*|dam(?:a|os|as|u)|valet[a-z]*|sird[a-z]*|bugn[a-z]*|kryz[a-z]*|pik(?:as|ai|u|us)|vyn(?:as|ai|u|us))';
 const JOINED = new RegExp('\\b' + COMBO + '(?:[ \\t]+\\d+)*[ \\t]*,?[ \\t]*(?:(?:\\bir\\b|\\bar\\b|\\barba\\b|\\bbei\\b|\\bsu\\b|\\bplius\\b|\\bo\\b|\\+|&|/)[ \\t]*)+(?:\\d+[ \\t]+)*' + COMBO);
 
 // „Negauti“, „bent viena“, „abi kartu“: atpažįstama tik prie pat kombinacijos arba su aiškiu žodžiu;
@@ -134,7 +134,7 @@ const cards = input => {
   else if (op === 'all' && new RegExp(`\\b${COMBO}(?:[ \\t]+\\d+)*[ \\t]*,?[ \\t]*\\b(?:ar|arba)\\b`).test(rest)) problem = '„Ar“ tarp kombinacijų prieštarauja „abi kartu“. Rašykite „… ir … kartu“ arba „bent vieną: … arba …“.';
   else if ((op === 'not' && JOINED.test(rest)) || (!op && new RegExp(`\\b(?:${NEG}|nei|ne[ \\t]+vienos)\\b`).test(s) && !/\\b(?:bet|o)\\b/.test(s) && (s.match(new RegExp(`\\b${COMBO}`, 'g')) || []).length === 2)) {
     problem = neither(s);
-  } else if (!op && (m = JOINED.exec(s)) && (/\+|&|\//.test(m[0].replace(/\d\+\d/g, '')) || !COMPARE.test(s))) {
+  } else if (!op && (m = JOINED.exec(s)) && (!COMPARE.test(s) || [...s.matchAll(new RegExp(JOINED.source, 'g'))].some(([x]) => /\+|&|\/|\b(?:ir|su|bei|plius)\b/.test(x.replace(/\d\+\d/g, ''))))) {
     const ways = rephrase(s);
     problem = '„Ir“, „ar“ ar „+“ tarp kombinacijų čia dviprasmiški: abi kartu, bent viena ar kiekviena atskirai? ' + (ways ? `Perklauskite, pvz.: ${ways.join(', ')}.` : 'Rašykite „… ir … kartu“, „bent vieną: … arba …“ arba „kas rečiau … ar …“.');
   }
@@ -145,7 +145,7 @@ const cards = input => {
 const dice = input => {
   let s = digits(input), problem = null;
   const tail = '(?![ \\t]+(?:nei|kaip|uz|kauliuk))';
-  for (const [than, to] of [['daugiau', 'bent'], ['maziau', 'ne daugiau kaip']]) {
+  for (const [than, to] of [['(?:daugiau|didesn[a-z]*)', 'bent'], ['(?:maziau|mazesn[a-z]*)', 'ne daugiau kaip']]) {
     s = s.replace(new RegExp(`\\b${than}[ \\t]+(?:ar|arba)[ \\t]+lygu[ \\t]+(\\d+)`, 'g'), ` ${to} $1 `);
     s = s.replace(new RegExp(`\\b(\\d+)((?:[ \\t]+ak(?:iu|is|ys))?)[ \\t]+(?:ar|arba|ir)[ \\t]+${than}\\b${tail}`, 'g'), ` ${to} $1$2 `);
   }
@@ -169,6 +169,8 @@ const normalise = input => {
   // pirma skaičiai: ar tarpai tarp jų perskaitomi vienareikšmiškai
   const numbers = SK.readNumbers(input);
   if (numbers.problem) return { text: input, game: false, problem: numbers.problem };
+  // be diakritikų „ne vienas“ (daugiau nei vienas) ir „nė vienas“ (nei vienas) atrodo vienodai, todėl tikrinama prieš jas numetant
+  if (/(?<![\p{L}])ne\s+vien(?:as|a|ą|o|am|u|os)(?![\p{L}])/iu.test(input.normalize('NFC'))) return { text: input, game: false, problem: '„Ne vienas“ gali reikšti „daugiau nei vienas“ arba „nė vienas“. Rašykite „bent 2“ arba „nė vieno“.' };
   // „dvidešimt du“ būtų perskaityta kaip du skaičiai, o „du tūkstančiai“ – kaip du
   if (/\b(?:dvidesimt|trisdesimt)\s+(?:vien|du\b|dvi|try|tri|ketur|penk|ses|septyn|astuon|devyn)|\b(?:simt[a-z]*|tukstanc[a-z]+)\b/.test(SK.strip(input)) && !/\d\s*tukst/.test(SK.strip(input))) return { text: input, game: false, problem: 'Sudėtinius skaičius rašykite skaitmenimis, pvz., „22“ arba „2000“.' };
   const text = numbers.text || input, note = numbers.note;

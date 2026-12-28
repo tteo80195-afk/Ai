@@ -53,6 +53,7 @@ function cards(SK, question, result, { game }) {
   const rows = result.table.rows;
   // „0 tūzų“ can only mean exactly none: at least none is every hand.
   const exact = /tiksliai|lygiai/.test(q) || result.form.targets.every((target) => target.k === 0);
+  if (exact && /\bbent\b/.test(q)) return { reason: "Klausime ir „bent“, ir „tiksliai“, o moku tik vieną iš karto. Klauskite po vieną." };
   const targets = result.targets.filter((target) => target.eq === exact);
   const chance = (target) => SK.pct(target.n, target.d);
   const often = /dazniau|lengviau|labiau tiketin/.test(q);
@@ -70,10 +71,12 @@ function cards(SK, question, result, { game }) {
     if (often) sorted.reverse();
     const [first, ...rest] = sorted;
     const name = (target) => target.label.replace(/^(Bent|Tiksliai) /, "");
-    if (rest.every((other) => other.n === first.n)) out.push(`**Vienodai dažnai: ${chance(first)}** (${sorted.map(name).join(", ")}).`);
-    else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${name(first)}: ${chance(first)}${first.n === 0n ? " (neįmanoma)" : ""}** (${rest.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
+    const tied = sorted.filter((other) => other.n === first.n), others = sorted.slice(tied.length);
+    if (!others.length) out.push(`**Vienodai dažnai: ${chance(first)}** (${sorted.map(name).join(", ")}).`);
+    else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${tied.map(name).join(" ir ")}${tied.length > 1 ? " (vienodai)" : ""}: ${chance(first)}${first.n === 0n ? " (neįmanoma)" : ""}** (${others.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
   } else if (rows.length === 1) {
     const [label, atLeast, oneIn, exactly] = rows[0];
+    if (exact && exactly === "–") return { reason: `„Tiksliai“ ${label.toLowerCase()} neskaičiuoju. Klauskite „bent“.` };
     const often = oneIn === "visada" ? "pavyksta visada" : oneIn === "niekada" ? "neįmanoma" : `vidutiniškai 1 kartą iš ${oneIn}`;
     out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (${often}).`);
   } else {
