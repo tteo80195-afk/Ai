@@ -7,15 +7,15 @@ nekainuoja. Versija su trimis debesies modeliais aprašyta 6 skyriuje.
 
 ## 1. Atsisiųskite
 
-Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/vertejas** (atskiroje
+Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/vertejo-matavimas** (atskiroje
 projekto versijoje). Žalias mygtukas **Code** pagrindiniame GitHub puslapyje atsiunčia senesnę
 versiją be skaičiuotuvo, todėl naudokite šią nuorodą:
 
-1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/vertejas.zip>.
-   Atsisiųs failas **Ai-claude-vertejas.zip**.
+1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/vertejo-matavimas.zip>.
+   Atsisiųs failas **Ai-claude-vertejo-matavimas.zip**.
 2. Aplanke „Atsisiuntimai“ spustelėkite jį dešiniuoju pelės mygtuku ir pasirinkite
    **Extract All…** („Išskleisti viską“). Iš neišskleisto ZIP programa neveiks.
-3. Atidarykite išskleistą aplanką **Ai-claude-vertejas**. Jei jame yra dar vienas toks pat aplankas,
+3. Atidarykite išskleistą aplanką **Ai-claude-vertejo-matavimas**. Jei jame yra dar vienas toks pat aplankas,
    atidarykite ir jį – reikia to, kuriame matyti failas `paleisti-be-interneto`.
 
 ## 2. Paleiskite
@@ -75,6 +75,11 @@ Paskutinis klausimas tyčia dviprasmis: skaičiuotuvas turi neatsakyti, o perkla
 Jei atsakymas kitoks, užsirašykite klausimą ir tai, ką pamatėte, ir perduokite tam, kas prižiūri
 programą.
 
+## Jei įdiegta Ollama: vertėjo matavimas
+
+Dukart spustelėkite `matuoti-verteja.bat`, palaukite, kol lange pasirodys „Viskas įrašyta į failą“,
+ir tą failą (`vertejo-matavimas-….txt`, tame pačiame aplanke) atsiųskite.
+
 ## 5. Penki režimai
 
 Režimas pasirenkamas pokalbio viršuje. Jis pakeičia, ko prašoma modelio, todėl be modelio
@@ -130,7 +135,7 @@ Kad sustabdytumėte Trijulę, uždarykite juodą langą.
 
 Išbandyta:
 
-- `claude/vertejas` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
+- `claude/vertejo-matavimas` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
   2–3 skyrių žingsniai, o 8 klausimai užduoti ir visiškai atjungus tinklą.
 - **Windows Server** kompiuteryje (GitHub automatinė patikra) `paleisti-be-interneto.bat`
   paleidžia serverį ir sukuria žaidimą.

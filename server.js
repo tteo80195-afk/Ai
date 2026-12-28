@@ -20,7 +20,7 @@ import { createDiagnostics } from "./src/diagnose.js";
 import { buildGame, interpret, listGames } from "./src/games/index.js";
 import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, isCalculatorAnswer, isSurelyCalculation, readExplanation, withoutSteps } from "./src/calc/index.js";
 import { cleanQuestion, refusalText } from "./src/calc/answer.js";
-import { TRANSLATE_MAX_TOKENS, TRANSLATE_SYSTEM, notUnderstood, readTranslation, worthTranslating } from "./src/calc/translate.js";
+import { TRANSLATE_TIMEOUT_MS, mayAskModel, translateQuestion, worthTranslating } from "./src/calc/translate.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -70,7 +70,6 @@ const EXPLAIN_TIMEOUT_MS = 120000;
 const EXPLAIN_MAX_TOKENS = 400;
 // Rewriting a question is one short line, so a model that takes longer than
 // this is not waited for.
-const TRANSLATE_TIMEOUT_MS = 45000;
 
 // How long a wrong password waits for its answer, to slow down guessing.
 const WRONG_PASSWORD_DELAY_MS = 1000;
@@ -493,7 +492,7 @@ export function createServer({
     const result = await calculate(question, { signal });
     if (signal.aborted) return true;
     let why = "";
-    if (model && !result.understood && notUnderstood(result.reason) && worthTranslating(question, { calculation })) {
+    if (model && mayAskModel(question, result, calculation)) {
       const translated = await translate(question, { emit, signal, calls });
       if (signal.aborted) return true;
       if (translated.result) {
@@ -554,26 +553,14 @@ export function createServer({
   async function translate(question, { emit, signal, calls }) {
     emit("translate", { state: "start" });
     const started = Date.now();
-    try {
-      const reply = await providers.local.run({
-        system: TRANSLATE_SYSTEM,
-        messages: [{ role: "user", content: `Klausimas: ${question}` }],
-        maxOutputTokens: TRANSLATE_MAX_TOKENS,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(translateTimeoutMs)]),
-      });
-      calls.push({ step: "translate", id: "local", model: reply.model, usage: reply.usage, usd: 0, ms: Date.now() - started });
-      // Half a line may still look like a whole one.
-      if (reply.truncated) return { why: "Vietinio modelio perrašymas atmestas: atsakymas nutrūko." };
-      const read = readTranslation(question, reply.text);
-      if (read.unknown) return { why: "Vietinis modelis klausimo perrašyti nemokėjo." };
-      if (read.rejected) return { why: `Vietinio modelio perrašymas atmestas: ${read.rejected}.` };
-      const result = await calculate(read.line, { signal });
-      return result.understood ? { line: read.line, result } : { why: "Vietinio modelio perrašytos eilutės skaičiuotuvas nesuprato." };
-    } catch (err) {
-      return { why: `Vietinis modelis klausimo neperrašė: ${err.name === "TimeoutError" || err.name === "AbortError" ? "neatsakė laiku" : err.message}.` };
-    } finally {
-      emit("translate", { state: "done" });
-    }
+    const made = await translateQuestion(providers.local, question, { signal, timeoutMs: translateTimeoutMs });
+    if (made.reply) calls.push({ step: "translate", id: "local", model: made.reply.model, usage: made.reply.usage, usd: 0, ms: Date.now() - started });
+    emit("translate", { state: "done" });
+    if (made.status === "computed") return made;
+    if (made.status === "unknown") return { why: "Vietinis modelis klausimo perrašyti nemokėjo." };
+    if (made.status === "rejected") return { why: `Vietinio modelio perrašymas atmestas: ${made.why}.` };
+    if (made.status === "not-understood") return { why: "Vietinio modelio perrašytos eilutės skaičiuotuvas nesuprato." };
+    return { why: `Vietinis modelis klausimo neperrašė: ${made.why}.` };
   }
 
   async function upload(req, res) {

@@ -192,6 +192,13 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [ ] Veiksmo teisingumo kodas patikrinti negali
 - [ ] Neišbandyta su tikra Ollama: patikrinta tik su netikru modeliu
 
+## 5n etapas. Vertėjo matavimas savininko kompiuteryje
+
+- [x] Viena komanda (`npm run matavimas`, Windows – `matuoti-verteja.bat`) ir 50 naujų klausimų
+- [x] Skaičiavimas ir pranešimai be Ollama patikrinti su netikru modeliu
+- [ ] Neatlikta su tikra Ollama; `matuoti-verteja.bat` neišbandytas Windows kompiuteryje
+- [ ] Po matavimo spręsti: trys teisingi perrašymai atmetami patikrų (klausimai 13, 14, 35)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

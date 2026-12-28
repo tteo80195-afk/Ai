@@ -7,12 +7,14 @@
 // few words which turn a sum around are still there. They cannot see whether
 // the model chose the right operation; that is why the reader is always shown
 // the line and asked to check it.
+import { calculate } from "./index.js";
 import { createEngine } from "./sources.js";
 
 export const MAX_QUESTION_CHARS = 300;
 const MAX_LINE_CHARS = 200;
 // Room for a model that thinks aloud before its one line.
 export const TRANSLATE_MAX_TOKENS = 400;
+export const TRANSLATE_TIMEOUT_MS = 45000;
 
 export const TRANSLATE_SYSTEM = `Tu esi vertėjas, ne skaičiuotuvas. Perrašyk klausimą į VIENĄ eilutę, kurią supranta skaičiuotuvas. Nieko neskaičiuok ir nepaaiškink.
 
@@ -76,6 +78,9 @@ export function worthTranslating(question, { calculation = true } = {}) {
 }
 
 export const notUnderstood = (reason) => NOT_UNDERSTOOD.test(reason);
+
+// Whether the model is asked, given what the calculator said of the question.
+export const mayAskModel = (question, result, calculation) => !result.understood && notUnderstood(result.reason) && worthTranslating(question, { calculation });
 
 // ---------- units ----------
 
@@ -294,4 +299,36 @@ export function readTranslation(question, reply) {
   const shared = paid && /kiek[^,.?]*(?<![a-z])(?:1|vienas|viena)(?![a-z\d])/.test(wording) && !change && !lower.startsWith(`${paid} /`);
   if (turned || overdrawn || shared) return { rejected: "veiksmas neatitinka klausimo žodžių" };
   return { line };
+}
+
+// ---------- asking the model ----------
+
+// Asks the model for its line and computes it. The chat and the measurement
+// (eval/vertejas.js) both go through here, so that what is measured is what is
+// used. `status` is one of:
+//   computed        `line`, and `result` with the calculator's answer
+//   unknown         the model says it cannot
+//   rejected        `why`: the reply failed a check
+//   not-understood  the calculator could not work the line out either
+//   failed          `why`: no reply
+// `reply` is what the model sent, when it sent anything.
+export async function translateQuestion(provider, question, { signal, timeoutMs = TRANSLATE_TIMEOUT_MS } = {}) {
+  let reply;
+  try {
+    reply = await provider.run({
+      system: TRANSLATE_SYSTEM,
+      messages: [{ role: "user", content: `Klausimas: ${question}` }],
+      maxOutputTokens: TRANSLATE_MAX_TOKENS,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)].filter(Boolean)),
+    });
+    // Half a line may still look like a whole one.
+    if (reply.truncated) return { status: "rejected", why: "atsakymas nutrūko", reply };
+    const read = readTranslation(question, reply.text);
+    if (read.unknown) return { status: "unknown", reply };
+    if (read.rejected) return { status: "rejected", why: read.rejected, reply };
+    const result = await calculate(read.line, { signal });
+    return { status: result.understood ? "computed" : "not-understood", line: read.line, result, reply };
+  } catch (err) {
+    return { status: "failed", why: err.name === "TimeoutError" || err.name === "AbortError" ? "neatsakė laiku" : err.message, reply };
+  }
 }

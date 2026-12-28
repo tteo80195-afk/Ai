@@ -68,3 +68,11 @@ jobs:
           Get-Content offline.err -Encoding utf8
           taskkill /F /T /PID $process.Id
           if (-not $ok) { Write-Error "The offline version did not start or could not build a game"; exit 1 }
+      # There is no Ollama on the runner: the file must say so and stop.
+      - name: Run matuoti-verteja.bat without Ollama
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = cmd /c "matuoti-verteja.bat < nul" 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch "Ollama nepasiekiama") { Write-Error "The measurement did not say that Ollama is missing"; exit 1 }

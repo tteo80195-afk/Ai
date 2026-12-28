@@ -184,5 +184,24 @@ uždaviniai, toks pokalbio atsakymas gali prasidėti vienu papildomu modelio kvi
 klausimų jis perrašo teisingai, ypač lietuviškai ir mažas modelis; kiek dažnai parašo NEŽINAU,
 kai reikia; kiek laiko tai trunka (laukiama ne ilgiau kaip 45 s).
 
+### Vertėjo matavimas su savo modeliu
+
+Windows: dukart spustelėkite `matuoti-verteja.bat`. Kitur:
+
+```bash
+npm run matavimas
+```
+
+Per įdiegtą modelį perleidžiama 50 klausimų: 38 su žinomu atsakymu ir 12, į kuriuos skaičiaus
+duoti negalima. Kiekvienas eina tuo pačiu keliu kaip pokalbyje. Ataskaitoje – kiek atsakyta
+teisingai ir neteisingai, kiek kartų modelis atsisakė, kiek perrašymų atmetė patikros, vidutinis
+laikas, neteisingi atsakymai su modelio eilute ir viskas, ką modelis parašė. Ji įrašoma į failą
+`vertejo-matavimas-….txt`. Nieko neišsiunčiama ir nieko nekainuoja.
+
+Jei Ollama turi kelis modelius, matuojamas tas pats, kurį naudotų pokalbis (`OLLAMA_MODEL` faile
+`.env`). Trys iš 38 klausimų (13, 14 ir 35) lieka neatsakyti net teisingai perrašius, nes tokią
+eilutę atmeta pačios patikros; ataskaitoje tai parašyta. Šie klausimai netaisyti tyčia: taisant
+pagal matavimo klausimus matavimas nieko neberodytų.
+
 Jei vietinio modelio nėra, Trijulė be interneto iškart atidaro žaidimų dirbtuvę. Grįžus į
 pokalbį, skaičiavimo klausimai veikia ir be modelio.
