@@ -5,7 +5,7 @@
 {
 const { fail, rat, R, strip, binom, fmtInt, pct, oneIn, digits, joinThousands, exprResult, comboResult } = SK;
 
-const clean = input => strip(input).replace(/[\u00a0\u202f\t]/g, ' ').replace(/^\s*(?:labas|sveiki|prasau)\s*[,!.]?\s*/, '').replace(/[?.!\s]+$/, '').replace(/(?<!proc|tukst|pvm)\.\s+(?=(?:kiek|kokia|koks)(?![a-z]))/g, ', ').replace(/ {2,}/g, ' ').trim();
+const clean = input => strip(input).replace(/[\u00a0\u202f\t]/g, ' ').replace(/^\s*(?:labas|sveiki|prasau)\s*[,!.]?\s*/, '').replace(/^\s*(?:raskite|rask|raskit|apskaiciuokite|apskaiciuok|suskaiciuok|paskaiciuok)\s+/, '').replace(/[?.!\s]+$/, '').replace(/(?<!proc|tukst|pvm)\.\s+(?=(?:kiek|kokia|koks)(?![a-z]))/g, ', ').replace(/ {2,}/g, ' ').trim();
 const full = pattern => new RegExp(`^(?:${pattern})$`);
 const without = words => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`, 'g');
 const tidy = s => s.replace(/ {2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '').trim();
@@ -41,8 +41,14 @@ const dice = s => {
     const kind = m[1] || m[2];
     want = kind === 'lygin' ? x => x % 2 === 0 : kind === 'nelygin' ? x => x % 2 === 1 : isPrime;
     said = `suma ${kind === 'lygin' ? 'lyginė' : kind === 'nelygin' ? 'nelyginė' : 'pirminis skaičius'}`;
+  } else if ((m = full('sum[a-z]*\\s+(?:bus\\s+)?ne\\s+(didesn|mazesn)[a-z]*\\s+(?:kaip|nei|uz|negu)\\s+(\\d+)').exec(t))) { const k = +m[2], top = m[1] === 'didesn'; want = x => top ? x <= k : x >= k; said = `suma ${top ? 'ne daugiau' : 'ne mažiau'} kaip ${k}`; }
+  else if ((m = full('sum[a-z]*\\s+tarp\\s+(\\d+)\\s+ir\\s+(\\d+)(\\s+imtinai)?').exec(t))) {
+    const a = +m[1], b = +m[2];
+    if (!m[3]) fail(`„Tarp ${a} ir ${b}“ gali būti su pačiais ${a} ir ${b} arba be jų. Rašykite „nuo ${a} iki ${b}“ arba „nuo ${a + 1} iki ${b - 1}“.`);
+    if (a > b) fail('Intervalo pradžia didesnė už pabaigą. Rašykite, pvz., „suma nuo 5 iki 7“.');
+    want = x => x >= a && x <= b; said = `suma nuo ${a} iki ${b} imtinai`;
   } else if ((m = full('sum[a-z]*\\s+daugiausia[a-z]*\\s+(\\d+)').exec(t))) { const k = +m[1]; want = x => x <= k; said = `suma ne daugiau kaip ${k}`; }
-  else if ((m = full('sum[a-z]*\\s+(?:ne|nera|nelygi|nelygu)\\s+(\\d+)').exec(t))) { const k = +m[1]; want = x => x !== k; said = `suma ne ${k}`; }
+  else if ((m = full('sum[a-z]*\\s+(?:ne|nera|nebus|nelygi|nelygu)\\s+(\\d+)').exec(t))) { const k = +m[1]; want = x => x !== k; said = `suma ne ${k}`; }
   else if ((m = full('sum[a-z]*\\s+(?:nuo\\s+(\\d+)\\s+iki\\s+(\\d+)|(\\d+)\\s*(?:-|–|iki)\\s*(\\d+))(?:\\s+imtinai)?').exec(t))) {
     const a = +(m[1] ?? m[3]), b = +(m[2] ?? m[4]); if (a > b) fail('Intervalo pradžia didesnė už pabaigą. Rašykite, pvz., „suma nuo 5 iki 7“.');
     want = x => x >= a && x <= b; said = `suma nuo ${a} iki ${b} imtinai`;
@@ -50,7 +56,7 @@ const dice = s => {
     const set = [...new Set(m[1].match(/\d+/g).map(Number))]; want = x => set.includes(x); said = `suma ${list(set)}`;
   }
   const distinct = !want && full('(?:vis(?:i|os)\\s+)?(?:skaiciai\\s+)?skirting[a-z]*(?:\\s+skaici[a-z]*)?').test(t);
-  const absent = !want && !distinct && (full(`(?:be|negauti(?:\\s+${NONE})?|neiskr[a-z]*(?:\\s+${NONE})?|nebus(?:\\s+${NONE})?)\\s+${FACE}`).exec(t) || full(`${FACE}\\s+(?:neiskr[a-z]*|nebus)`).exec(t));
+  const absent = !want && !distinct && (full(`(?:be|negauti(?:\\s+${NONE})?|neiskr[a-z]*(?:\\s+${NONE})?|nebus(?:\\s+${NONE})?)\\s+${FACE}`).exec(t) || full(`${FACE}\\s+(?:neiskr[a-z]*|nebus)(?:\\s+ne(?:i)?\\s+karto)?`).exec(t));
   if (!want && !distinct && !absent) return null;
   if (n < 1 || n > 100 || sides < 2 || sides > 100) fail('Kauliukų gali būti 1–100, sienelių 2–100.');
   const T = BigInt(sides) ** BigInt(n), name = `${n} kaul. po ${sides} sieneles`, all = `Iš viso variantų: ${sides}^${n} = ${fmtInt(T)}`;
@@ -72,7 +78,7 @@ const dice = s => {
 
 const CARDS = { tuz: ['tūzų', 0], karalien: ['damų', 0], karal: ['karalių', 0], dam: ['damų', 0], valet: ['valetų', 0], sirdz: ['širdžių', 1], sird: ['širdžių', 1], bugn: ['būgnų', 1], kryz: ['kryžių', 1], pik: ['pikų', 1], vyn: ['vynų', 1] };
 const CARD = `(${Object.keys(CARDS).join('|')})[a-z]*`;
-const CARD_FILLER = without('kokia|koks|yra|tikimybe|tikimybes|sansas|kad|gauti|gausiu|gausime|gaunu|turet[a-z]*|turesiu|bus|butu|istraukti|istraukus|istraukiant|traukiant|rankoj[a-z]*|ranka|is|su');
+const CARD_FILLER = without('kokia|koks|yra|tikimybe|tikimybes|sansas|kad|gauti|gausiu|gausime|gaunu|turet[a-z]*|turesiu|bus|butu|istraukti|istraukus|istraukiant|traukiant|rankoj[a-z]*|ranka|traukiu|trauksiu|istrauksiu|is|su');
 const THAN = '(?:kaip|nei|uz|negu)';
 
 const cards = s => {
@@ -83,7 +89,7 @@ const cards = s => {
   const n = +m[1]; t = tidy(t.replace(m[0], ' ').replace(CARD_FILLER, ' '));
   let want, said;
   const k = i => +m[i];
-  if ((m = full(`(?:daugiausia[a-z]*|ne\\s+daugiau\\s+${THAN})\\s+(\\d+)\\s+${CARD}`).exec(t)) || (m = full(`(\\d+)\\s+(?:ar|arba)\\s+maziau\\s+${CARD}`).exec(t))) { const top = k(1); want = j => j <= top; said = `ne daugiau kaip ${top}`; }
+  if ((m = full(`(?:daugiausia[a-z]*|ne\\s+daugiau(?:\\s+${THAN})?)\\s+(\\d+)\\s+${CARD}`).exec(t)) || (m = full(`(\\d+)\\s+(?:ar|arba)\\s+maziau\\s+${CARD}`).exec(t))) { const top = k(1); want = j => j <= top; said = `ne daugiau kaip ${top}`; }
   else if ((m = full(`maziau\\s+${THAN}\\s+(\\d+)\\s+${CARD}`).exec(t))) { const top = k(1); want = j => j < top; said = `mažiau nei ${top}`; }
   else if ((m = full(`daugiau\\s+${THAN}\\s+(\\d+)\\s+${CARD}`).exec(t))) { const low = k(1); want = j => j > low; said = `daugiau nei ${low}`; }
   else if ((m = full(`(?:negauti(?:\\s+${NONE})?|negausiu(?:\\s+${NONE})?|nebus(?:\\s+${NONE})?|${NONE}|be)\\s+${CARD}`).exec(t))) { want = j => j === 0; said = 'nė vieno'; }
@@ -114,8 +120,8 @@ const coins = s => {
   const counted = times && +times[1] > 1 ? times : each || times; if (!counted) return null;
   n = +counted[1]; t = tidy(t.replace(counted[0], ' ').replace(COIN_FILLER, ' '));
   let side, cmp = 'ge', k, assumed = false;
-  if ((m = full('vis(?:i|os)(?:\\s+kart[a-z]*)?\\s+(herb|skaici)[a-z]*|(herb|skaici)[a-z]*\\s+vis(?:i|us|os)(?:\\s+kart[a-z]*)?').exec(t))) { side = m[1] || m[2]; cmp = 'eq'; k = n; }
-  else if ((m = full(`(?:${NONE}|be|negauti(?:\\s+${NONE})?|nebus(?:\\s+${NONE})?)\\s+(skaici)[a-z]*`).exec(t))) { side = m[1]; cmp = 'eq'; k = 0; }
+  if ((m = full('vis(?:i|os|us|as|ada)(?:\\s+kart[a-z]*)?\\s+(herb|skaici)[a-z]*|(herb|skaici)[a-z]*\\s+vis(?:i|us|os|ada)(?:\\s+kart[a-z]*)?').exec(t))) { side = m[1] || m[2]; cmp = 'eq'; k = n; }
+  else if ((m = full(`(?:${NONE}|be|negauti(?:\\s+${NONE})?|nebus(?:\\s+${NONE})?)\\s+(herb|skaici)[a-z]*`).exec(t))) { side = m[1]; cmp = 'eq'; k = 0; }
   // „bent 7 herbai“ moka ir senasis skaitytuvas; čia – tik skaičiaus pusė
   else if ((m = full(`(?:(bent|tiksliai|lygiai|daugiausia[a-z]*|ne\\s+daugiau\\s+${THAN}|ne\\s+maziau\\s+${THAN}|maziau\\s+${THAN}|daugiau\\s+${THAN})\\s+)?(\\d+)\\s+(skaici)[a-z]*`).exec(t))) {
     const q = m[1] || ''; side = m[3]; k = +m[2]; assumed = !q && k > 0;
@@ -139,23 +145,29 @@ const ITEM = '(?:(?:prek(?:e|es|ei|iu)|daiktas|daikto|paslauga|batai|batu|striuk
 // „3 su 20% nuolaida“ gali būti trys prekės: turi matytis, kad skaičius yra kaina
 const priced = t => /eur|€|kain|prek|daikt|paslaug|bat|striuk|megzt|telefon|biliet|knyg|keln|sukn|televiz|kompiut/.test(t);
 const PRICE_Q = '(?:kiek\\s+(?:(?:dabar|ji|jis)\\s+){0,2}(?:kainuoja|kainuos|kainuotu|moketi|mokesiu|mokesime|reikes\\s+moketi|reiks\\s+moketi|sumoketi|sumokesiu)(?:\\s+dabar)?|kokia\\s+(?:dabar\\s+)?(?:yra\\s+)?(?:nauja\\s+)?kaina(?:\\s+dabar)?)';
+const UP = 'pabrango|pakilo|padidejo|isaugo', DOWN = 'atpigo|nukrito|sumazejo';
+const WAS = `(?:(?:prekes\\s+)?kaina\\s+)?${ITEM}(?:kainavo|kainuoja|buvo)\\s+${N}${EUR}\\s*,?\\s*(?:(?:o|ir)\\s+)?(?:(?:po\\s+to|dabar)\\s+)?(${UP}|${DOWN})\\s+${N}${PCT}\\s*,?\\s*(?:ir\\s+|tai\\s+)?`;
+const APPLIED = '(?:(?:jiems|jai|jam|joms)\\s+)?(?:taikoma|taikom[a-z]*|suteikiama|duodama)';
 const PRICE = [
-  full(`(?:kaina\\s+)?${ITEM}(?:kainavo|kainuoja|buvo)\\s+${N}${EUR}\\s*,?\\s*(?:o\\s+)?(?:(?:po\\s+to|dabar)\\s+)?(atpigo|pabrango)\\s+${N}${PCT}\\s*,?\\s*(?:ir\\s+|tai\\s+)?${PRICE_Q}`),
+  full(`${WAS}${PRICE_Q}`),
   full(`${ITEM}${N}${EUR}\\s+${ITEM}su\\s+${N}${PCT}\\s+(nuolaida)\\s*,?\\s*(?:tai\\s+)?${PRICE_Q}`),
   full(`kiek\\s+(?:kainuos|kainuoja|kainuotu|mokesiu|mokesime|reikes\\s+moketi)\\s+(?:uz\\s+)?${N}${EUR}\\s+${ITEM}su\\s+${N}${PCT}\\s+(nuolaida)`),
-  full(`(?:kaina\\s+)?${ITEM}(?:(?:kainuoja|kainavo)\\s+)?${N}${EUR}\\s*,?\\s*(nuolaida)\\s+${N}${PCT}\\s*,?\\s*(?:tai\\s+)?${PRICE_Q}`),
+  full(`(?:(?:prekes\\s+)?kaina\\s+)?${ITEM}(?:(?:kainuoja|kainavo)\\s+)?${N}${EUR}\\s*,?\\s*(nuolaida)\\s+${N}${PCT}\\s*,?\\s*(?:tai\\s+)?${PRICE_Q}`),
+  full(`${ITEM}(?:kainuoja|kainavo)\\s+${N}${EUR}\\s*,?\\s*${APPLIED}\\s+${N}${PCT}\\s+(nuolaida)\\s*,?\\s*(?:tai\\s+)?${PRICE_Q}`),
 ];
+const OFF_FIRST = full(`${N}${PCT}\\s+nuolaida\\s+nuo\\s+${N}\\s*(?:eur[a-z]*|€)\\s*,?\\s*(?:tai\\s+)?(?:kiek\\s+(?:liks|reikes|reiks)\\s+(?:su)?moketi|${PRICE_Q})`);
 // „kiek atpigo“ klausia ne naujos kainos, o skirtumo
 const CHANGE_Q = '(?:kiek\\s+(?:(?:eur[a-z]*|€)\\s+)?(?:atpigo|pabrango|sutaupysiu|sutaupysime|sutaupau|sutaupoma)(?:\\s+eur[a-z]*)?|kokia\\s+(?:yra\\s+)?nuolaidos\\s+suma)';
+const SAVED_FIRST = full(`${CHANGE_Q}\\s*,?\\s*(?:jei|jeigu|kai)\\s+${N}${EUR}\\s+(?:prekei|daiktui|batams|bilietui|telefonui)\\s+${APPLIED}\\s+${N}${PCT}\\s+nuolaida`);
 const DIFFERENCE = [
-  full(`(?:kaina\\s+)?${ITEM}(?:kainavo|kainuoja|buvo)\\s+${N}${EUR}\\s*,?\\s*(?:o\\s+)?(?:(?:po\\s+to|dabar)\\s+)?(atpigo|pabrango)\\s+${N}${PCT}\\s*,?\\s*(?:ir\\s+|tai\\s+)?${CHANGE_Q}`),
+  full(`${WAS}${CHANGE_Q}`),
   full(`${ITEM}${N}${EUR}\\s+${ITEM}su\\s+${N}${PCT}\\s+(nuolaida)\\s*,?\\s*(?:tai\\s+)?${CHANGE_Q}`),
 ];
 const UNITS = '(?:\\s*(?!proc|mln|tukst|kart)([a-z€]+))?';
 const SPENT = full(`(?:as\\s+)?(?:turejau|turiu|buvo)\\s+${N}${UNITS}\\s*,?\\s*(?:o\\s+|ir\\s+)?(isleidau|sumokejau|atidaviau|praradau|pamecau|suvalgiau|gavau|uzdirbau|radau|laimejau)\\s+${N}${UNITS}\\s*,?\\s*(?:tai\\s+)?kiek\\s+(?:man\\s+)?(?:dabar\\s+)?(liko|beliko|liks|turiu|turesiu)(?:\\s+dabar)?(?:\\s+([a-z€]+))?`);
-const GROUPS = full(`${N}\\s+([a-z]+)\\s+po\\s+${N}(?:\\s+(?!kiek)([a-z]+))?\\s*,?\\s*(?:tai\\s+)?kiek\\s+(?:tai\\s+)?(?:yra\\s+)?(?:is\\s+)?viso(?:\\s+([a-z]+))?`);
+const GROUPS = full(`(?:(?:yra|turiu)\\s+)?${N}\\s+([a-z]+)\\s+po\\s+${N}(?:\\s+(?!kiek)([a-z]+))?\\s*[.,]?\\s*(?:tai\\s+)?kiek\\s+(?:tai\\s+)?(?:yra\\s+)?(?:(?:is\\s+)?viso(?:\\s+([a-z]+))?|([a-z]+)(\\s+(?:yra\\s+)?is\\s+viso|\\s+yra)?)`);
 const LIST = '-?\\d+(?:[.,]\\d+)?(?:(?:\\s*;\\s*|,\\s+|\\s+ir\\s+|\\s+)-?\\d+(?:[.,]\\d+)?)+';
-const MEAN = full(`(?:(?:koks|kiek)\\s+(?:yra\\s+)?)?(?:(?:aritmetinis\\s+)?vidurk[a-z]*(?:\\s+(?:is|skaiciu|tarp))?\\s*:?\\s*(${LIST})|(${LIST})\\s+(?:aritmetinis\\s+)?vidurk[a-z]*)`);
+const MEAN = full(`(?:(?:koks|kiek)\\s+(?:yra\\s+)?)?(?:(?:aritmetinis\\s+)?vidurk[a-z]*(?:\\s+(?:is|skaiciu|tarp))?\\s*:?\\s*(${LIST})|(?:skaiciu\\s+)?(${LIST})\\s+(?:aritmetinis\\s+)?vidurk[a-z]*)`);
 // visas klausimas apie vidurkį, tik skaičiai parašyti neaiškiai
 const MEAN_LOOSE = full(`(?:(?:koks|kiek)\\s+(?:yra\\s+)?)?(?:(?:aritmetinis\\s+)?vidurk[a-z]*(?:\\s+(?:is|skaiciu|tarp))?\\s*:?\\s*[\\d,.;\\s-]+(?:ir\\s+[\\d,.]+)?|[\\d,.;\\s-]+(?:ir\\s+[\\d,.]+\\s+)?(?:aritmetinis\\s+)?vidurk[a-z]*)`);
 const DIVIDING = '(?:dalinant|dalijant|padalijant|padalijus|padalinus|dalinus|padalinti|dalinti)';
@@ -167,12 +179,26 @@ const AREA = [
   full(`(?:koks\\s+)?${PLACE}?(?:yra\\s+)?${SIDES}\\s*,?\\s*(?:(?:koks|kokia|koki|kiek)\\s+(?:yra\\s+)?(?:(?:jo|jos|kambario)\\s+)?)?${AREA_WORD}`),
   full(`(?:koks\\s+)?${AREA_WORD}\\s+${PLACE}?${SIDES}`),
 ];
+const UNIT = '(mm|cm|dm|km|m)';
+const AREA_ASKED = '(?:koks|kokia|koki|kiek)\\s+(?:yra\\s+)?(?:(?:jo|jos|kambario)\\s+)?';
+const AREA_MORE = [
+  // kiekvienas: [šablonas, kraštinės a, ua, b, ub, klausiamas žodis]
+  [full(`${SIDES}\\s+${PLACE}${AREA_WORD}`), 1, 2, 3, 4, 5],
+  [full(`${PLACE}?ilgis\\s+${N}\\s*${UNIT}\\s*,?\\s*(?:o\\s+|ir\\s+)?plotis\\s+${N}\\s*${UNIT}\\s*,?\\s*${AREA_ASKED}${AREA_WORD}`), 1, 2, 3, 4, 5],
+  [full(`${PLACE}krastines\\s+(?:yra\\s+)?${N}\\s*${UNIT}?\\s+ir\\s+${N}\\s*${UNIT}\\s*,?\\s*${AREA_ASKED}${AREA_WORD}`), 1, 2, 3, 4, 5],
+  [full(`kiek\\s+(kvadratini[a-z]*\\s+metr[a-z]*)\\s+(?:yra\\s+)?${SIDES}\\s+(?:dydzio\\s+)?(?:kambar(?:ys|yje)|staciakamp(?:is|yje)|sklyp(?:as|e)|grind(?:ys|yse)|sien(?:a|oje))`), 2, 3, 4, 5, 1],
+];
 const CHOOSE = '(?:issirinkti|isrinkti|parinkti|atrinkti|pasirinkti)';
-const WAYS = '(?:keliais\\s+budais|kiek\\s+(?:yra\\s+)?(?:skirtingu\\s+)?budu)\\s+(?:yra\\s+)?(?:galima\\s+)?';
+const WAYS = '(?:keliais\\s+(?:skirtingais\\s+)?budais|kiek\\s+(?:yra\\s+)?(?:skirtingu\\s+)?budu)\\s+(?:yra\\s+)?(?:galima\\s+)?';
 // tik atskiri, vienas nuo kito besiskiriantys daiktai: „poras“ ar „rūšis“ rinktųsi kitaip
 const THING = '(?:zmon|zmog|mokin|student|draug|drauges|knyg|dalyk|daikt|skaiciu|kort|kandidat|zaidej|darbuotoj|atstov|nari|element|vaik|mergin|vaikin|berniuk|mergait|dalyvi)[a-z]*';
 const SOME = `(?:\\s+(?:skirting[a-z]*\\s+)?${THING})?`;
 const CHOICE = [full(`${WAYS}${CHOOSE}\\s+(\\d+)${SOME}\\s+is\\s+(\\d+)${SOME}`), full(`${WAYS}is\\s+(\\d+)${SOME}\\s+${CHOOSE}\\s+(\\d+)${SOME}`)];
+// „iš 6 mokinių“ pirma: grupės dydis, tada kiek renkama
+const FROM_FIRST = [
+  full(`keliais\\s+(?:skirtingais\\s+)?budais\\s+is\\s+(\\d+)${SOME}\\s+(?:yra\\s+)?galima\\s+${CHOOSE}\\s+(\\d+)${SOME}`),
+  full(`is\\s+(\\d+)${SOME}\\s+(?:reikia\\s+|norime\\s+|noriu\\s+)?${CHOOSE}\\s+(\\d+)${SOME}\\s*,?\\s*keliais\\s+(?:skirtingais\\s+)?budais\\s+(?:tai\\s+)?(?:galima\\s+)?(?:tai\\s+)?padaryti`),
+];
 const CHOOSING = new RegExp(`^${WAYS}(?:.*\\s)?${CHOOSE}(?![a-z])`);
 
 const sum = (expr, unit = '') => () => { const r = exprResult(expr); return ready({ ...r, answer: r.answer + unit }); };
@@ -187,21 +213,29 @@ const AFTER_TIME = /^(?:(?:metu|dienu|menesiu|savaiciu|valandu|minuciu|sekundziu
 const worded = s => {
   let m;
   const t = joinThousands(s);
+  const up = change => new RegExp(`^(?:${UP})$`).test(change);
+  const off = percent => { if (+percent.replace(',', '.') > 100) fail('Kaina negali atpigti daugiau kaip 100 %.'); return percent; };
   for (const pattern of PRICE) if (priced(t) && (m = pattern.exec(t))) {
     const [price, change, percent] = pattern === PRICE[0] || pattern === PRICE[3] ? [m[1], m[2], m[3]] : [m[1], m[3], m[2]];
-    if (change !== 'pabrango' && +percent.replace(',', '.') > 100) fail('Kaina negali atpigti daugiau kaip 100 %.');
-    return sum(`${price} ${change === 'pabrango' ? '+' : '-'} ${percent}%`);
+    return sum(up(change) ? `${price} + ${percent}%` : `${price} - ${off(percent)}%`);
   }
+  if ((m = OFF_FIRST.exec(t))) return sum(`${m[2]} - ${off(m[1])}%`);
+  if (priced(t) && (m = SAVED_FIRST.exec(t))) return sum(`${m[1]} * ${off(m[2])}%`);
   for (const pattern of DIFFERENCE) if (priced(t) && (m = pattern.exec(t))) {
     const [price, change, percent] = pattern === DIFFERENCE[0] ? [m[1], m[2], m[3]] : [m[1], m[3], m[2]];
-    if (/sutaup/.test(t) ? change === 'pabrango' : (change === 'atpigo' && /pabrango$/.test(t)) || (change === 'pabrango' && /atpigo$/.test(t))) return null;
-    if (change !== 'pabrango' && +percent.replace(',', '.') > 100) fail('Kaina negali atpigti daugiau kaip 100 %.');
-    return sum(`${price} * ${percent}%`);
+    // klausiama „kiek pabrango“, nors atpigo, – ne tas klausimas
+    if (/sutaup/.test(t) ? up(change) : /pabrango(?: eur[a-z]*)?$/.test(t) ? !up(change) : /atpigo(?: eur[a-z]*)?$/.test(t) && up(change)) return null;
+    return sum(`${price} * ${up(change) ? percent : off(percent)}%`);
   }
   // „30 iš 120 kiek procentų“
-  if ((m = full(`${N}${EUR}\\s+(?:is|nuo)\\s+${N}${EUR}\\s*,?\\s*(?:tai\\s+)?(?:yra\\s+)?kiek\\s+(?:tai\\s+)?(?:yra\\s+)?(?:procent[a-z]*|proc\\.?|%)`).exec(t))) {
+  if ((m = full(`${N}${EUR}\\s+(?:is|nuo)\\s+${N}${EUR}\\s*[,–-]?\\s*(?:tai\\s+)?(?:yra\\s+)?kiek\\s+(?:tai\\s+)?(?:yra\\s+)?(?:procent[a-z]*|proc\\.?|%)`).exec(t))) {
     const [, a, b] = m; return () => ready(SK.solve(`kiek procentų ${a} sudaro nuo ${b}`));
   }
+  if ((m = full(`(?:koki\\s+procenta|kiek\\s+procentu)\\s+sudaro\\s+${N}${EUR}\\s+is\\s+${N}${EUR}`).exec(t))) {
+    const [, a, b] = m; return () => ready(SK.solve(`kiek procentų ${a} sudaro nuo ${b}`));
+  }
+  if ((m = full(`(?:kiek\\s+(?:yra|bus)\\s+)?${N}\\s*proc\\.?\\s+nuo\\s+${N}${EUR}`).exec(t))) return sum(`${m[2]} * ${m[1]}%`);
+  if ((m = full(`prie\\s+${N}${EUR}\\s+(?:pridek|prideti|pridejus|pridekite)\\s+${N}(${PCT})?`).exec(t))) return sum(`${m[1]} + ${m[2]}${m[3] ? '%' : ''}`);
   // „50% nuo 20% nuo 1000“
   if ((m = full(`(?:kiek\\s+(?:yra|bus)\\s+)?((?:\\d+(?:[.,]\\d+)?${PCT}\\s+nuo\\s+){2,})${N}${EUR}`).exec(t))) {
     const parts = m[1].match(/\d+(?:[.,]\d+)?/g); return sum(`${m[2]} * ${parts.reverse().map(p => `${p}%`).join(' * ')}`);
@@ -224,7 +258,9 @@ const worded = s => {
     return sum(`${had} ${gained ? '+' : '-'} ${amount}`);
   }
   if (!BIG.test(t) && (m = GROUPS.exec(t))) {
-    const [, count, group, size, thing, asked] = m;
+    const [, count, group, size, thing, total, named] = m, asked = total || named;
+    // „kiek kiaušinių“ be „iš viso“ – tik apie tą patį daiktą, kuris suskaičiuotas
+    if (named && (!thing || named.slice(0, 4) !== thing.slice(0, 4))) return null;
     // „3 kauliukai po 6 sienas, kiek iš viso“ gali klausti ir variantų; „… iš viso komandų“ – ne sandaugos
     if (/^(?:kauliuk|monet|kart|proc|eur|ct$|cent|doler)/.test(group) || (thing && (/^sien/.test(thing) || AFTER_TIME.test(thing))) || /^(?:por|komand|grup|variant|kombinac|derin|bud|proc|dien|met|menes|savait|valand|minu)/.test(asked && asked !== thing ? asked : '')) return null;
     if (asked && (thing ? asked.slice(0, 4) !== thing.slice(0, 4) : asked.slice(0, 4) === group.slice(0, 4))) return null;
@@ -240,8 +276,8 @@ const worded = s => {
     }
   }
   if ((m = REMAINDER.exec(s))) { const [a, b] = m.slice(1).filter(x => x !== undefined); return sum(`${a} mod ${b}`); }
-  for (const pattern of AREA) if ((m = pattern.exec(s))) {
-    const last = pattern === AREA[0], [a, ua, b, ub] = m.slice(last ? 1 : 2, last ? 5 : 6), asked = m[last ? 5 : 1];
+  for (const [pattern, ...at] of [[AREA[0], 1, 2, 3, 4, 5], [AREA[1], 2, 3, 4, 5, 1], ...AREA_MORE]) if ((m = pattern.exec(s))) {
+    const [a, ua, b, ub, asked] = at.map(i => m[i]);
     if (ua && ua !== ub) fail('Kraštinės skirtingais vienetais. Parašykite abi tais pačiais, pvz., „4 x 5 m“.');
     if (/^kvadratini/.test(asked) && ub !== 'm') fail('Klausiate kvadratinių metrų, o kraštinės ne metrais. Parašykite jas metrais, pvz., „0,4 x 0,5 m“.');
     return sum(`${a} * ${b}`, ` ${ub}²`);
@@ -254,6 +290,11 @@ const worded = s => {
       if (k > n) fail(`Iš ${n} negalima išsirinkti ${k} be pasikartojimų.`);
       return () => ready(comboResult('C', n, k, false, null));
     }
+  }
+  for (const pattern of FROM_FIRST) if ((m = pattern.exec(d))) {
+    const n = +m[1], k = +m[2];
+    if (k > n) fail(`Iš ${n} negalima išsirinkti ${k} be pasikartojimų.`);
+    return () => ready(comboResult('C', n, k, false, null));
   }
   return null;
 };

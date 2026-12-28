@@ -196,3 +196,61 @@ test("impossible discounts, item counts, two rooms and queens", () => {
   assert.match(reply("su 5 kortom be karalienių").text, /damų: nė vieno/);
   answers([["Prekė kainavo 80 eurų, atpigo 15%. Kiek kainuoja dabar?", "68"]]);
 });
+
+// ---------- the same questions, said other ways ----------
+
+test("prices, percentages and word problems in another order", () => {
+  answers([
+    ["prekė kainavo 80 eurų ir atpigo 25%. Kiek ji kainuoja dabar?", "60"],
+    ["batai kainuoja 80 eurų, jiems taikoma 25% nuolaida, kiek kainuos", "60"],
+    ["prekės kaina 80 €, nuolaida 25 %. Kiek reikės mokėti?", "60"],
+    ["25% nuolaida nuo 80 eurų, kiek liks mokėti", "60"],
+    ["kiek sutaupysiu, jei 80 eurų prekei taikoma 25% nuolaida", "20"],
+    ["kaina buvo 80 eurų, pakilo 25%, kokia dabar kaina", "100"],
+    ["kaina buvo 80 eurų, nukrito 25%, kokia dabar kaina", "60"],
+    ["30 iš 120 - kiek tai procentų?", "25 %"],
+    ["kokį procentą sudaro 30 iš 120", "25 %"],
+    ["prie 50 pridėti 20%", "60"],
+    ["20 proc. nuo 50", "10"],
+    ["yra 5 dėžės po 4 obuolius, kiek obuolių iš viso", "20"],
+    ["5 krepšiai po 4 kiaušinius, kiek kiaušinių", "20"],
+    ["raskite skaičių 2, 4 ir 9 vidurkį", "5"],
+    ["koks yra skaičių 10, 20, 30 ir 40 aritmetinis vidurkis?", "25"],
+    ["apskaičiuok 2, 4 ir 9 vidurkį", "5"],
+    ["4 x 5 m kambario plotas", "20 m²"],
+    ["kambario ilgis 4 m, plotis 5 m, koks plotas", "20 m²"],
+    ["stačiakampio kraštinės 4 ir 5 cm, koks plotas", "20 cm²"],
+    ["kiek kvadratinių metrų yra 4 x 5 m kambarys", "20 m²"],
+    ["keliais būdais iš 6 mokinių galima išrinkti 4", "15"],
+    ["iš 6 žmonių reikia išrinkti 4, keliais būdais tai galima padaryti", "15"],
+    ["keliais skirtingais būdais galima išsirinkti 4 iš 6", "15"],
+  ]);
+  asks(["5 krepšiai po 4 kiaušinius, kiek obuolių", "kaina buvo 80 eurų, pakilo 25%, kiek atpigo"]);
+});
+
+test("dice, cards and coins said other ways give the same numbers", () => {
+  for (const [a, b] of [
+    ["2 kauliukai suma ne didesnė kaip 7", "2 kauliukai suma daugiausiai 7"],
+    ["2 kauliukai suma ne mažesnė kaip 7", "2 kauliukai suma bent 7"],
+    ["2 kauliukai suma nebus 7", "2 kauliukai suma ne 7"],
+    ["2 kauliukai suma tarp 5 ir 7 imtinai", "2 kauliukai suma nuo 5 iki 7"],
+    ["2 kauliukai šešetas neiškris nė karto", "2 kauliukai be šešetų"],
+    ["traukiu 5 kortas, kokia tikimybė, kad bus daugiausiai 2 tūzai", "su 5 kortom daugiausiai 2 tūzai"],
+    ["su 5 kortom ne daugiau 2 tūzų", "su 5 kortom daugiausiai 2 tūzai"],
+    ["traukiu 5 kortas, kokia tikimybė kad bus bent 2 tūzus", "su 5 kortom bent 2 tūzus"],
+    ["3 monetos, kokia tikimybė gauti visus herbus", "3 monetos visi herbai"],
+    ["3 kartus metu monetą, kokia tikimybė kad visada herbas", "3 monetos visi herbai"],
+    ["3 monetos be herbų", "3 monetos visi skaičiai"],
+  ]) {
+    const [one, other] = [reply(a), reply(b)];
+    assert.ok(one.understood && other.understood, `${a}: ${one.text}`);
+    assert.equal(one.first.split(":").pop().trim(), other.first.split(":").pop().trim(), a);
+  }
+  asks(["2 kauliukai suma tarp 5 ir 7"], /su pačiais/);
+});
+
+test("typed without diacritics, „negauti ne vieno“ still means none", () => {
+  assert.equal(reply("su 5 kortom negauti ne vieno tuzo").first, reply("su 5 kortom negauti nė vieno tūzo").first);
+  assert.equal(reply("2 kauliukai neiskrenta ne vienas sesetas").first, reply("2 kauliukai be šešetų").first);
+  asks(["su 5 kortom ne vieno tuzo", "3 kauliukai ne vienas sesetas"], /daugiau nei vienas/);
+});

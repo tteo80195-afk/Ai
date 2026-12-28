@@ -11,7 +11,7 @@ const COMMON = words(NUMBER_WORD + '|su|is|ir|ar|o|a|kas|kuri|kuris|kokia|koks|k
   + 'gaut(?:i|um|u)?|gausiu|gausime|surinkti|istraukti|traukiant|turiu|turi|turint|pasitaiko|skaiciuok[a-z]*|suskaiciuok[a-z]*|apskaiciuok[a-z]*|paskaiciuok[a-z]*|'
   + 'butu|gaut[a-z]*|kart(?:a|as|u|us|ai)?|mln|milijon[a-z]*|tukst[a-z]*|test[a-z]*|patikrin[a-z]*|simuliuo[a-z]*');
 const BY_TYPE = {
-  Kortos: words('kort[a-z]{0,4}|cards?|kalad[a-z]*|poker[a-z]*|flush[a-z]*|fl[aeo]s[a-z]*|straight[a-z]*|stre?it[a-z]*|full?|fullhouse|fullhaus|house[a-z]*|haus[a-z]*|'
+  Kortos: words('traukiu|trauksiu|istrauksiu|kort[a-z]{0,4}|cards?|kalad[a-z]*|poker[a-z]*|flush[a-z]*|fl[aeo]s[a-z]*|straight[a-z]*|stre?it[a-z]*|full?|fullhouse|fullhaus|house[a-z]*|haus[a-z]*|'
     + 'por(?:a|os|as|u|omis)|pairs?|vienod[a-z]*|of|kind|trijul[a-z]*|trips|set(?:as|ai)?|quads?|kare|ketvert[a-z]*|tuz[a-z]*|karal[a-z]*|dam(?:a|os|as|u)|valet[a-z]*|'
     + 'sird[a-z]*|bugn[a-z]*|kryz[a-z]*|vyn(?:as|ai|u|us)|pik(?:as|ai|u|us)|(?:dz|j)oker[a-z]*|eil(?:e|es|iu|ese)|spalvot[a-z]*|spalvos|rusies|vienos|standartin[a-z]*|'
     + 'ranka|rankoje|zem[a-z]*|auksta[a-z]*|gali|buti|kombinacij[a-z]*'),
