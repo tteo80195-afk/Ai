@@ -460,7 +460,8 @@ function trialSteps(SK, result) {
 // The section under an answer. `result` is what SK.solve returned.
 export function explain(SK, result, options = {}) {
   let body;
-  if (result.type === "Kortos") body = cardSteps(SK, result, options);
+  if (result.checked) body = result.steps.flatMap((step) => step.l).map((line) => `- ${line}`).join("\n");
+  else if (result.type === "Kortos") body = cardSteps(SK, result, options);
   else if (result.type === "Kauliukai") body = diceSteps(SK, result);
   else body = otherSteps(SK, result);
   return `${HEADING}\n\n${body}`.replace(/\n{3,}/g, "\n\n").trim();

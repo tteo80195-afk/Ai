@@ -42,7 +42,7 @@ let engine;
 function isEveryday(plainText) {
   engine ??= createEngine();
   try {
-    return engine.everyday(plainText) !== null;
+    return engine.special(plainText) !== null || engine.everyday(plainText) !== null;
   } catch (err) {
     if (err instanceof engine.SkError) return true;
     throw err;

@@ -390,6 +390,7 @@ const solve = text => {
   if (/(?<![\d:])\d{1,2}:[0-5]\d\s*(?:[-+−–]|plius\b|minus\b|ir\b)\s*\d{1,2}:[0-5]\d(?![\d:])/i.test(orig)) fail('Laiko neskaičiuoju. Jei tai dalyba, dvitaškį apsupkite tarpais, pvz., „100 : 25 + 2“.');
   const s0 = strip(orig), words = /[a-z]{3,}/.test(s0.replace(/sqrt|cbrt|root|abs|exp|log|sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|floor|ceil|round|fact|conj|arg|dbd|gcd|mbk|lcm|max|min|fib|arc|mod|saknis/g, ' '));
   let [s, trials] = words ? takeTrials(joinThousands(s0)) : [s0, 0]; if (words) s = expand(s); const out = r => ({ warn: [], extra: [], ...r, trials: r.sim ? trials : 0, input: orig });
+  const special = SK.special(orig); if (special) return { ...special(), input: orig };
   const plain = everyday(joinThousands(s0)); if (plain !== null) return out(exprResult(plain));
   if (words) {
     if (/\bpalukan/.test(s)) { const r = parsePercent(undash(s)); if (r) return out(r); }
@@ -427,5 +428,5 @@ const solve = text => {
   if (words && /[a-z]{3,}.*\s[a-z]{3,}/.test(body)) fail('Šios užduoties nesupratau. Nespėlioju, kad nesuklaidinčiau. Pabandyk trumpiau, pagal vieną iš pavyzdžių.');
   return out(exprResult(body));
 };
-Object.assign(SK, { solve, parseCards, comboResult, everyday });
+Object.assign(SK, { solve, parseCards, comboResult, everyday, exprResult, digits, joinThousands });
 }

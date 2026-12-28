@@ -171,6 +171,13 @@ const normalise = input => {
   if (numbers.problem) return { text: input, game: false, problem: numbers.problem };
   // be diakritikų „ne vienas“ (daugiau nei vienas) ir „nė vienas“ (nei vienas) atrodo vienodai, todėl tikrinama prieš jas numetant
   if (/(?<![\p{L}])ne\s+vien(?:as|a|ą|o|am|u|os)(?![\p{L}])/iu.test(input.normalize('NFC'))) return { text: input, game: false, problem: '„Ne vienas“ gali reikšti „daugiau nei vienas“ arba „nė vienas“. Rašykite „bent 2“ arba „nė vieno“.' };
+  // sakiniai, kuriuos skaito engine-everyday.js, toliau neperrašomi
+  try {
+    if (SK.special(input)) return { text: input, game: false, problem: null };
+  } catch (e) {
+    if (!(e instanceof SK.SkError)) throw e;
+    return { text: input, game: false, problem: e.message };
+  }
   // „dvidešimt du“ būtų perskaityta kaip du skaičiai, o „du tūkstančiai“ – kaip du
   if (/\b(?:dvidesimt|trisdesimt)\s+(?:vien|du\b|dvi|try|tri|ketur|penk|ses|septyn|astuon|devyn)|\b(?:simt[a-z]*|tukstanc[a-z]+)\b/.test(SK.strip(input)) && !/\d\s*tukst/.test(SK.strip(input))) return { text: input, game: false, problem: 'Sudėtinius skaičius rašykite skaitmenimis, pvz., „22“ arba „2000“.' };
   const text = numbers.text || input, note = numbers.note;

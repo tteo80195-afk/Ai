@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { answerQuestion } from "../src/calc/answer.js";
+import { isCalculation, isSurelyCalculation } from "../src/calc/index.js";
+import { createEngine } from "../src/calc/sources.js";
+
+const SK = createEngine();
+const plain = (text) => text.replace(/[\u00a0\u202f]/g, " ");
+const reply = (question) => {
+  const made = answerQuestion(SK, question);
+  const text = plain(made.understood ? made.text : made.reason);
+  return { understood: made.understood, text, first: text.split("\n")[0].replaceAll("**", "") };
+};
+const answers = (rows) => {
+  for (const [question, value, reading] of rows) {
+    const made = reply(question);
+    assert.ok(made.understood, `${question}: ${made.text}`);
+    assert.equal(made.first, value, question);
+    if (reading) assert.ok(made.text.includes(`Supratau taip: \`${reading}`), `${question}: ${made.text}`);
+    assert.equal(isCalculation(question), true, question);
+    assert.equal(isSurelyCalculation(question), true, question);
+  }
+};
+const asks = (questions, reason) => {
+  for (const question of questions) {
+    const made = reply(question);
+    assert.equal(made.understood, false, `${question}: ${made.text}`);
+    if (reason) assert.match(made.text, reason, question);
+  }
+};
+
+// ---------- 1. price with a discount ----------
+
+test("a price after a discount is worked out, however it is said", () => {
+  answers([
+    ["kainavo 80 eur, atpigo 25%, kiek dabar kainuoja", "60", "Skaičiavimas: 80 − 25%"],
+    ["prekė 80 eur su 25% nuolaida, kiek mokėsiu", "60", "Skaičiavimas: 80 − 25%"],
+    ["kiek kainuos 80 eurų prekė su 25% nuolaida", "60", "Skaičiavimas: 80 − 25%"],
+    ["prekė 80 eur, nuolaida 25%, kiek mokėsiu", "60"],
+    ["Labas, kainavo 80 eurų, atpigo 25 procentais, kiek dabar kainuoja?", "60"],
+    ["kainavo 80 eur, pabrango 25%, kiek dabar kainuoja", "100"],
+  ]);
+});
+
+test("asked how much cheaper, the answer is the difference and not the new price", () => {
+  answers([
+    ["kainavo 80 eur, atpigo 25%, kiek atpigo", "20"],
+    ["prekė 80 eur su 25% nuolaida, kiek sutaupysiu", "20"],
+    ["kainavo 80 eur, pabrango 25%, kiek pabrango", "20"],
+  ]);
+  asks(["kainavo 80 eur, atpigo 25%, kiek pabrango"]);
+});
+
+test("VAT and a price already discounted are not guessed at", () => {
+  asks(["prekė 80 eur be PVM su 25% nuolaida, kiek mokėsiu", "kiek kainuos 80 eur prekė be PVM"], /PVM/);
+  asks(["prekė kainuoja 80 eur su 25% nuolaida, kiek kainavo"]);
+});
+
+// ---------- 2, 3, 7. percentages and choosing ----------
+
+test("what percentage one number is of another", () => {
+  answers([["30 iš 120 kiek procentų", "25 %", "Procentai: kiek procentų 30 sudaro nuo 120"]]);
+});
+
+test("„keliais būdais išsirinkti“ is a count of combinations", () => {
+  answers([
+    ["keliais būdais galima išsirinkti 4 iš 6", "15", "Variantai: iš 6 po 4"],
+    ["keliais būdais galima išsirinkti 2 žmones iš 5", "10"],
+    ["kiek yra būdų išsirinkti 4 iš 6", "15"],
+  ]);
+  asks(["keliais būdais galima išsirinkti 4 iš 6 su pasikartojimais"], /tvarka/);
+  asks(["keliais būdais galima išsirinkti 7 iš 6"], /negalima/);
+});
+
+test("percentages of percentages, and percentages one after another", () => {
+  answers([["50% nuo 20% nuo 1000", "100"], ["100 plius 10% minus 10%", "99", "Skaičiavimas: 100 + 10% − 10%"]]);
+});
+
+// ---------- 4. dice ----------
+
+test("conditions on dice, each checked against counting every throw", () => {
+  const throws = (n) => n === 0 ? [[]] : throws(n - 1).flatMap((t) => [1, 2, 3, 4, 5, 6].map((f) => [...t, f]));
+  const sum = (t) => t.reduce((a, b) => a + b, 0);
+  const cases = [
+    [3, "suma daugiausiai 7", (t) => sum(t) <= 7],
+    [2, "negauti nė vieno šešeto", (t) => !t.includes(6)],
+    [3, "tikimybė kad neiškrenta šešetas", (t) => !t.includes(6)],
+    [3, "be šešetų", (t) => !t.includes(6)],
+    [2, "suma lyginė", (t) => sum(t) % 2 === 0],
+    [3, "suma nelyginė", (t) => sum(t) % 2 === 1],
+    [2, "suma pirminė", (t) => [2, 3, 5, 7, 11].includes(sum(t))],
+    [2, "suma ne 7", (t) => sum(t) !== 7],
+    [3, "suma nuo 5 iki 7", (t) => sum(t) >= 5 && sum(t) <= 7],
+    [2, "suma 7 arba 8", (t) => sum(t) === 7 || sum(t) === 8],
+    [3, "visi skirtingi", (t) => new Set(t).size === t.length],
+    [5, "suma ne 17", (t) => sum(t) !== 17],
+  ];
+  for (const [n, condition, fits] of cases) {
+    const all = throws(n), question = `${n} kauliukai, ${condition}`, made = reply(question);
+    assert.ok(made.understood, `${question}: ${made.text}`);
+    assert.equal(made.first, plain(SK.pct(BigInt(all.filter(fits).length), BigInt(all.length))), question);
+    assert.ok(made.text.includes("Supratau taip: `Kauliukai:"), question);
+    assert.equal(isSurelyCalculation(question), true, question);
+  }
+});
+
+test("unclear conditions on dice are asked about", () => {
+  asks(["3 kauliukai ne vienas šešetas"], /daugiau nei vienas/);
+  asks(["3 kauliukai ne visi skirtingi", "2 kauliukai suma ne 7 arba 8", "3 kauliukai be šešetų ir penketų", "2 kauliukai suma 7 ir 8", "3 kauliukai po 6 sienas, kiek iš viso"]);
+  asks(["3 kauliukai suma nuo 7 iki 5"], /Intervalo/);
+});
+
+// ---------- 5. aces ----------
+
+test("how many aces: at most, fewer, more, none, a range and either of two", () => {
+  // tikimybė gauti lygiai j tūzų su 5 kortomis, suskaičiuota atskirai nuo variklio
+  const choose = (n, k) => { let r = 1n; for (let i = 0; i < k; i++) r = r * BigInt(n - i) / BigInt(i + 1); return r; };
+  const cases = [
+    ["daugiausiai 2 tūzai", (j) => j <= 2], ["ne daugiau kaip 2 tūzai", (j) => j <= 2], ["mažiau nei 2 tūzai", (j) => j < 2], ["daugiau nei 1 tūzas", (j) => j > 1],
+    ["negauti nė vieno tūzo", (j) => j === 0], ["nuo 1 iki 2 tūzų", (j) => j >= 1 && j <= 2], ["1 arba 2 tūzus", (j) => j === 1 || j === 2],
+  ];
+  for (const [condition, fits] of cases) {
+    let good = 0n;
+    for (let j = 0; j <= 4; j++) if (fits(j)) good += choose(4, j) * choose(48, 5 - j);
+    const question = `su 5 kortom ${condition}`, made = reply(question);
+    assert.ok(made.understood, `${question}: ${made.text}`);
+    assert.equal(made.first, plain(SK.pct(good, choose(52, 5))), question);
+    assert.ok(made.text.includes("Supratau taip: `Kortų tikimybė: 5 kortos iš 52; tūzų:"), `${question}: ${made.text}`);
+  }
+  asks(["su 5 kortom ne vienas tūzas"], /daugiau nei vienas/);
+  asks(["su 5 kortom daugiausiai 2 tūzai ir 1 karalius", "su 5 kortom be pikų tūzo"]);
+});
+
+// ---------- 6. coins ----------
+
+test("all heads and at least so many tails", () => {
+  answers([["3 monetos, visi herbai", "12,5 %", "Monetos: 3 metimai; herbų: tiksliai 3"], ["3 monetos bent 2 skaičiai", "50 %", "Monetos: 3 metimai; skaičių: bent 2"]]);
+  asks(["3 monetos ne vienas herbas"], /daugiau nei vienas/);
+  asks(["3 monetos ne visi herbai"]);
+});
+
+// ---------- 8. short word problems ----------
+
+test("short word problems", () => {
+  answers([
+    ["turėjau 100 eurų, išleidau 30, kiek liko", "70", "Skaičiavimas: 100 − 30"],
+    ["5 dėžės po 4 obuolius, kiek iš viso", "20", "Skaičiavimas: 5 · 4"],
+    ["2, 4 ir 9 vidurkis", "5", "Skaičiavimas: (2 + 4 + 9) / 3"],
+    ["17 dalinant iš 5 liekana", "2", "Skaičiavimas: 17 mod 5"],
+    ["kambarys 4 x 5 m, koks plotas", "20 m²", "Skaičiavimas: 4 · 5"],
+  ]);
+});
+
+test("a word problem that could mean two things is asked about", () => {
+  asks(["turėjau 100 eurų, išleidau 30 centų, kiek liko"], /vienetais/);
+  asks(["kambarys 4 m x 500 cm, koks plotas"], /vienetais/);
+  asks(["vidurkis 2,4,9"], /kur baigiasi/);
+  asks(["10 žmonių po 2, kiek iš viso porų", "5 dėžės po 4 obuolius, kiek iš viso dėžių"]);
+});

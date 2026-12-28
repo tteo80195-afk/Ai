@@ -27,7 +27,7 @@ test("what is not understood is said so, never guessed", () => {
   for (const [question, reason] of [
     ["kokia tikimybė negauti nei vieno tūzo su 15 kortų", /Neiginio \(„negauti“\)/],
     ["su 15 kortų flush 8 be tūzų", /Neiginio \(„be“\)/],
-    ["5 kauliukai suma ne 17", /Neiginio/],
+    ["5 kauliukai ne visi vienodi", /Neiginio/],
     ["jei turiu 2 tūzus, kokia tikimybė flush 5 su 7 kortom", /Sąlyginės tikimybės/],
     ["kiek kortų reikia kad flush 8 tikimybė būtų 50%", /Atvirkštinio klausimo/],
     ["kokia tikimybė gauti flush", /kiek kortų rankoje/],

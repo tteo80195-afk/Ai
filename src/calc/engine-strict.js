@@ -16,9 +16,9 @@ const BY_TYPE = {
     + 'sird[a-z]*|bugn[a-z]*|kryz[a-z]*|vyn(?:as|ai|u|us)|pik(?:as|ai|u|us)|(?:dz|j)oker[a-z]*|eil(?:e|es|iu|ese)|spalvot[a-z]*|spalvos|rusies|vienos|standartin[a-z]*|'
     + 'ranka|rankoje|zem[a-z]*|auksta[a-z]*|gali|buti|kombinacij[a-z]*'),
   Kauliukai: words('kauliuk[a-z]*|d|met[a-z]*|ismet[a-z]*|mes(?:ti|damas|dama|im)[a-z]*|ismes[a-z]*|iskris[a-z]*|iskrenta|sum[a-z]*|sien[a-z]*|pusi[a-z]*|ak(?:iu|is|ys|u|utes|uciu)|vienet[a-z]*|dvejet[a-z]*|trejet[a-z]*|ketvert[a-z]*|'
-    + 'penket[a-z]*|seset[a-z]*|septynet[a-z]*|astuonet[a-z]*|devynet[a-z]*|vienod[a-z]*|visi|daugiau|maziau|daugiausia|maziausiai|nedaugiau|nemaziau|didesn[a-z]*|mazesn[a-z]*|virs|lygi|lygu|ne|nei|ne?vieno|kaip|uz'),
+    + 'penket[a-z]*|seset[a-z]*|septynet[a-z]*|astuonet[a-z]*|devynet[a-z]*|vienod[a-z]*|visi|daugiau|maziau|daugiausia[a-z]*|maziausiai|nedaugiau|nemaziau|didesn[a-z]*|mazesn[a-z]*|virs|lygi|lygu|ne|nei|ne?vieno|kaip|uz'),
 };
-BY_TYPE.Monetos = BY_TYPE.Bandymai = words('monet[a-z]*|herb[a-z]*|bandym[a-z]*|sekm[a-z]*|suvi[a-z]*|zaidim[a-z]*|met[a-z]*|ismet[a-z]*|iskris[a-z]*|iskrenta|daugiau|maziau|daugiausia|maziausiai|nedaugiau|nemaziau|virs|ne|nei|kaip|uz');
+BY_TYPE.Monetos = BY_TYPE.Bandymai = words('monet[a-z]*|herb[a-z]*|bandym[a-z]*|sekm[a-z]*|suvi[a-z]*|zaidim[a-z]*|met[a-z]*|ismet[a-z]*|iskris[a-z]*|iskrenta|daugiau|maziau|daugiausia[a-z]*|maziausiai|nedaugiau|nemaziau|virs|ne|nei|kaip|uz');
 BY_TYPE.Loterija = words('loterij[a-z]*|loto|jackpot|biliet[a-z]*|skaici[a-z]*|atspe[a-z]*|laime[a-z]*|pagrindin[a-z]*|aukso');
 BY_TYPE.Variantai = words('derin[a-z]*|variacij[a-z]*|variscij[a-z]*|gretin[a-z]*|kelin[a-z]*|perstat[a-z]*|permutac[a-z]*|kombinacij[a-z]*|pasikartoj[a-z]*|kartojim[a-z]*|kartotin[a-z]*|be|'
   + 'zodz[a-z]*|raidz[a-z]*|element[a-z]*|objekt[a-z]*|zmon[a-z]*|zmog[a-z]*|komand[a-z]*|poru|rinkti|isrinkti|budu|budai|galima|skirting[a-z]*');
@@ -39,7 +39,8 @@ const misread = (s, type) => {
 };
 const review = (input, r) => {
   const out = { denied: null, unknown: [], numbers: null };
-  if (!FREE.has(r.type)) return out;
+  // engine-everyday.js šablonai atitinka visą klausimą, todėl nepanaudotų žodžių jame nelieka
+  if (r.checked || !FREE.has(r.type)) return out;
   let s = SK.strip(input).replace(/\b(?:maziau|labiau|daugiau)\s+tiketin[a-z]*/g, ' reciau ');
   const counted = r.type === 'Kauliukai' || r.type === 'Monetos' || r.type === 'Bandymai'; // tik čia „nė vieno“ suprantama
   if (counted) s = s.replace(NONE, ' ');
