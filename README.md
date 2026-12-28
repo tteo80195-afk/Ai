@@ -8,8 +8,8 @@ nepamatuota:** matavimo įrankis paruoštas (žr. [Matavimas](#matavimas)), bet 
 jis dar nepaleistas. Kol nėra rezultatų faile `docs/REZULTATAI.md`, šis projektas to netvirtina.
 
 Yra ir **versija be interneto** (`paleisti-be-interneto.bat`): be raktų ir be ryšio veikia
-**žaidimų dirbtuvė**, sukurianti paruoštus žaidimus tinklalapiui, o pokalbis – jei kompiuteryje
-yra vietinis modelis. Žr. [docs/BE-INTERNETO.md](docs/BE-INTERNETO.md).
+**skaičiuotuvas** (ir atskirame puslapyje, ir pokalbyje) bei **žaidimų dirbtuvė**, sukurianti
+paruoštus žaidimus tinklalapiui, o laisvas pokalbis – jei kompiuteryje yra vietinis modelis. Žr. [docs/BE-INTERNETO.md](docs/BE-INTERNETO.md).
 
 Darbų būsena – [docs/PLANAS.md](docs/PLANAS.md). Saugumas – [docs/SAUGUMAS.md](docs/SAUGUMAS.md).
 
@@ -215,6 +215,7 @@ src/router.js           gylio parinkimas
 src/pipeline.js         juodraščiai → kritika → patikra → sprendimas; kainos suvestinė
 src/providers/          Claude (Anthropic SDK), ChatGPT ir Grok (OpenAI SDK, Responses API)
 src/setup.js, envfile.js  nustatymų puslapis: raktų tikrinimas ir įrašymas į .env
+src/calc/               skaičiuotuvas: variklis, jo puslapis, griežtumo patikra ir ryšys su pokalbiu
 src/games/              žaidimų dirbtuvė: penki žaidimai, jų taisyklės ir puslapio karkasas
 src/providers/local.js  vietinis modelis (Ollama) versijai be interneto
 src/guard.js            apsauga nuo paslėptų nurodymų

@@ -369,6 +369,7 @@ main {
 [data-p="claude"] { --c: var(--claude); }
 [data-p="grok"] { --c: var(--grok); }
 [data-p="local"] { --c: var(--muted); }
+[data-p="calc"] { --c: var(--ink); }
 .drawer-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .examples { display: grid; gap: 8px; }
@@ -453,7 +454,9 @@ main {
   margin: 10px 0 0 -8px;
 }
 
-.actions button {
+.actions button,
+.actions a {
+  text-decoration: none;
   border: 0;
   background: none;
   padding: 4px 8px;
@@ -462,7 +465,8 @@ main {
   color: var(--muted);
 }
 
-.actions button:hover { background: var(--sunken); color: var(--ink); }
+.actions button:hover,
+.actions a:hover { background: var(--sunken); color: var(--ink); }
 
 /* Only the latest answer can be asked again. */
 .msg.ai:not(:last-child) [data-action="retry"] { display: none; }

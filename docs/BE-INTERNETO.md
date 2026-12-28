@@ -15,6 +15,33 @@ Net jei faile `.env` yra API raktų, ši versija jų nenaudoja.
 
 ## Kas veikia
 
+### Skaičiuotuvas – veikia iškart, be jokio modelio
+
+Atsidaro adresu <http://127.0.0.1:3000/skaiciuotuvas.html>. Skaičiuoja tiksliai: kortų
+kombinacijų, kauliukų, loterijos ir bandymų tikimybes, variantus, didelius skaičius, lygtis,
+procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš projekto
+[Skaiciai](https://github.com/tteo80195-afk/Skaiciai) (`src/calc/`).
+
+**Pokalbyje be interneto** skaičiavimo klausimą pirmiausia sprendžia skaičiuotuvas:
+
+- Pvz.: „su 15 kortų kas rečiau full house 4+3 ar flush 8“ → rečiau flush 8: 1,9904 % prieš
+  2,3215 %. Po atsakymu visada parašyta, kaip užduotis suprasta („Supratau taip: …“).
+- Vietinis modelis, jei yra, tik paaiškina. Jo paaiškinimas nerodomas, jei jame yra skaičius,
+  kurio nėra klausime ar skaičiuotuvo atsakyme.
+- Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
+  formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
+
+Ribos, kurias verta žinoti:
+
+- Ar klausimas yra skaičiavimas, sprendžiama pagal taisykles. Neįprastai suformuluotas
+  klausimas gali nukeliauti modeliui kaip paprastas. Skaičiuotuvo atsakymą atpažinsite iš
+  užrašo „Skaičiuotuvas“.
+- Klausimai su prisegtais failais keliauja modeliui: skaičiuotuvas failų neskaito.
+- Modelio paaiškinimo tikrinami tik skaičiai skaitmenimis, ne tai, ką jis apie juos teigia.
+- Ankstesnių žinučių skaičiuotuvas nemato: „o su 16 kortų?“ reikia parašyti pilnai.
+- Pats skaičiuotuvo puslapis atlaidesnis už pokalbį: nepažįstamus žodžius parodo įspėjimu,
+  bet atsakymą vis tiek pateikia.
+
 ### Žaidimų dirbtuvė – veikia iškart, be jokio modelio
 
 Atsidaro adresu <http://127.0.0.1:3000/zaidimai.html>. Aprašote, kokio žaidimo norite, arba
@@ -65,4 +92,5 @@ Ko tikėtis:
 - **Su tikra Ollama ši dalis dar neišbandyta** – patikrinta tik su jos pakaitalu. Jei kas
   neveiks, pokalbyje bus parodyta priežastis.
 
-Jei vietinio modelio nėra, Trijulė be interneto iškart atidaro žaidimų dirbtuvę.
+Jei vietinio modelio nėra, Trijulė be interneto iškart atidaro žaidimų dirbtuvę. Grįžus į
+pokalbį, skaičiavimo klausimai veikia ir be modelio.

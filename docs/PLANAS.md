@@ -104,6 +104,13 @@ Trys gyliai; „Auto“ parenka pats, vartotojas gali nurodyti.
 Ko versija be interneto nedaro: nesujungia trijų modelių, neieško internete, netikrina atsakymų
 vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 
+## 5d etapas. Skaičiuotuvas be interneto
+
+- [x] Skaičiuotuvas iš projekto Skaiciai (šaka `claude/jolly-knuth-5bkdn8`) įkeltas į `src/calc/`; jo testai perkelti ir praeina
+- [x] Atskiras puslapis `/skaiciuotuvas.html`, veikiantis be interneto ir be modelio; saugumo politika leidžia tik jo paties scenarijus ir jokių ryšių
+- [x] Pokalbyje be interneto skaičiavimą sprendžia skaičiuotuvas; ko nesupranta – pasako, o ne spėja
+- [~] Vietinis modelis tik paaiškina, paaiškinimas su kitais skaičiais nerodomas (patikrinta tik su Ollama pakaitalu)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

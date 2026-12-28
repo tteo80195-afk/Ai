@@ -134,7 +134,7 @@ test("offline server: keys are ignored, nothing reaches the cloud, the workshop 
   // No search without internet, so the search mode is not offered.
   assert.deepEqual(config.modes.map((mode) => [mode.id, mode.lead]), [["chat", "local"], ["code", "local"], ["learn", "local"], ["texts", "local"]]);
 
-  const events = await readEvents(await post(url, { mode: "code", messages: [{ role: "user", content: "Aš dirbu mokytoja. Kiek bus 17 * 23 ir kodėl?" }] }));
+  const events = await readEvents(await post(url, { mode: "code", messages: [{ role: "user", content: "Aš dirbu mokytoja. Kodėl dangus mėlynas?" }] }));
   assert.equal(events.filter((e) => e.name === "final_delta").map((e) => e.data.text).join(""), "Atsakymas iš vietinio modelio.");
   // "Auto" does not spend a slow local call on judging the question, and
   // nothing is learned into memory.

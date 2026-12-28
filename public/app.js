@@ -31,6 +31,9 @@ const EXAMPLES = {
   ],
 };
 
+// Offered without internet, where the calculator answers such questions.
+const CALCULATION_EXAMPLE = "su 15 kortų kas rečiau full house 4+3 ar flush 8";
+
 const $ = (id) => document.getElementById(id);
 const els = {
   scroll: $("scroll"),
@@ -199,8 +202,9 @@ function renderWelcome() {
     }),
   );
 
+  const examples = EXAMPLES[state.mode] ?? [];
   els.examples.replaceChildren(
-    ...(EXAMPLES[state.mode] ?? []).map((text) => {
+    ...(config.offline ? [CALCULATION_EXAMPLE, ...examples.slice(0, 2)] : examples).map((text) => {
       const button = el("button", "", text);
       button.type = "button";
       button.addEventListener("click", () => send(text));
@@ -214,10 +218,12 @@ function renderWelcome() {
     const local = config.providers[0];
     els.notice.textContent = local?.configured
       ? `Versija be interneto: atsako šiame kompiuteryje veikiantis modelis „${local.model}“. Niekas nesiunčiama į internetą; paieškos ir trijų modelių sujungimo čia nėra. `
-      : "Versija be interneto. Pokalbiui reikia šiame kompiuteryje veikiančio modelio (programos „Ollama“ su atsisiųstu modeliu) – kaip jį įsidiegti, aprašyta faile docs/BE-INTERNETO.md. ";
-    const workshop = el("a", "", "Žaidimų dirbtuvė veikia ir be modelio");
+      : "Versija be interneto. Skaičiavimus atlieka skaičiuotuvas. Kitiems klausimams reikia šiame kompiuteryje veikiančio modelio (programos „Ollama“ su atsisiųstu modeliu) – kaip jį įsidiegti, aprašyta faile docs/BE-INTERNETO.md. ";
+    const sums = el("a", "", "Skaičiuotuvas");
+    sums.href = "/skaiciuotuvas.html";
+    const workshop = el("a", "", "žaidimų dirbtuvė");
     workshop.href = "/zaidimai.html";
-    els.notice.append(workshop, ".");
+    els.notice.append(sums, " ir ", workshop, " veikia ir be modelio.");
   } else if (missing.length === config.providers.length) {
     els.notice.textContent = "Neprijungtas nė vienas modelis. ";
     if (config.setup) els.notice.append(settingsLink("Įveskite API raktus nustatymuose"), ".");
@@ -511,6 +517,7 @@ function renderTurn(turn, node) {
   }
 
   node.replaceChildren(chips, answer);
+  if (turn.pending && turn.explaining) node.append(el("p", "waiting", "Vietinis modelis rašo paaiškinimą…"));
   const add = (child) => child && node.append(child);
   const flags = renderFlags(turn);
   if (flags) node.prepend(flags);
@@ -535,6 +542,11 @@ function renderTurn(turn, node) {
       copy.type = "button";
       copy.dataset.action = "copy";
       actions.append(copy);
+    }
+    if (turn.calc) {
+      const open = el("a", "", "Atidaryti skaičiuotuve");
+      open.href = `/skaiciuotuvas.html#u=${encodeURIComponent(turn.calc)}`;
+      actions.append(open);
     }
     const retry = el("button", "", "Bandyti dar kartą");
     retry.type = "button";
@@ -736,6 +748,12 @@ async function send(text, files = pending.filter((file) => file.id)) {
     final_delta(data) {
       turn.answer += data.text;
     },
+    calc(data) {
+      turn.calc = data.task;
+    },
+    explain(data) {
+      turn.explaining = data.state === "start";
+    },
     verdict(data) {
       turn.verdict = data;
     },
@@ -779,6 +797,7 @@ async function send(text, files = pending.filter((file) => file.id)) {
     if (err.name !== "AbortError") turn.error = err.message;
   } finally {
     turn.pending = false;
+    turn.explaining = false;
     turn.ms = performance.now() - started;
     for (const id of Object.keys(turn.status)) {
       if (turn.status[id] === "working") turn.status[id] = turn.answer ? "done" : "idle";
@@ -981,7 +1000,7 @@ async function start() {
     return;
   }
   els.settings.hidden = !config.setup;
-  labels = Object.fromEntries(config.providers.map((p) => [p.id, p.label]));
+  labels = { ...Object.fromEntries(config.providers.map((p) => [p.id, p.label])), calc: "Skaičiuotuvas" };
   if (!config.modes.some((m) => m.id === state.mode)) state.mode = "chat";
   if (!config.depths.some((d) => d.id === state.depth)) state.depth = "auto";
   els.depth.replaceChildren(

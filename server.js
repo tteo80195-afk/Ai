@@ -18,6 +18,8 @@ import { readEnvFileSync } from "./src/envfile.js";
 import { KEY_SETTINGS, createSetup } from "./src/setup.js";
 import { createDiagnostics } from "./src/diagnose.js";
 import { buildGame, interpret, listGames } from "./src/games/index.js";
+import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, keepsNumbers } from "./src/calc/index.js";
+import { refusalText } from "./src/calc/answer.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -59,6 +61,10 @@ const PREVIEW_HEADERS = {
   "Cache-Control": "no-store",
 };
 const MAX_PREVIEWS = 30;
+
+// How long a local model may take to explain a calculator's result.
+const EXPLAIN_TIMEOUT_MS = 120000;
+const EXPLAIN_MAX_TOKENS = 400;
 
 // How long a wrong password waits for its answer, to slow down guessing.
 const WRONG_PASSWORD_DELAY_MS = 1000;
@@ -244,6 +250,12 @@ export function createServer({
     ? createSetup({ env, envFile, prices, ledger, onChange: () => (providers = createProviders(env, { offline })) })
     : null;
   const diagnostics = createDiagnostics({ env, prices, ledger, timeoutMs: stepTimeoutMs });
+  const calculator = calculatorPage();
+  const calculatorHeaders = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": calculatorPolicy(calculator),
+    "Cache-Control": "no-cache",
+  };
 
   function authorized(req) {
     if (!password) return true;
@@ -359,8 +371,12 @@ export function createServer({
     const problem = validateChat(body);
     if (problem) throw new HttpError(400, problem);
     const messages = await resolveMessages(body.messages);
+    // Without internet a calculation goes to the calculator first. It costs
+    // nothing, so no spending limit stands in its way.
+    const asked = body.messages.at(-1);
+    const calculation = offline && !asked.attachments?.length && isCalculation(asked.content);
     const month = await ledger.month();
-    if (month.exhausted || (month.remainingUsd !== null && month.remainingUsd - spentInFlight() <= 0)) {
+    if (!calculation && (month.exhausted || (month.remainingUsd !== null && month.remainingUsd - spentInFlight() <= 0))) {
       throw new HttpError(
         402,
         `Pasiekta šio mėnesio išlaidų riba (${month.limitUsd.toFixed(2)} USD). Ją galima pakeisti kintamuoju MONTHLY_BUDGET_USD.`,
@@ -392,6 +408,10 @@ export function createServer({
     answering += 1;
     inFlight.add(calls);
     try {
+      if (calculation) {
+        await calculatorAnswer(asked.content, { emit, signal: controller.signal, calls });
+        return;
+      }
       const remembered = await memory.state();
       const { answered } = await runPipeline({
         providers,
@@ -438,6 +458,47 @@ export function createServer({
       clearInterval(heartbeat);
       res.end();
     }
+  }
+
+  // The calculator's result is sent exactly as it computed it. A model on
+  // this computer may then add an explanation, which is shown only if it
+  // states no number of its own.
+  async function calculatorAnswer(question, { emit, signal, calls }) {
+    emit("plan", { mode: "chat", lead: "calc", members: [] });
+    const result = await calculate(question, { signal });
+    if (signal.aborted) return;
+    const done = () => emit("done", { lead: "calc", truncated: false });
+    if (!result.understood) {
+      emit("final_delta", { text: refusalText(result.reason) });
+      return done();
+    }
+    emit("final_delta", { text: result.text });
+    emit("calc", { task: question });
+    const local = providers.local;
+    if (!(await local.status()).model) return done();
+
+    emit("explain", { state: "start" });
+    const started = Date.now();
+    let note;
+    try {
+      const reply = await local.run({
+        system: EXPLAIN_SYSTEM,
+        messages: [{ role: "user", content: `Klausimas: ${question}\n\nSkaičiuotuvo rezultatas:\n${result.text}` }],
+        maxOutputTokens: EXPLAIN_MAX_TOKENS,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(EXPLAIN_TIMEOUT_MS)]),
+      });
+      calls.push({ step: "explain", id: "local", model: reply.model, usage: reply.usage, usd: 0, ms: Date.now() - started });
+      const explanation = reply.text.trim();
+      if (!explanation) note = "_Vietinis modelis paaiškinimo nepateikė._";
+      else if (!keepsNumbers(explanation, `${question}\n${result.text}`)) {
+        note = "_Vietinio modelio paaiškinimas neparodytas: jame buvo skaičių, kurių skaičiuotuvas nepateikė._";
+      } else note = `**Vietinio modelio paaiškinimas** (skaičiuotuvas jo netikrino):\n\n${explanation}`;
+    } catch (err) {
+      note = `_Paaiškinimo nėra: ${err.message}._`;
+    }
+    emit("explain", { state: "done" });
+    emit("final_delta", { text: `\n\n---\n\n${note}` });
+    done();
   }
 
   async function upload(req, res) {
@@ -598,7 +659,10 @@ export function createServer({
     try {
       const { pathname } = new URL(req.url, "http://localhost");
       const preview = /^\/zaidimo-perziura\/([a-f0-9]{24})$/.exec(pathname);
-      if (preview && req.method === "GET") {
+      if (/^\/skaiciuotuvas(\.html)?$/.test(pathname) && (req.method === "GET" || req.method === "HEAD")) {
+        for (const [name, value] of Object.entries(calculatorHeaders)) res.setHeader(name, value);
+        res.writeHead(200).end(req.method === "HEAD" ? undefined : calculator);
+      } else if (preview && req.method === "GET") {
         const html = previews.get(preview[1]);
         if (!html) throw new HttpError(404, "Peržiūra nebegalioja. Sukurkite žaidimą iš naujo.");
         res.writeHead(200, PREVIEW_HEADERS);
@@ -660,6 +724,7 @@ if (isMain(import.meta.url)) {
     console.log(`Trijulė veikia: ${url}`);
     if (offline) {
       console.log("Versija be interneto: debesies modeliai nenaudojami, niekas nesiunčiama iš šio kompiuterio.");
+      console.log(`Skaičiuotuvas: ${url}/skaiciuotuvas.html`);
       console.log(`Žaidimų dirbtuvė: ${url}/zaidimai.html`);
     } else {
       const configured = Object.entries(createProviders())

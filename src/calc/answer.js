@@ -1,0 +1,105 @@
+// What the chat says for a calculation question: the calculator's own result,
+// or a plain statement that the question was not understood. Nothing here
+// guesses: a result that rests on an assumption is not shown.
+
+const MAX_ANSWER_CHARS = 1500;
+const MAX_ROWS = 25;
+
+// Courtesies and requests to explain are not part of the problem.
+export function cleanQuestion(text) {
+  return text
+    .replace(/(?<![\p{L}])(?:labas|sveiki|prašau|prašom|ačiū)(?![\p{L}])[,!.]?/giu, " ")
+    .replace(/(?<![\p{L}])(?:ir\s+)?paaiškink(?:ite)?(?:\s+(?:kaip|kodėl))?(?:\s+(?:taip|gavai|gaunasi|skaičiuojama|skaičiuojasi))?\s*(?=[?.!]*\s*$)/iu, " ")
+    .replace(/^\s*paaiškink(?:ite)?\s*[,:]\s*/iu, "")
+    .replace(/[,;]?\s+(?:ir\s+)?kodėl(?:\s+taip)?\s*(?=[?.!]*\s*$)/iu, " ")
+    .replace(/[\s,;:]+(?=[?.!]*\s*$)/u, "")
+    .trim();
+}
+
+// The scanner's warnings, said as the reason for not answering.
+function reasonFor(warning) {
+  if (/^Šios užduoties nesupratau/.test(warning)) return "Skaičiuotuvas neatpažino, ką tiksliai reikia skaičiuoti.";
+  if (/^Kombinacijų nenurodei/.test(warning)) return "Nenurodyta, kokios kombinacijos ieškoti (pvz., „flush 8“).";
+  if (/^Kortų skaičiaus/.test(warning)) return "Nenurodyta, kiek kortų rankoje (pvz., „su 15 kortų“).";
+  if (/^Šių skaičių/.test(warning)) return warning.replace("Šių skaičių nepanaudojau", "Nesupratau, ką reiškia skaičiai").replace(" Patikrink, ar gerai supratau.", "");
+  if (/^Full house/.test(warning)) return "Full house reikia dviejų skaičių, pvz., 4+3.";
+  return warning;
+}
+
+const table = (head, rows) =>
+  [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((row) => `| ${row.join(" | ")} |`)].join("\n");
+const cut = (value) => (value.length > MAX_ANSWER_CHARS ? `${value.slice(0, 600)} … ${value.slice(-60)} (visus skaitmenis rodo skaičiuotuvo puslapis)` : value);
+const bold = (value) => cut(value).split("\n").map((line) => `**${line}**`).join("\n");
+
+function cards(SK, question, result) {
+  const q = SK.strip(question);
+  const [, ...columns] = result.table.head;
+  const rows = result.table.rows;
+  const exact = /tiksliai|lygiai/.test(q);
+  const targets = result.targets.filter((target) => target.eq === exact);
+  const chance = (target) => SK.pct(target.n, target.d);
+  const often = /dazniau|lengviau|labiau tiketin/.test(q);
+  const rare = /reciau|sunkiau|maziau tiketin|stipr|geriau/.test(q);
+  const out = [];
+
+  if (rare || often) {
+    if (result.form.targets.length < 2 || targets.length !== result.form.targets.length) {
+      return { reason: "Palyginimui reikia bent dviejų kombinacijų, kurias abi moku skaičiuoti vienodai (full house „tiksliai“ neskaičiuoju)." };
+    }
+    const sorted = [...targets].sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
+    if (often) sorted.reverse();
+    const [first, ...rest] = sorted;
+    const name = (target) => target.label.replace(/^(Bent|Tiksliai) /, "");
+    if (rest.every((other) => other.n === first.n)) out.push(`**Vienodai dažnai: ${chance(first)}** (${sorted.map(name).join(", ")}).`);
+    else out.push(`**${often ? "Dažniau" : "Rečiau"} – ${name(first)}: ${chance(first)}** (${rest.map((other) => `${name(other)}: ${chance(other)}`).join(", ")}).`);
+  } else if (rows.length === 1) {
+    const [label, atLeast, oneIn, exactly] = rows[0];
+    out.push(exact && exactly !== "–" ? `**Tiksliai ${label}: ${exactly}**` : `**Bent ${label}: ${atLeast}** (vidutiniškai 1 kartą iš ${oneIn}).`);
+  } else {
+    out.push("**Tikimybės** (kiekviena kombinacija skaičiuota atskirai – ne „bent viena iš jų“ ir ne „abi kartu“):");
+  }
+  out.push(table(["Kombinacija", ...columns], rows));
+  out.push(`Supratau taip: ${SK.cardsText(result.form)}.`);
+  out.push(result.notes[0]);
+  return { text: out.join("\n\n") };
+}
+
+function format(SK, question, result) {
+  if (result.type === "Kortos") return cards(SK, question, result);
+  const out = [bold(result.answer)];
+  if (result.sub) out.push(result.sub);
+  if (result.table && result.table.rows.length > 1) {
+    out.push(table(result.table.head.slice(0, 3), result.table.rows.slice(0, MAX_ROWS).map((row) => row.slice(0, 3))));
+    if (result.table.rows.length > MAX_ROWS) out.push(`Rodomos ${MAX_ROWS} eilutės iš ${result.table.rows.length}; visas rodo skaičiuotuvo puslapis.`);
+  }
+  if (result.type === "Procentai") out.push(result.steps[0].l.join("\n"));
+  for (const line of result.extra) out.push(cut(line));
+  const understood = [result.type, result.title].filter(Boolean).join(": ");
+  out.push(`Supratau taip: ${understood.includes("`") ? understood : `\`${cut(understood)}\``}`);
+  return { text: out.join("\n\n") };
+}
+
+// Resolves a question to { understood: true, text } or { understood: false, reason }.
+export function answerQuestion(SK, text) {
+  const question = cleanQuestion(text);
+  const no = (reason) => ({ understood: false, reason });
+  let result;
+  try {
+    result = SK.solve(question);
+  } catch (err) {
+    if (err instanceof SK.SkError) return no(reasonFor(err.message));
+    if (err instanceof RangeError) return no("Skaičiai per dideli šiam įrenginiui.");
+    throw err;
+  }
+  const { denied, unknown, numbers } = SK.review(question, result);
+  if (denied) return no(`Neiginio („${denied}“) skaičiuoti nemoku.`);
+  if (unknown.length) return no(`Nesupratau: ${unknown.slice(0, 5).map((word) => `„${word}“`).join(", ")}.`);
+  if (numbers) return no(numbers);
+  if (result.warn.length) return no(result.warn.map(reasonFor).join(" "));
+  const formatted = format(SK, question, result);
+  return formatted.reason ? no(formatted.reason) : { understood: true, text: formatted.text };
+}
+
+export function refusalText(reason) {
+  return `**Šios užduoties nesupratau, todėl neskaičiuoju ir nespėlioju.**\n\n${reason}\n\nPabandykite parašyti trumpiau, pvz.: „su 15 kortų kas rečiau full house 4+3 ar flush 8“, „3 kauliukai, suma bent 15“, „15% nuo 200“.`;
+}

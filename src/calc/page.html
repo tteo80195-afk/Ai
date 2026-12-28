@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trijulė – skaičiuotuvas</title>
+<meta name="description" content="Skaičiuotuvas, kuris supranta užduotis, skaičiuoja tiksliai ir pasitikrina testu. Veikia be interneto.">
+<meta name="theme-color" content="#2743a6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232743a6'/%3E%3Cpath d='M14 33l9 15 13-34h15' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header><h1>Skaičiuotuvas</h1><p id="net">Veikia be interneto ir be modelio · <a href="/">Į pokalbį</a></p></header>
+<main>
+<section class="work">
+  <form id="ask">
+    <label for="task">Užduotis</label>
+    <textarea id="task" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Pvz.: su 15 kortų, 5 6 7 poros, flush 8 9"></textarea>
+    <div class="keys" id="keys" aria-label="Matematiniai ženklai"></div>
+    <div class="go"><button class="main" id="run">Skaičiuoti</button><button type="button" id="clear">Išvalyti</button><button type="button" id="stop" hidden>Stabdyti</button><span id="busy" role="status"></span></div>
+  </form>
+  <div id="out" aria-live="polite"></div>
+</section>
+<aside>
+  <section><h2>Pavyzdžiai</h2><div id="ex"></div></section>
+  <section><div class="hh"><h2>Istorija</h2><button type="button" id="hclear" class="link">Išvalyti</button></div><ul id="hist"></ul></section>
+</aside>
+</main>
+<script id="engine">
+/*ENGINE*/
+</script>
+<script>
+/*UI*/
+</script>
+</body>
+</html>
