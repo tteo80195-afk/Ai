@@ -125,6 +125,13 @@ vykdydama kodą; dirbtuvė nekuria žaidimų, kurių rūšies neturi.
 - [x] Dviprasmis „ir“ ar „ar“ atmetamas ir pasiūloma, kaip perklausti
 - [ ] „Abi kartu“ su džokeriais, straight flush junginiai, daugiau nei dvi kombinacijos
 
+## 5g etapas. „Kaip skaičiavau“
+
+- [x] Pokalbyje be interneto po atsakymu rodomos formulės ir tarpiniai skaičiai (`src/calc/explain.js`); lyginant – abiejų kombinacijų
+- [x] Kas per ilga ar neturi trumpos formulės, taip ir pasakoma; dėmenys, kurie nesusideda į atsakymą, nerodomi
+- [x] `test/explain.test.js`: parodyti skaičiai perskaityti iš teksto, perskaičiuoti, sudėti ir sutikrinti su atskiru skaičiavimu
+- [~] Modelis žingsnių negauna ir savų rodyti negali (patikrinta tik su Ollama pakaitalu)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API

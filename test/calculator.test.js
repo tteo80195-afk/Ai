@@ -87,7 +87,8 @@ test("calculations are told apart from other questions", () => {
 });
 
 test("an explanation may not state a number of its own", () => {
-  const source = answerQuestion(SK, TASK).text;
+  // The model is shown, and checked against, the answer without its steps.
+  const source = answerQuestion(SK, TASK).summary;
   assert.ok(keepsNumbers("Flush 8 pasitaiko rečiau: 1,9904 % prieš 2,3215 %, nes reikia 8 vienos rūšies kortų iš 15.", source));
   assert.ok(keepsNumbers("1. Imama 15 kortų.\n2. Reikia 8 vienos rūšies.", source));
   for (const wrong of ["Maždaug 2 % atvejų.", "Tikimybė yra 1,99 %.", "Reikia 7 kortų.", "Flush 8: 8 %."]) {
@@ -113,6 +114,18 @@ test("offline chat: the model explains after the result and changes nothing", as
   assert.match(model.requests[0].messages[1].content, /Skaičiuotuvo rezultatas:\n\*\*Rečiau – Flush 8/);
   assert.equal(events.at(-1).name, "cost");
   assert.equal(events.at(-1).data.usd, 0);
+});
+
+test("offline chat: the steps are the calculator's, whatever the model writes", async (t) => {
+  const alone = answerQuestion(SK, TASK).text;
+  // Every number here is in the answer, so only the arithmetic gives it away.
+  const model = await startModel(t, "Flush 8 retesnis: 15 − 8 ir 1,9904 %.");
+  const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });
+  const { text } = await ask(url, TASK);
+  assert.ok(text.startsWith(`${alone}\n\n---\n\n`), text);
+  assert.ok(!text.includes("retesnis: 15"), text);
+  assert.match(text, /paaiškinimas neparodytas: jame buvo savas skaičiavimas/);
+  assert.doesNotMatch(model.requests[0].messages[1].content, /Kaip skaičiavau/);
 });
 
 test("offline chat: an explanation with other numbers is not shown", async (t) => {

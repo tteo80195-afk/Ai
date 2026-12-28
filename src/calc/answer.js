@@ -1,6 +1,7 @@
 // What the chat says for a calculation question: the calculator's own result,
 // or a plain statement that the question was not understood. Nothing here
 // guesses: a result that rests on an assumption is not shown.
+import { explain } from "./explain.js";
 
 const MAX_ANSWER_CHARS = 1500;
 const MAX_ROWS = 25;
@@ -98,7 +99,6 @@ function format(SK, question, result, read) {
     out.push(table(result.table.head.slice(0, 3), result.table.rows.slice(0, MAX_ROWS).map((row) => row.slice(0, 3))));
     if (result.table.rows.length > MAX_ROWS) out.push(`Rodomos ${MAX_ROWS} eilutės iš ${result.table.rows.length}; visas rodo skaičiuotuvo puslapis.`);
   }
-  if (result.type === "Procentai") out.push(result.steps[0].l.join("\n"));
   for (const line of result.extra) out.push(cut(line));
   // For chances, the event asked about is part of how the question was read.
   const event = result.targets?.length <= 3 ? `; ${result.targets.map((target) => target.label.toLowerCase()).join(", ")}` : "";
@@ -126,6 +126,7 @@ export function answerQuestion(SK, text) {
   if (unknown.length) return no(`Nesupratau: ${unknown.slice(0, 5).map((word) => `„${word}“`).join(", ")}.`);
   if (numbers) return no(numbers);
   if (result.warn.length) return no(result.warn.map(reasonFor).join(" "));
+  const solved = result;
   if (read.op) {
     try {
       result = SK.opResult(result, read.op);
@@ -135,7 +136,10 @@ export function answerQuestion(SK, text) {
     }
   }
   const formatted = format(SK, question, result, read);
-  return formatted.reason ? no(formatted.reason) : { understood: true, text: formatted.text };
+  if (formatted.reason) return no(formatted.reason);
+  // `summary` is the answer alone: what a model may be shown and asked about.
+  const steps = explain(SK, solved, { op: read.op, exact: /tiksliai|lygiai/.test(SK.strip(question)) });
+  return { understood: true, text: `${formatted.text}\n\n${steps}`, summary: formatted.text };
 }
 
 export function refusalText(reason) {

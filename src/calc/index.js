@@ -106,12 +106,18 @@ export function calculate(text, { signal, timeoutMs = TIMEOUT_MS } = {}) {
 // ---------- the model's explanation ----------
 
 export const EXPLAIN_SYSTEM =
-  "Tu trumpai paaiškini skaičiuotuvo rezultatą ta kalba, kuria parašytas klausimas. Skaičiuotuvas jau viską suskaičiavo tiksliai. Neskaičiuok pats, neapvalink ir nekeisk skaičių, nerašyk jokio skaičiaus, kurio nėra rezultate. Rašyk 2–4 sakinius.";
+  "Tu trumpai paaiškini skaičiuotuvo rezultatą ta kalba, kuria parašytas klausimas. Skaičiuotuvas jau viską suskaičiavo tiksliai. Neskaičiuok pats, neapvalink ir nekeisk skaičių, nerašyk jokio skaičiaus, kurio nėra rezultate. Formulių ir skaičiavimo žingsnių nerašyk – juos jau parodė skaičiuotuvas. Rašyk 2–4 sakinius.";
 
 const numbersIn = (text) => {
   const tidy = text.replace(/^\s*\d+[.)]\s+/gm, "").replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1");
   return [...tidy.matchAll(/(\d+(?:[.,]\d+)*)(\s*(?:%|proc))?/g)].map(([, value, percent]) => ({ value: value.replace(/,/g, "."), percent: Boolean(percent) }));
 };
+
+// Formulas and worked arithmetic are the calculator's to show, not a model's.
+// „4+3“ is the name of a full house, so a plus counts only between spaces.
+export function writesSteps(explanation) {
+  return /=|[·×÷∑Σ]|\bC\s*\(|\d\s+[+*\/−-]\s+\d|kaip\s+skai[cč]iav/i.test(explanation);
+}
 
 // True when the explanation states no number that the calculator did not. A
 // percentage must have been a percentage there too.

@@ -35,8 +35,17 @@ procentus. Tikimybes galima patikrinti atsitiktiniu testu. Kodas perkeltas iš p
   - „15 kortų, gauti bent vieną: flush 8 arba full house 4+3“ → 4,3012 %;
   - „15 kortų, gauti flush 8 ir full house 4+3 kartu“ → 0,01074 % (ta pati korta gali
     priklausyti abiem kombinacijoms).
-- Vietinis modelis, jei yra, tik paaiškina. Jo paaiškinimas nerodomas, jei jame yra skaičius,
-  kurio nėra klausime ar skaičiuotuvo atsakyme.
+- Po atsakymu yra dalis **„Kaip skaičiavau“**: formulės su tarpiniais skaičiais, kurie susideda
+  į atsakymą. Pvz., flush 8 su 15 kortų: 4 · suma per k nuo 8 iki 13 iš C(13; k) · C(39; 15 − k)
+  = 89 196 971 968 rankos iš C(52; 15). Lyginant ar jungiant dvi kombinacijas rodomi abiejų
+  žingsniai.
+  - Kai dėmenų per daug arba trumpos formulės nėra, taip ir parašyta, o žingsniai neišgalvojami.
+  - Skaičiai R(m; r) ir W(m) – tarpiniai, kuriems vienos formulės nėra: tekste paaiškinta, ką jie
+    reiškia, bet ranka jų greitai neperskaičiuosite.
+  - „Tiksliai tiek“ lentelės stulpelio žingsniai rodomi tik tada, kai klausiate „tiksliai“.
+- Vietinis modelis, jei yra, tik paaiškina; žingsnių jis negauna ir jų nekeičia. Jo paaiškinimas
+  nerodomas, jei jame yra skaičius, kurio nėra klausime ar skaičiuotuvo atsakyme, arba savas
+  skaičiavimas (formulė, lygybės ženklas).
 - Jei užduoties nesupranta (neiginys, nepažįstamas žodis, trūksta skaičiaus, dviprasmiška
   formuluotė), taip ir pasako, o vietiniam modeliui klausimo neperduoda.
 - Atmetama, pvz.: „flush 8 ar full house 4+3“ be palyginimo žodžio ir „flush 8 ir straight 10“
@@ -57,7 +66,8 @@ Ribos, kurias verta žinoti:
   klausimas gali nukeliauti modeliui kaip paprastas. Skaičiuotuvo atsakymą atpažinsite iš
   užrašo „Skaičiuotuvas“.
 - Klausimai su prisegtais failais keliauja modeliui: skaičiuotuvas failų neskaito.
-- Modelio paaiškinimo tikrinami tik skaičiai skaitmenimis, ne tai, ką jis apie juos teigia.
+- Modelio paaiškinime tikrinami tik skaičiai skaitmenimis ir skaičiavimo ženklai, ne tai, ką jis
+  apie juos teigia; žodžiais užrašytų žingsnių ši patikra nepagauna.
 - Ankstesnių žinučių skaičiuotuvas nemato: „o su 16 kortų?“ reikia parašyti pilnai.
 - Pats skaičiuotuvo puslapis atlaidesnis už pokalbį: nepažįstamus žodžius parodo įspėjimu,
   bet atsakymą vis tiek pateikia.

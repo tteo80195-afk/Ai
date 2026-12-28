@@ -18,7 +18,7 @@ import { readEnvFileSync } from "./src/envfile.js";
 import { KEY_SETTINGS, createSetup } from "./src/setup.js";
 import { createDiagnostics } from "./src/diagnose.js";
 import { buildGame, interpret, listGames } from "./src/games/index.js";
-import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, keepsNumbers } from "./src/calc/index.js";
+import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, keepsNumbers, writesSteps } from "./src/calc/index.js";
 import { refusalText } from "./src/calc/answer.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -483,15 +483,17 @@ export function createServer({
     try {
       const reply = await local.run({
         system: EXPLAIN_SYSTEM,
-        messages: [{ role: "user", content: `Klausimas: ${question}\n\nSkaičiuotuvo rezultatas:\n${result.text}` }],
+        messages: [{ role: "user", content: `Klausimas: ${question}\n\nSkaičiuotuvo rezultatas:\n${result.summary}` }],
         maxOutputTokens: EXPLAIN_MAX_TOKENS,
         signal: AbortSignal.any([signal, AbortSignal.timeout(EXPLAIN_TIMEOUT_MS)]),
       });
       calls.push({ step: "explain", id: "local", model: reply.model, usage: reply.usage, usd: 0, ms: Date.now() - started });
       const explanation = reply.text.trim();
       if (!explanation) note = "_Vietinis modelis paaiškinimo nepateikė._";
-      else if (!keepsNumbers(explanation, `${question}\n${result.text}`)) {
+      else if (!keepsNumbers(explanation, `${question}\n${result.summary}`)) {
         note = "_Vietinio modelio paaiškinimas neparodytas: jame buvo skaičių, kurių skaičiuotuvas nepateikė._";
+      } else if (writesSteps(explanation)) {
+        note = "_Vietinio modelio paaiškinimas neparodytas: jame buvo savas skaičiavimas. Žingsnius rodo tik skaičiuotuvas._";
       } else note = `**Vietinio modelio paaiškinimas** (skaičiuotuvas jo netikrino):\n\n${explanation}`;
     } catch (err) {
       note = `_Paaiškinimo nėra: ${err.message}._`;

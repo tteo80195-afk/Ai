@@ -189,7 +189,7 @@ const trialsResult = q => { // {n, p: trupmena, cmp, k, what}
   for (let j = 0; j <= n; j++) if (CMP[q.cmp][1](j, k)) { const v = binom(n, j) * a ** BigInt(j) * b ** BigInt(n - j); c += v; if (rows.length < 200) rows.push([`tiksliai ${j}`, `C(${n}; ${j}) · ${SK.fmtR(p)}^${j} · ${SK.fmtR(rat(b, p.d))}^${n - j}`, pct(v, T)]); }
   const r = chance({ type: q.what === 'herbai' ? 'Monetos' : 'Bandymai', title: `${n} band., sėkmės tikimybė ${pct(p.n, p.d)}`, notes: ['Bandymai nepriklauso vienas nuo kito.'], steps: [{ h: 'Bernulio formulė', l: ['P(tiksliai j) = C(n; j) · p^j · (1 − p)^(n − j)'], rows, end: `Suma: ${pct(c, T)}` }] }, [{ label: `${CMP[q.cmp][0]} ${k} ${q.what || 'sėkm.'}`, n: c }], T);
   if (SK.digitsOf(T) > 40) { r.table.head = r.table.head.slice(0, 3); r.table.rows = r.table.rows.map(x => x.slice(0, 3)); }
-  return { ...r, sim: { kind: 'trials', q: { n, k, cmp: q.cmp, p: R.num(p) } } };
+  return { ...r, frac: p, sim: { kind: 'trials', q: { n, k, cmp: q.cmp, p: R.num(p) } } };
 };
 
 // ---------- atsitiktinis testas ----------

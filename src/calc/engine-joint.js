@@ -123,5 +123,5 @@ const opResult = (r, op) => {
     steps: [{ h: 'Skaičiavimas', l: [`Iš viso rankų: ${fmtInt(T)}`, ...rows.map(([label, v]) => `${label}: ${fmtInt(v)} rankų`), ...extra] }],
   };
 };
-Object.assign(SK, { jointCounts, opResult });
+Object.assign(SK, { jointCounts, opResult, percent });
 }
