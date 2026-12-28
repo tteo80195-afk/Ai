@@ -36,8 +36,8 @@ const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, 
 const WRITING = /^\s*(?:(?:labas|sveiki|prasau)[,!.]?\s*)?(?:parasyk|sukurk|sugalvok|isversk|perrasyk|pataisyk|istaisyk|sutrumpink|paruosk|surasyk|apibendrink)/;
 const PROGRAMMING = /```|https?:\/\/|\b(?:funkcij|program|skript|python|javascript|sql\b|html\b|css\b|kod(?:a|as|e|ui|o)\b)/;
 
-// Deliberately leans towards yes: a question taken for a calculation and not
-// understood is answered "not understood", never guessed at.
+// Deliberately leans towards yes: the calculator looks first. What it does not
+// understand is then either refused or, see isSurelyCalculation, passed on.
 export function isCalculation(text) {
   if (text.length > MAX_QUESTION_CHARS) return false;
   const s = plain(text).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1");
@@ -53,6 +53,9 @@ export function isCalculation(text) {
   if (/kelini|perstat|permutac|derini|variacij|gretin/.test(s) && /zodz|raidz|\p{L}\s*,\s*\p{L}/u.test(s)) return true;
   if (!numbers) return false;
 
+  // Short forms: „15% iš 80“, „2 kart 2“, „12 mod 5“, „x² = -4“, „derinys 5 iš 36“, „2 pakelti 10“.
+  if (/\d\s*(?:%|proc[a-z]*)\s+(?:is|nuo)\s+\d|\d\s+(?:kart|mod|pakelt[a-z]*)\s+\d|deriny|gretiny|kelinys|^\s*\d+(?:[.,]\d+)?\s*(?:kvadratu|kubu)\s*\??\s*$/.test(s)) return true;
+  if (/^[\s\dx²³+\-−*/^().,]+=[\s\dx²³+\-−*/^().,]+\??$/.test(s.normalize("NFC"))) return true;
   // A bare expression or equation.
   if (/^[\s\d+\-−*/^().,!%=√π×÷·:;?]+$/.test(s) && /[+\-−*/^!%=√×÷·]/.test(s.replace(/\?/g, ""))) return true;
   // Operators between numbers. A minus or a slash counts only with spaces
@@ -67,6 +70,23 @@ export function isCalculation(text) {
   if (/%|procent/.test(s) && /\bkiek\b|nuo\s*\d|pakit|nuolaid|palukan|padidin|sumazin|pvm|pride[dk]|atim/.test(s)) return true;
   // A word problem: how much, two numbers, and a word that joins them.
   return numbers > 1 && /\bkiek\b/.test(s) && /liko|lieka|liks|is viso|kartu|\bpo\b|\bper\b|kiek (?:bus|gausis|gaus|uztruk|reik)|uztruks/.test(s);
+}
+
+// A message the calculator looked at and did not understand. If it is plainly
+// a task for the calculator, it is refused: a model would only guess. If it may
+// just as well be talk that happens to hold numbers, the local model gets it.
+const ASKS = /^\s*(?:(?:labas|sveiki|prasau)[,!.]?\s*)?(?:(?:kiek (?:yra|bus|gausis)|apskaiciuok|suskaiciuok|paskaiciuok|isspresk|spresk|rask x)\s*:?\s*(?:[\d(√+-]|x\b|derini|variacij|gretin|kelini|perstat)|(?:derini|variacij|gretin|kelini|perstat|permutac|loterij)|(?:isskaidyk|skaidyk)\b|ar\s+-?\d+\s+(?:yra\s+)?pirmin|-?\d+(?:[.,]\d+)?\s*(?:%|proc[a-z]*)|-?\d[\d.,]*\s*(?:plius|minus)\b|atimk\b|pride[dk]\b|(?:dbd|mbk|gcd|lcm)\b)/;
+// Words only a card or dice task uses. „Korta“ and „pokeris“ alone are not among them.
+const GAME_TASK = /flush|fl[aeo]s\b|straight|stre?it|full\s*-?\s*(?:house|haus)|quads|trips|dzoker|kauliuk|vienos (?:rusies|spalvos)|\d\s*kort(?:om|omis|u)\b|\d\s*d\s*\d/;
+const CHANCE_OF = /(?:tikimyb|\bsans|reciau|dazniau)[\s\S]*(?:kort|monet|loterij|bandym|herb|kalad|tuz|kauliuk|flush)|(?:monet|loterij|bandym|herb|kalad|tuz)[a-z]*[\s\S]*(?:tikimyb|\bsans|reciau|dazniau)/;
+const COINS = /\bmonet[a-z]*[\s\S]*\bherb|\bherb[a-z]*[\s\S]*\bmonet/;
+const NUMBERED = /\d|\b(?:du|dvi|trys|tris|keturi|penki|sesi|septyni|astuoni|devyni|desimt)/;
+
+export function isSurelyCalculation(text) {
+  const s = plain(text).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1");
+  if (/^[\s\d+\-−*/^().,!%=√π×÷·:;?x]+$/.test(s)) return true;
+  if (ASKS.test(s) || CHANCE_OF.test(s)) return true;
+  return (GAME_TASK.test(s) || COINS.test(s)) && NUMBERED.test(s);
 }
 
 // ---------- the calculation ----------
@@ -105,6 +125,12 @@ export function calculate(text, { signal, timeoutMs = TIMEOUT_MS } = {}) {
     });
   });
 }
+
+// ---------- earlier calculator answers in a conversation ----------
+
+export const isCalculatorAnswer = (content) => content.includes("\n\n**Kaip skaičiavau**");
+// A model asked about an earlier answer gets the answer, not its arithmetic.
+export const withoutSteps = (content) => content.replace(/\n\n\*\*Kaip skaičiavau\*\*[\s\S]*?(?=\n\n---\n\n|$)/, "");
 
 // ---------- the model's explanation ----------
 

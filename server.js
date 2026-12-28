@@ -18,8 +18,8 @@ import { readEnvFileSync } from "./src/envfile.js";
 import { KEY_SETTINGS, createSetup } from "./src/setup.js";
 import { createDiagnostics } from "./src/diagnose.js";
 import { buildGame, interpret, listGames } from "./src/games/index.js";
-import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, readExplanation } from "./src/calc/index.js";
-import { refusalText } from "./src/calc/answer.js";
+import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, isCalculatorAnswer, isSurelyCalculation, readExplanation, withoutSteps } from "./src/calc/index.js";
+import { cleanQuestion, refusalText } from "./src/calc/answer.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -27,6 +27,8 @@ const MAX_JSON_BYTES = 2 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = Math.max(LIMITS.imageBytes, LIMITS.pdfBytes, LIMITS.textBytes);
 const MAX_CONVERSATION_CHARS = 600000;
 const MAX_CONCURRENT_ANSWERS = 4;
+const UNCHECKED_NOTE = "\n\n---\n\n_Skaičiuotuvas šio klausimo neatpažino, todėl atsakė vietinis modelis. Jo skaičių niekas netikrino._";
+const FOLLOW_UP_NOTE = "\n\n---\n\n_Į šį klausimą atsakė vietinis modelis; jo skaičių skaičiuotuvas netikrino._";
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -408,10 +410,21 @@ export function createServer({
     answering += 1;
     inFlight.add(calls);
     try {
+      // The calculator may hand back a message that only looked like a task.
+      let unrecognised = false;
       if (calculation) {
-        await calculatorAnswer(asked.content, { emit, signal: controller.signal, calls });
-        return;
+        if (await calculatorAnswer(asked.content, { emit, signal: controller.signal, calls })) return;
+        unrecognised = true;
       }
+      // Without internet: what the model says next about a calculation is its
+      // own, and the reader is told so.
+      const before = body.messages.at(-2);
+      const followUp = offline && before?.role === "assistant" && isCalculatorAnswer(before.content);
+      let digits = false;
+      const relay = (event, data) => {
+        if (event === "final_delta" && /\d/.test(data.text)) digits = true;
+        emit(event, data);
+      };
       const remembered = await memory.state();
       const { answered } = await runPipeline({
         providers,
@@ -420,9 +433,9 @@ export function createServer({
         // A local model is slow, so it is not also asked how hard the question is.
         depth: offline && (body.depth ?? "auto") === "auto" ? "fast" : (body.depth ?? "auto"),
         allowSearch: !offline,
-        messages,
+        messages: messages.map((m) => (m.role === "assistant" && typeof m.content === "string" ? { ...m, content: withoutSteps(m.content) } : m)),
         memory: remembered.enabled ? remembered.items.map((item) => item.text) : [],
-        emit,
+        emit: relay,
         signal: controller.signal,
         stepTimeoutMs,
         // What is left for this answer shrinks as other answers spend.
@@ -433,6 +446,8 @@ export function createServer({
         random,
         calls,
       });
+      if (answered && unrecognised) emit("final_delta", { text: UNCHECKED_NOTE });
+      else if (answered && followUp && digits) emit("final_delta", { text: FOLLOW_UP_NOTE });
       if (answered && !offline) {
         // Memory is written from what the user typed, and from nothing else.
         const added = await memory.learnFrom(body.messages.at(-1).content, ({ system, text }) =>
@@ -462,20 +477,26 @@ export function createServer({
 
   // The calculator's result is sent exactly as it computed it. A model on
   // this computer may then add an explanation, which is shown only if it
-  // states no number of its own.
+  // states no number of its own. Returns false, having sent nothing, when the
+  // message should go to the model as any other.
   async function calculatorAnswer(question, { emit, signal, calls }) {
-    emit("plan", { mode: "chat", lead: "calc", members: [] });
     const result = await calculate(question, { signal });
-    if (signal.aborted) return;
-    const done = () => emit("done", { lead: "calc", truncated: false });
+    if (signal.aborted) return true;
+    const local = providers.local;
+    const { model } = await local.status();
+    if (!result.understood && model && !isSurelyCalculation(question)) return false;
+    emit("plan", { mode: "chat", lead: "calc", members: [] });
+    const done = () => {
+      emit("done", { lead: "calc", truncated: false });
+      return true;
+    };
     if (!result.understood) {
       emit("final_delta", { text: refusalText(result.reason) });
       return done();
     }
     emit("final_delta", { text: result.text });
-    emit("calc", { task: question });
-    const local = providers.local;
-    if (!(await local.status()).model) return done();
+    emit("calc", { task: cleanQuestion(question) });
+    if (!model) return done();
 
     emit("explain", { state: "start" });
     const started = Date.now();
@@ -500,7 +521,7 @@ export function createServer({
     }
     emit("explain", { state: "done" });
     emit("final_delta", { text: `\n\n---\n\n${note}` });
-    done();
+    return done();
   }
 
   async function upload(req, res) {

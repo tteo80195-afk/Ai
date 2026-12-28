@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createEngine } from "../src/calc/sources.js";
 import { answerQuestion } from "../src/calc/answer.js";
-import { isCalculation } from "../src/calc/index.js";
+import { isCalculation, isSurelyCalculation } from "../src/calc/index.js";
 
 const SK = createEngine();
 
@@ -185,6 +185,7 @@ const REFUSED = [
 for (const question of REFUSED) {
   test(`refused: ${question}`, () => {
     assert.ok(isCalculation(question), "must stay with the calculator, not reach the model");
+    assert.ok(isSurelyCalculation(question), "not understood, and still must not reach the model");
     const reply = answerQuestion(SK, question);
     assert.equal(reply.understood, false, reply.text);
     assert.ok(reply.reason);

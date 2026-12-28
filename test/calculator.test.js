@@ -2,38 +2,17 @@
 // where it answers calculations and a local model may only explain them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
 import { createHash } from "node:crypto";
 import { answerQuestion } from "../src/calc/answer.js";
-import { isCalculation, keepsNumbers } from "../src/calc/index.js";
+import { isCalculation, isSurelyCalculation, keepsNumbers } from "../src/calc/index.js";
 import { createEngine } from "../src/calc/sources.js";
 import { startFakeUpstream } from "./helpers/fake-upstream.js";
 import { post, readEvents, startApp } from "./helpers/app.js";
+import { ask, startModel } from "./helpers/local-model.js";
 
 const SK = createEngine();
 const TASK = "su 15 kortų kas rečiau full house 4+3 ar flush 8";
 const HEADLINE = "**Rečiau – Flush 8: 1,9904\u00a0%** (Full house 4+3: 2,3215\u00a0%).";
-
-// A stand-in for Ollama that replies with the given text.
-async function startModel(t, reply) {
-  const requests = [];
-  const server = http.createServer(async (req, res) => {
-    if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "vietinis:latest" }] }));
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    requests.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    res.write(JSON.stringify({ message: { content: reply }, done: false }) + "\n");
-    res.end(JSON.stringify({ message: { content: "" }, done: true }) + "\n");
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))));
-  return { requests, url: `http://127.0.0.1:${server.address().port}` };
-}
-
-async function ask(url, content, mode = "chat") {
-  const events = await readEvents(await post(url, { mode, messages: [{ role: "user", content }] }));
-  return { events, text: events.filter((e) => e.name === "final_delta").map((e) => e.data.text).join("") };
-}
 
 test("the rarer combination is named, with both exact chances", () => {
   const result = answerQuestion(SK, TASK);
@@ -64,6 +43,7 @@ test("what is not understood is said so, never guessed", () => {
   ]) {
     assert.ok(isCalculation(question), question);
     const result = answerQuestion(SK, question);
+    assert.ok(isSurelyCalculation(question) || /obuolius|mokinių/.test(question), question);
     assert.equal(result.understood, false, `${question}: ${result.text}`);
     assert.match(result.reason, reason, question);
   }

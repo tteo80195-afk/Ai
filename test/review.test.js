@@ -2,9 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { answerQuestion } from "../src/calc/answer.js";
-import { readExplanation } from "../src/calc/index.js";
+import { isCalculation, isSurelyCalculation, readExplanation } from "../src/calc/index.js";
 import { createEngine } from "../src/calc/sources.js";
 import { renderMarkdown } from "../public/markdown.js";
+import { post, readEvents, startApp } from "./helpers/app.js";
+import { ask, startModel } from "./helpers/local-model.js";
 
 const SK = createEngine();
 const TASK = "su 15 kortų kas rečiau full house 4+3 ar flush 8";
@@ -193,4 +195,70 @@ test("the maths behind the words is not guessed either", () => {
     // a composite that passes every Miller–Rabin base in use
     "ar 3317044064679887385961981 pirminis",
   ]);
+});
+
+// ---------- which messages the calculator may take ----------
+
+const TALK = [
+  "Pasiūlyk 3 knygas apie tikimybių teoriją",
+  "Padėk parašyti laišką dėl 20% nuolaidos",
+  "Susitikimas 14:00 - 15:30, parašyk priminimą",
+  "Pamečiau banko kortą prieš 2 dienas, ką daryti?",
+  "Kaip padidinti Windows 11 šrifto dydį iki 125%?",
+  "Kaip žaisti pokerį? Paaiškink 5 žingsniais",
+  "Turiu 2 vaikus, 5 ir 8 metų. Kiek kartu galėtume nuveikti savaitgalį?",
+  "Kompiuteris nemato SD kortos 64 GB",
+  "Kodėl neveikia?\nif (a == 1) { return b; }",
+  "Kokia kortų kaladė geriausia 2 žaidėjams?",
+  "Kokios 3 pagrindinės loterijos Lietuvoje?",
+  "Paaiškink, kas yra loterija ir kodėl 90% žmonių pralaimi",
+];
+
+test("talk that only looks like a task goes on to the local model, marked as unchecked", () => {
+  for (const message of TALK) {
+    assert.ok(!(isCalculation(message) && isSurelyCalculation(message)), message);
+    if (isCalculation(message)) assert.ok(reply(message).refused, `the calculator answered: ${message}`);
+  }
+  for (const task of ["dbd 48 180", "kokia tikimybė negauti nei vieno tūzo su 15 kortų", "10 monetų, 7 ar daugiau herbų", "kiek bus 100 padalinta iš 4?", "1/2 + 1/3"]) {
+    assert.ok(isCalculation(task) && isSurelyCalculation(task), task);
+  }
+});
+
+test("short ways of asking for a sum reach the calculator", () => {
+  for (const [question, first] of [["15% iš 80 eurų", "12"], ["2 kart 2", "4"], ["12 mod 5", "2"], ["x² = 9", "x₁ = −3"], ["derinys 5 iš 36", "376 992"], ["2 pakelti 10", "1 024"], ["2 pakelti 10 laipsniu", "1 024"], ["5 kvadratu", "25"]]) {
+    assert.ok(isCalculation(question), question);
+    assert.equal(reply(question).first, first, question);
+  }
+});
+
+test("offline chat: unrecognised talk is answered by the model and says it was not checked", async (t) => {
+  const model = await startModel(t, "Štai trys knygos.");
+  const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });
+  const { text, events } = await ask(url, TALK[0]);
+  assert.match(text, /^Štai trys knygos\./);
+  assert.match(text, /Skaičiuotuvas šio klausimo neatpažino.*niekas netikrino/s);
+  assert.equal(model.requests.length, 1);
+  assert.ok(!events.some((event) => event.name === "calc"));
+  // The same message with no model at all is still refused plainly.
+  const alone = await startApp(t, { OLLAMA_URL: "http://127.0.0.1:9" }, { offline: true });
+  assert.match((await ask(alone, TALK[0])).text, /nesupratau, todėl neskaičiuoju/);
+});
+
+test("offline chat: the calculator link carries the question it answered", async (t) => {
+  const url = await startApp(t, { OLLAMA_URL: "http://127.0.0.1:9" }, { offline: true });
+  const { events } = await ask(url, "sveiki! dbd 48 ir 180, ačiū");
+  assert.equal(events.find((event) => event.name === "calc").data.task, "dbd 48 ir 180");
+});
+
+test("offline chat: a follow-up gets the earlier answer without its steps, and its figures are marked", async (t) => {
+  const model = await startModel(t, "Tikimybė yra 55 %.");
+  const url = await startApp(t, { OLLAMA_URL: model.url }, { offline: true });
+  const first = answerQuestion(SK, TASK).text;
+  assert.match(first, /Kaip skaičiavau/);
+  const events = await readEvents(await post(url, { mode: "chat", messages: [{ role: "user", content: TASK }, { role: "assistant", content: first }, { role: "user", content: "Paaiškink paprasčiau, kaip tai gavai?" }] }));
+  const text = events.filter((event) => event.name === "final_delta").map((event) => event.data.text).join("");
+  assert.match(text, /55 %.*skaičiuotuvas netikrino/s);
+  const sent = model.requests[0].messages.map((message) => message.content).join("\n");
+  assert.match(sent, /Rečiau – Flush 8/);
+  assert.doesNotMatch(sent, /Kaip skaičiavau/);
 });
