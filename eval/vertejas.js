@@ -159,7 +159,7 @@ async function main() {
   const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
   const file = path.join(env.MATAVIMO_KATALOGAS || ROOT_DIR, `vertejo-matavimas-${date.replace(" ", "_").replace(":", "")}.txt`);
   const about = { model, date, total: questions.length, loadMs, lost: refusedEvenIfRight(questions) };
-  console.log(`Klausimų: ${questions.length}. Gali trukti nuo kelių minučių iki pusvalandžio; lango neuždarykite.\n`);
+  console.log(`Klausimų: ${questions.length}. Gali trukti nuo kelių iki 40 minučių; lango neuždarykite.\n`);
   const rows = await measure(provider, questions, {
     onRow(done) {
       const row = done.at(-1);
