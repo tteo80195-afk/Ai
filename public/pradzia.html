@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Trijulė</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/pradzia.css">
+</head>
+<body>
+  <header class="tabs">
+    <span class="name">Trijulė</span>
+    <nav role="tablist" aria-label="Dalys">
+      <button type="button" role="tab" data-tab="skaiciuotuvas" data-src="/skaiciuotuvas.html">Skaičiuotuvas</button>
+      <button type="button" role="tab" data-tab="pokalbis" data-src="/index.html">Pokalbis</button>
+      <button type="button" role="tab" data-tab="kurti" data-src="/kurti.html">Kurti</button>
+      <button type="button" role="tab" data-tab="projektai" data-src="/projektai.html">Mano projektai</button>
+    </nav>
+    <span class="status" id="status" role="status"></span>
+  </header>
+  <p class="warning" id="warning" hidden></p>
+  <main id="views"></main>
+  <script src="/pradzia.js"></script>
+</body>
+</html>

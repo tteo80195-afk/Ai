@@ -26,8 +26,8 @@ const UTILITY_ORDER = ["chatgpt", "claude", "grok", "local"];
 
 // Without internet the three cloud models are left out whatever keys are
 // set, and a model on this computer answers alone.
-export function createProviders(env = process.env, { offline = false } = {}) {
-  if (offline) return { chatgpt: null, claude: null, grok: null, local: createLocal(env) };
+export function createProviders(env = process.env, { offline = false, required = false } = {}) {
+  if (offline) return { chatgpt: null, claude: null, grok: null, local: createLocal(env, { required }) };
   return {
     chatgpt: createChatGPT(env),
     claude: createClaude(env),

@@ -214,7 +214,12 @@ function renderWelcome() {
 
   const missing = config.providers.filter((p) => !p.configured);
   els.notice.hidden = missing.length === 0 && !config.offline;
-  if (config.offline) {
+  if (config.galutine) {
+    const local = config.providers[0];
+    els.notice.textContent = local?.configured
+      ? "Atsako šiame kompiuteryje veikiantis modelis. Niekas nesiunčiama į internetą. Skaičiavimus atlieka skaičiuotuvas."
+      : "Skaičiavimus atlieka skaičiuotuvas. Kitiems klausimams reikia „Ollama“ su modeliu – kas trūksta, parašyta lango viršuje.";
+  } else if (config.offline) {
     const local = config.providers[0];
     els.notice.textContent = local?.configured
       ? `Versija be interneto: atsako šiame kompiuteryje veikiantis modelis „${local.model}“. Niekas nesiunčiama į internetą; paieškos ir trijų modelių sujungimo čia nėra. `
@@ -1010,7 +1015,8 @@ async function start() {
   }
   // Without internet and without a local model there is nobody to chat
   // with, but the game workshop works: start there.
-  if (config.offline && !config.providers.some((p) => p.configured) && !sessionStorage.getItem("trijule.offline-seen")) {
+  // In the one-window version the window itself says what is missing.
+  if (config.offline && !config.galutine && !config.providers.some((p) => p.configured) && !sessionStorage.getItem("trijule.offline-seen")) {
     sessionStorage.setItem("trijule.offline-seen", "1");
     window.location.replace("/zaidimai.html");
     return;

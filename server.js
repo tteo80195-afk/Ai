@@ -21,6 +21,7 @@ import { buildGame, interpret, listGames } from "./src/games/index.js";
 import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculation, isCalculatorAnswer, isSurelyCalculation, readExplanation, withoutSteps } from "./src/calc/index.js";
 import { cleanQuestion, refusalText } from "./src/calc/answer.js";
 import { TRANSLATE_TIMEOUT_MS, mayAskModel, translateQuestion, worthTranslating } from "./src/calc/translate.js";
+import { localEnv } from "./src/local/settings.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -230,8 +231,16 @@ export function createServer({
   // keys are set. A model on this computer answers, if there is one.
   offline = false,
   translateTimeoutMs = TRANSLATE_TIMEOUT_MS,
+  // The final, computer-only version: one window with its own parts, one
+  // model on this computer, no .env and no keys. See src/local/.
+  galutine = false,
 } = {}) {
-  let providers = createProviders(env, { offline });
+  if (galutine) {
+    env = localEnv(env);
+    offline = true;
+    envFile = null;
+  }
+  let providers = createProviders(env, { offline, required: galutine });
   const password = env.ACCESS_PASSWORD || "";
   const prices = loadPrices(env.PRICES_FILE || undefined);
   const dataDir = env.DATA_DIR || path.join(ROOT_DIR, "data");
@@ -257,10 +266,13 @@ export function createServer({
     : null;
   const diagnostics = createDiagnostics({ env, prices, ledger, timeoutMs: stepTimeoutMs });
   const calculator = calculatorPage();
+  // In the final version every part is shown inside the one window.
+  const framed = (policy) => (galutine ? policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : policy);
   const calculatorHeaders = {
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": calculatorPolicy(calculator),
+    "Content-Security-Policy": framed(calculatorPolicy(calculator)),
     "Cache-Control": "no-cache",
+    ...(galutine ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
   };
 
   function authorized(req) {
@@ -297,7 +309,7 @@ export function createServer({
   }
 
   async function serveStatic(req, res, pathname) {
-    const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+    const relative = pathname === "/" ? (galutine ? "pradzia.html" : "index.html") : pathname.slice(1);
     const file = path.resolve(PUBLIC_DIR, relative);
     if (!file.startsWith(PUBLIC_DIR + path.sep)) {
       res.writeHead(404).end();
@@ -320,6 +332,7 @@ export function createServer({
     const usable = (id) => (id === "local" ? Boolean(local?.model) : Boolean(providers[id]));
     return {
       offline,
+      ...(galutine ? { galutine, local: { reachable: local.reachable, model: local.model, wanted: env.OLLAMA_MODEL } } : {}),
       setup: Boolean(setup) && isLocalRequest(req) && !offline,
       depths: [{ id: "auto", label: "Auto" }, ...Object.values(DEPTHS).map(({ id, label }) => ({ id, label }))],
       budget: await ledger.month(),
@@ -718,6 +731,10 @@ export function createServer({
 
   return http.createServer(async (req, res) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+    if (galutine) {
+      res.setHeader("Content-Security-Policy", framed(SECURITY_HEADERS["Content-Security-Policy"]));
+      res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    }
     try {
       const { pathname } = new URL(req.url, "http://localhost");
       const preview = /^\/zaidimo-perziura\/([a-f0-9]{24})$/.exec(pathname);
@@ -758,22 +775,25 @@ function openBrowser(url) {
 if (isMain(import.meta.url)) {
   // Settings come from the local .env file; variables already set in the
   // environment take precedence.
-  const envFile = path.join(ROOT_DIR, ".env");
-  for (const [name, value] of Object.entries(readEnvFileSync(envFile))) {
+  // The final version reads no .env file and takes no keys from anywhere.
+  const galutine = process.argv.includes("--galutine");
+  const envFile = galutine ? null : path.join(ROOT_DIR, ".env");
+  for (const [name, value] of Object.entries(envFile ? readEnvFileSync(envFile) : {})) {
     if (process.env[name] === undefined && value !== "") process.env[name] = value;
   }
+  const env = galutine ? localEnv(process.env) : process.env;
 
-  const problem = startupProblem(process.env) ?? dataDirProblem(process.env.DATA_DIR || path.join(ROOT_DIR, "data"));
+  const problem = startupProblem(env) ?? dataDirProblem(env.DATA_DIR || path.join(ROOT_DIR, "data"));
   if (problem) {
     console.error(problem);
     process.exit(1);
   }
-  const port = Number(process.env.PORT) || 3000;
-  const host = process.env.HOST || "127.0.0.1";
+  const port = Number(env.PORT) || 3000;
+  const host = env.HOST || "127.0.0.1";
   const url = `http://${LOOPBACK_HOSTS.has(host) ? host : "localhost"}:${port}`;
   const open = process.argv.includes("--open");
-  const offline = process.argv.includes("--offline") || process.env.TRIJULE_OFFLINE === "1";
-  const server = createServer({ envFile, offline });
+  const offline = galutine || process.argv.includes("--offline") || process.env.TRIJULE_OFFLINE === "1";
+  const server = createServer({ env, envFile, offline, galutine });
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
       console.error(`Prievadas ${port} užimtas. Greičiausiai Trijulė jau paleista kitame lange.`);
@@ -784,7 +804,9 @@ if (isMain(import.meta.url)) {
   });
   server.listen(port, host, () => {
     console.log(`Trijulė veikia: ${url}`);
-    if (offline) {
+    if (galutine) {
+      console.log("Viskas vyksta šiame kompiuteryje: modelis – per „Ollama“, raktai nenaudojami.");
+    } else if (offline) {
       console.log("Versija be interneto: debesies modeliai nenaudojami, niekas nesiunčiama iš šio kompiuterio.");
       console.log(`Skaičiuotuvas: ${url}/skaiciuotuvas.html`);
       console.log(`Žaidimų dirbtuvė: ${url}/zaidimai.html`);

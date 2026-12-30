@@ -16,7 +16,33 @@ function flatten(content) {
     .join("\n");
 }
 
-export function createLocal(env) {
+// Ollama can also pass a request on to its makers' own computers („cloud“
+// models). Those are refused: nothing may leave this computer.
+export const isCloudModel = (entry) => /(?:^|[:\-])cloud$/i.test(entry.name ?? "") || Boolean(entry.remote_host || entry.remote_model);
+
+// A rough count, on the generous side, of the tokens a text takes: a model
+// silently drops the start of what does not fit.
+export const estimateTokens = (text) => Math.ceil(text.length / 2.5);
+const ANSWER_ROOM_TOKENS = 2048;
+
+// The oldest messages are left out until the rest fits the model's memory.
+function fitting(system, messages, numCtx, answerTokens) {
+  let room = numCtx - answerTokens - estimateTokens(system) - 64;
+  const kept = [];
+  for (let at = messages.length - 1; at >= 0; at -= 1) {
+    room -= estimateTokens(messages[at].content) + 8;
+    if (room < 0) break;
+    kept.unshift(messages[at]);
+  }
+  if (!kept.length) throw new ProviderError("žinutė per ilga šiam modeliui – parašykite trumpiau", "model");
+  return kept;
+}
+
+export const sameModel = (a, b) => a === b || `${a}:latest` === b || a === `${b}:latest`;
+
+// `env.OLLAMA_NUM_CTX` sets how much the model remembers at once. With
+// `required`, only the model named in `env.OLLAMA_MODEL` will do.
+export function createLocal(env, { required = false } = {}) {
   const base = (env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
   let cache = { at: 0, models: [], reachable: false };
 
@@ -26,12 +52,13 @@ export function createLocal(env) {
       try {
         const response = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(1500) });
         const body = await response.json();
-        cache = { at: Date.now(), reachable: true, models: (body.models ?? []).map((model) => model.name).filter((name) => typeof name === "string") };
+        cache = { at: Date.now(), reachable: true, models: (body.models ?? []).filter((model) => typeof model.name === "string" && !isCloudModel(model)).map((model) => model.name) };
       } catch {
         cache = { at: Date.now(), reachable: false, models: [] };
       }
     }
-    const model = env.OLLAMA_MODEL || cache.models[0] || null;
+    const wanted = env.OLLAMA_MODEL && !isCloudModel({ name: env.OLLAMA_MODEL }) ? env.OLLAMA_MODEL : null;
+    const model = required ? (cache.models.find((name) => wanted && sameModel(name, wanted)) ?? null) : env.OLLAMA_MODEL ? wanted : (cache.models[0] ?? null);
     return { reachable: cache.reachable, models: cache.models, model };
   }
 
@@ -44,9 +71,20 @@ export function createLocal(env) {
     supports: { images: false, pdf: false, codeExecution: false },
     status,
 
-    async run({ system, messages, maxOutputTokens, signal, onText }) {
+    async run({ system, messages, maxOutputTokens, temperature, signal, onText }) {
       const { model } = await status();
-      if (!model) throw new ProviderError(cache.reachable ? "„Ollama“ veikia, bet joje nėra nė vieno atsisiųsto modelio" : NOT_RUNNING, "network");
+      if (!model) {
+        const missing = required && cache.models.length ? `modelis „${env.OLLAMA_MODEL}“ neatsisiųstas į šį kompiuterį` : "„Ollama“ veikia, bet joje nėra nė vieno atsisiųsto modelio";
+        throw new ProviderError(cache.reachable ? missing : NOT_RUNNING, "network");
+      }
+      const numCtx = Number(env.OLLAMA_NUM_CTX) || null;
+      let sent = messages.map(({ role, content }) => ({ role, content: flatten(content) }));
+      if (numCtx) sent = fitting(system, sent, numCtx, maxOutputTokens ?? ANSWER_ROOM_TOKENS);
+      const options = {
+        ...(numCtx ? { num_ctx: numCtx } : {}),
+        ...(maxOutputTokens ? { num_predict: maxOutputTokens } : {}),
+        ...(temperature === undefined ? {} : { temperature }),
+      };
 
       let response;
       try {
@@ -56,8 +94,10 @@ export function createLocal(env) {
           body: JSON.stringify({
             model,
             stream: true,
-            messages: [{ role: "system", content: system }, ...messages.map(({ role, content }) => ({ role, content: flatten(content) }))],
-            ...(maxOutputTokens ? { options: { num_predict: maxOutputTokens } } : {}),
+            messages: [{ role: "system", content: system }, ...sent],
+            ...(Object.keys(options).length ? { options } : {}),
+            // The same size every time, and kept loaded: reloading takes long.
+            ...(numCtx ? { keep_alive: "30m" } : {}),
           }),
           signal,
         });

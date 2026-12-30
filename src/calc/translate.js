@@ -319,6 +319,8 @@ export async function translateQuestion(provider, question, { signal, timeoutMs 
       system: TRANSLATE_SYSTEM,
       messages: [{ role: "user", content: `Klausimas: ${question}` }],
       maxOutputTokens: TRANSLATE_MAX_TOKENS,
+      // One right line is wanted, not a choice among several.
+      temperature: 0,
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)].filter(Boolean)),
     });
     // Half a line may still look like a whole one.
