@@ -30,6 +30,7 @@ Rules:
 - No build tools, no frameworks, no modules (no import or export), no iframes. Plain HTML, CSS and JavaScript.
 - Every button and field must work. Keep it small and simple.
 - All text the visitor sees is in the language of the request (usually Lithuanian), with correct letters. Use <meta charset="utf-8">.
+- Where you must invent text (names, descriptions), keep it to a few simple words; the owner will write their own.
 - When asked to change an existing program, reply with every file you change, complete from the first line to the last. Never write "..." or "the rest stays the same".`;
 
 // ---------- names ----------

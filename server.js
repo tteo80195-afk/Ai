@@ -22,8 +22,11 @@ import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculat
 import { cleanQuestion, refusalText } from "./src/calc/answer.js";
 import { TRANSLATE_TIMEOUT_MS, mayAskModel, translateQuestion, worthTranslating } from "./src/calc/translate.js";
 import { localEnv } from "./src/local/settings.js";
-import { MAX_REQUEST_CHARS, createStudio, isName } from "./src/local/kurti.js";
+import { MAX_REQUEST_CHARS, createStudio, isName, openInSystem } from "./src/local/kurti.js";
 import { BRIDGE, BRIDGE_NAME, PREVIEW_TYPES, previewHtml, previewPolicy } from "./src/local/preview.js";
+import { checkerFor } from "./src/local/checker.js";
+import { createSchedule } from "./src/local/schedule.js";
+import { readList } from "./src/local/projektai.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -235,6 +238,9 @@ export function createServer({
   translateTimeoutMs = TRANSLATE_TIMEOUT_MS,
   // Test hook: how „atidaryti aplanką“ opens a folder.
   openFolder,
+  // Test hooks for „Mano projektai“.
+  checkerOptions,
+  scheduleOptions,
   // The final, computer-only version: one window with its own parts, one
   // model on this computer, no .env and no keys. See src/local/.
   galutine = false,
@@ -731,6 +737,7 @@ export function createServer({
     } else if (resource === "memory") await memoryRoute(req, res, id);
     else if (resource === "games" && !extra) await gamesRoute(req, res, id);
     else if (resource === "kurti") await kurtiRoute(req, res, id, extra);
+    else if (resource === "projektai" && !extra) await projectsRoute(req, res, id);
     else throw new HttpError(404, "Nerasta.");
   }
 
@@ -812,6 +819,74 @@ export function createServer({
     res.end(req.method === "HEAD" ? undefined : type === PREVIEW_TYPES[".html"] ? previewHtml(body.toString("utf8")) : body);
   }
 
+  // ---------- „Mano projektai“ (the final version only) ----------
+
+  const listFile = env.PROJEKTAI_LIST || path.join(ROOT_DIR, "mano-projektai.txt");
+  const checker = galutine ? checkerFor(ROOT_DIR, { ...process.env, ...env }, { provider: providers.local, ...checkerOptions }) : null;
+  const schedule = galutine ? createSchedule({ rootDir: ROOT_DIR, dataDir: path.join(dataDir, "projektai"), ...scheduleOptions }) : null;
+  const checking = { running: false, line: "", error: "", controller: null };
+
+  async function projectsState() {
+    const { projects, bad } = await readList(listFile);
+    const last = await checker.last();
+    return {
+      projects,
+      badLines: bad,
+      running: checking.running,
+      line: checking.line,
+      error: checking.error,
+      last: last && { at: last.at, projects: last.projects.map((p) => ({ repo: p.repo, verdict: p.verdict, offline: p.offline, fetchedAt: p.fetchedAt })) },
+      schedule: { supported: schedule.supported, on: await schedule.isOn() },
+    };
+  }
+
+  function startCheck() {
+    Object.assign(checking, { running: true, line: "Pradedama…", error: "", controller: new AbortController() });
+    checker
+      .check({ signal: checking.controller.signal, onProgress: (line) => (checking.line = line) })
+      .then((report) => {
+        if (!report) checking.error = "Patikra jau vyksta (galbūt vakarinė). Palaukite, kol ji baigsis.";
+      })
+      .catch((err) => {
+        console.error(err);
+        checking.error = "Patikra nutrūko dėl tikrintojo klaidos.";
+      })
+      .finally(() => Object.assign(checking, { running: false, line: "" }));
+  }
+
+  async function projectsRoute(req, res, action) {
+    if (!checker) throw new HttpError(404, "Nerasta.");
+    if (req.method === "GET" && !action) return sendJson(res, 200, await projectsState());
+    if (req.method !== "POST") throw new HttpError(404, "Nerasta.");
+    const body = await readFields(req);
+    if (action === "tikrinti") {
+      if (!checking.running) startCheck();
+    } else if (action === "stabdyti") checking.controller?.abort();
+    else if (action === "sarasas") {
+      await readList(listFile); // writes it if it is not there yet
+      (openFolder ?? openInSystem)(listFile);
+    } else if (action === "vakare") {
+      try {
+        await (body.on === true ? schedule.turnOn() : schedule.turnOff());
+      } catch (err) {
+        throw new HttpError(409, err.message);
+      }
+    } else throw new HttpError(404, "Nerasta.");
+    sendJson(res, 200, await projectsState());
+  }
+
+  // The last report: a page of our own making, with no scripts.
+  async function reportPage(res) {
+    const html = await checker.html();
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Cache-Control": "no-store",
+    });
+    res.end(html ?? "<!doctype html><meta charset=utf-8><p>Dar netikrinta.</p>");
+  }
+
   return http.createServer(async (req, res) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     if (galutine) {
@@ -830,6 +905,9 @@ export function createServer({
         if (!html) throw new HttpError(404, "Peržiūra nebegalioja. Sukurkite žaidimą iš naujo.");
         res.writeHead(200, PREVIEW_HEADERS);
         res.end(html);
+      } else if (checker && pathname === "/ataskaita" && req.method === "GET") {
+        if (!LOOPBACK_HOSTS.has((req.headers.host ?? "").replace(/:\d+$/, ""))) throw new HttpError(403, "Netinkamas serverio adresas.");
+        await reportPage(res);
       } else if (creation && (req.method === "GET" || req.method === "HEAD")) {
         if (creation[1] !== previewToken) throw new HttpError(404, "Peržiūra nebegalioja. Atnaujinkite puslapį.");
         await servePreview(req, res, creation[2], creation[3]);

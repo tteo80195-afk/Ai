@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Mano projektai</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/local.css">
+</head>
+<body class="split">
+  <section class="side">
+    <h1>Mano projektai</h1>
+    <ul class="list" id="projects"></ul>
+    <p class="hint-small" id="bad" hidden></p>
+    <div class="row">
+      <button type="button" class="primary" id="check">Patikrinti dabar</button>
+      <button type="button" id="stop" hidden>Sustabdyti</button>
+    </div>
+    <p class="state" id="state" role="status"></p>
+    <p class="soft">Pirmą kartą parsiunčiama daugiau, todėl gali trukti keliolika minučių. Tikrinant jūsų projektų testai paleidžiami šiame kompiuteryje, todėl į sąrašą dėkite tik savo projektus.</p>
+    <div class="row">
+      <button type="button" id="edit">Keisti sąrašą</button>
+    </div>
+    <h2>Kas vakarą</h2>
+    <p id="evening" class="soft"></p>
+    <div class="row">
+      <button type="button" id="on">Tikrinti kas vakarą</button>
+      <button type="button" id="off">Išjungti</button>
+    </div>
+  </section>
+  <section class="stage">
+    <iframe id="report" title="Ataskaita" sandbox=""></iframe>
+  </section>
+  <script src="/local.js"></script>
+  <script src="/projektai.js"></script>
+</body>
+</html>

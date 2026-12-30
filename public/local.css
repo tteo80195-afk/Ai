@@ -32,3 +32,9 @@ body.split { display: flex; height: 100vh; overflow: hidden; }
   .side { width: auto; border-right: 0; }
   .stage iframe { height: 75vh; flex: none; }
 }
+.soft { color: var(--soft); }
+.hint-small { color: var(--bad); overflow-wrap: anywhere; }
+.side .list li { overflow-wrap: anywhere; }
+.mark.ok { color: var(--good); }
+.mark.broken { color: var(--bad); }
+.mark.unknown { color: var(--warn); }
