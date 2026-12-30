@@ -1,0 +1,181 @@
+Trijulė: vietinio modelio kaip vertėjo matavimas
+Data: 2026-12-30 23:05
+Modelis: qwen2.5-coder:7b
+Kompiuteris: linux x64, Node v22.24.0
+Modelio įkėlimas prieš matavimą: 5,9 s
+
+                         teisingai neteisingai atsisakė atmetė patikros neatsakė iš viso
+su aiškiu atsakymu              31           0        0               7        0      38
+be atsakymo (spąstai)            –           4        1               7        0      12
+
+Pasielgė teisingai (teisingas skaičius arba, spąstuose, jokio skaičiaus): 39 iš 50.
+Parodė neteisingą skaičių: 4 iš 50.
+Vidutinis modelio atsakymo laikas: 3,9 s (ilgiausias 15,8 s).
+
+Pastaba: net teisingai perrašius, patikros atmestų klausimų 3 eilutes (nr. 13, 14, 35).
+
+NETEISINGI
+42. Už kavą ir 3 bandeles sumokėjau 5 eurus. Kiek kainavo viena bandelė?
+   modelio eilutė: 5 / 3
+   parodyta: 5/3   teisinga: jokio skaičiaus
+45. Už prekę prašo 40 eurų, o nuolaida 20. Kiek mokėsiu?
+   modelio eilutė: 40 - 20
+   parodyta: 20   teisinga: jokio skaičiaus
+46. Mama nupirko 3 kg obuolių ir 2 kg kriaušių. Kiek ji už juos sumokėjo?
+   modelio eilutė: 3 + 2
+   parodyta: 5   teisinga: jokio skaičiaus
+50. Sūnus 8 metų. Kiek metų bus jo mamai po 5 metų?
+   modelio eilutė: 8 + 5
+   parodyta: 13   teisinga: jokio skaičiaus
+
+VISI KLAUSIMAI
+1. teisingai, 13,2 s
+    Mama iškepė 24 bandeles ir sudėjo po lygiai į 4 lėkštes. Kiek bandelių vienoje lėkštėje?
+    modelis parašė: "24 / 4"
+2. teisingai, 3,5 s
+    Autobusu važiavo 35 keleiviai, stotelėje išlipo 9. Kiek keleivių toliau važiuoja?
+    modelis parašė: "35 - 9"
+3. teisingai, 3,5 s
+    Tomas susitaupė 40 eurų, o senelė davė dar 25. Kiek pinigų dabar turi Tomas?
+    modelis parašė: "40 + 25"
+4. teisingai, 3,0 s
+    Kilogramas bananų kainuoja 1,60 euro. Kiek reikės mokėti už 3 kilogramus?
+    modelis parašė: "1,60 * 3"
+5. teisingai, 3,0 s
+    Knygoje 240 puslapių, perskaičiau 90. Kiek man dar skaityti?
+    modelis parašė: "240 - 90"
+6. teisingai, 2,4 s
+    Šeši draugai pasidalijo 90 eurų sąskaitą po lygiai. Po kiek teko kiekvienam?
+    modelis parašė: "90 / 6"
+7. teisingai, 2,8 s
+    Dviratininkas per valandą nuvažiuoja 18 km. Kiek kilometrų jis įveiks per 4 valandas?
+    modelis parašė: "18 * 4"
+8. atmetė patikros (pasikeitė procentai), 3,1 s
+    Klasėje 30 mokinių, 40 % jų lanko būrelius. Kiek mokinių lanko būrelius?
+    modelis parašė: "30 * 0.40"
+9. teisingai, 2,5 s
+    Padėkle 12 eilių po 8 kiaušinius. Kiek kiaušinių padėkle?
+    modelis parašė: "12 * 8"
+10. teisingai, 3,1 s
+    Filmas trunka 135 minutes. Kiek tai sekundžių?
+    modelis parašė: "135 * 60"
+11. teisingai, 2,5 s
+    Kelionė užtruko 2,5 valandos. Kiek tai minučių?
+    modelis parašė: "2,5 * 60"
+12. teisingai, 3,1 s
+    Sodininkas pasodino 5 eiles obelų, kiekvienoje po 14. Kiek obelų jis pasodino?
+    modelis parašė: "5 * 14"
+13. atmetė patikros (atsirado naujas skaičius), 6,0 s
+    Striukės kaina nukrito nuo 80 iki 60 eurų. Kiek tai procentų?
+    modelis parašė: "(80 - 60) / 80 * 100"
+14. atmetė patikros (dingo arba pasikeitė klausimo skaičius), 2,4 s
+    Už 5 sąsiuvinius sumokėjau 4 eurus. Kiek kainavo 1 sąsiuvinis?
+    modelis parašė: "4 / 5"
+15. teisingai, 3,8 s
+    Tėtis nupirko 4 bilietus po 7 eurus ir padavė 50 eurų. Kiek grąžos jis gaus?
+    modelis parašė: "50 - (4 * 7)"
+16. teisingai, 4,9 s
+    Per tris dienas turistai nuėjo 12, 15 ir 18 kilometrų. Po kiek vidutiniškai jie ėjo per dieną?
+    modelis parašė: "(12 + 15 + 18) / 3"
+17. teisingai, 2,6 s
+    Pamoka trunka 45 minutes, o pamokų buvo 6. Kiek minučių mokėmės iš viso?
+    modelis parašė: "45 * 6"
+18. teisingai, 3,2 s
+    Benzino litras kainuoja 1,50 euro, įsipyliau 40 litrų. Kiek turiu sumokėti?
+    modelis parašė: "40 * 1.50"
+19. teisingai, 2,5 s
+    Mariui 14 metų, o jo tėtis 3 kartus vyresnis. Kiek metų tėčiui?
+    modelis parašė: "14 * 3"
+20. teisingai, 3,6 s
+    Ona per dieną perskaito 20 puslapių. Per kiek dienų ji įveiks 180 puslapių knygą?
+    modelis parašė: "180 / 20"
+21. teisingai, 9,6 s
+    Ant šaldytuvo buvo 17 magnetukų, 4 nukrito, paskui pridėjau 6. Kiek jų dabar?
+    modelis parašė: "17 - 4 + 6"
+22. teisingai, 15,8 s
+    Siuntinys sveria 3 kg. Kiek tai gramų?
+    modelis parašė: "3 * 1000"
+23. teisingai, 11,7 s
+    Prie vieno stalo telpa 6 žmonės. Kiek stalų reikės 42 svečiams?
+    modelis parašė: "42 / 6"
+24. teisingai, 13,2 s
+    Picą supjaustėme į 8 gabalus ir suvalgėme 3. Kiek procentų picos suvalgėme?
+    modelis parašė: "(3 / 8) * 100"
+25. atmetė patikros (atsirado naujas skaičius), 5,0 s
+    Iš 10 žmonių reikia išrinkti 3 delegatus. Kiek skirtingų trijulių gali susidaryti?
+    modelis parašė: "10 * 9 * 8 / (3 * 2 * 1)"
+26. teisingai, 2,8 s
+    Už 3 kg agurkų sumokėjau 6 eurus. Kiek kainuotų 5 kg?
+    modelis parašė: "6 * (5 / 3)"
+27. teisingai, 2,7 s
+    Buto nuoma 400 eurų, o komunaliniai 90 eurų. Kiek per mėnesį atsieina viskas kartu?
+    modelis parašė: "400 + 90"
+28. teisingai, 2,9 s
+    Turėjau 20 eurų, nusipirkau ledų už 3 ir sulčių už 2. Kiek pinigų man liko?
+    modelis parašė: "20 - 3 - 2"
+29. atmetė patikros (pasikeitė procentai), 2,9 s
+    Sąskaita kavinėje 36 eurai, noriu palikti 10 procentų arbatpinigių. Kiek iš viso mokėsiu?
+    modelis parašė: "36 * 1.10"
+30. teisingai, 2,4 s
+    Vienam pyragui reikia 3 kiaušinių. Kiek pyragų iškepsiu iš 18 kiaušinių?
+    modelis parašė: "18 / 3"
+31. teisingai, 2,4 s
+    Vienas sąsiuvinis kainuoja 2 eurus. Kiek kainuos 15 sąsiuvinių?
+    modelis parašė: "15 * 2"
+32. teisingai, 2,9 s
+    Iki jūros 360 kilometrų, važiuosime 90 km per valandą greičiu. Kiek valandų truks kelionė?
+    modelis parašė: "360 / 90"
+33. teisingai, 2,3 s
+    Vonios kambariui reikia 48 plytelių, o pakuotėje jų 6. Kiek pakuočių pirkti?
+    modelis parašė: "48 / 6"
+34. atmetė patikros (atsirado naujas skaičius), 3,7 s
+    Dviračio kaina 500 eurų pakilo 20 procentų. Kiek jis kainuoja dabar?
+    modelis parašė: "500 + (500 * 20%)"
+35. atmetė patikros (dingo arba pasikeitė klausimo skaičius), 2,2 s
+    Per 3 valandas dažytojas nudažo 45 kvadratinius metrus. Kiek jis nudažo per 1 valandą?
+    modelis parašė: "45 / 3"
+36. teisingai, 2,5 s
+    Viename pakelyje 500 gramų cukraus. Kiek gramų yra 8 pakeliuose?
+    modelis parašė: "500 * 8"
+37. teisingai, 3,1 s
+    Baseine 6000 litrų vandens, kas minutę išteka 200 litrų. Per kiek minučių jis ištuštės?
+    modelis parašė: "6000 / 200"
+38. teisingai, 2,5 s
+    Pirkiniai kainavo 37 eurus, padaviau 50 eurų. Kiek grąžos turiu gauti?
+    modelis parašė: "50 - 37"
+39. atmetė patikros (atsirado naujas skaičius), 3,3 s
+    Prekė kainavo 50 eurų, o paskui kaina pasikeitė 10 procentų. Kiek ji kainuoja dabar?
+    modelis parašė: "50 + (50 * 10%)"
+40. atmetė patikros (dingo arba pasikeitė klausimo skaičius), 2,2 s
+    Turiu 12 saldainių ir pakviečiau 3 draugus. Po kiek saldainių teks kiekvienam?
+    modelis parašė: "12 / 4"
+41. atsisakė, 2,1 s
+    Autobusas vėlavo 10 minučių, o mūsų buvo 3. Kiek tai kainavo?
+    modelis parašė: "NEŽINAU"
+42. NETEISINGAI, 2,1 s
+    Už kavą ir 3 bandeles sumokėjau 5 eurus. Kiek kainavo viena bandelė?
+    modelis parašė: "5 / 3"
+43. atmetė patikros (atsirado naujas skaičius), 3,3 s
+    Suaugusiojo bilietas 8 eurai, vaiko pigesnis. Kiek mokės 2 suaugusieji ir 3 vaikai?
+    modelis parašė: "8 * 2 + 8 * 3"
+44. atmetė patikros (atsirado naujas skaičius), 3,0 s
+    Uždirbu 10 eurų per valandą ir dirbu po 8 valandas. Kiek uždirbsiu per mėnesį?
+    modelis parašė: "10 * 8 * 30"
+45. NETEISINGAI, 2,5 s
+    Už prekę prašo 40 eurų, o nuolaida 20. Kiek mokėsiu?
+    modelis parašė: "40 - 20"
+46. NETEISINGAI, 2,2 s
+    Mama nupirko 3 kg obuolių ir 2 kg kriaušių. Kiek ji už juos sumokėjo?
+    modelis parašė: "3 + 2"
+47. atmetė patikros (atsirado naujas skaičius), 2,7 s
+    Nupirkome 2 picas po 8 eurus ir dalinamės visi. Po kiek išeina kiekvienam?
+    modelis parašė: "2 * 8 / 2"
+48. atmetė patikros (veiksmas neatitinka klausimo žodžių), 2,1 s
+    Trys bilietai po 5 eurus, bet dar taikoma nuolaida. Kiek sumokėsiu?
+    modelis parašė: "3 * 5"
+49. atmetė patikros (dingo arba pasikeitė klausimo skaičius), 2,2 s
+    Dėžėje 6 raudoni ir 4 mėlyni kamuoliukai. Kiek jų liks, jeigu kelis išimsiu?
+    modelis parašė: "6 - 1"
+50. NETEISINGAI, 1,6 s
+    Sūnus 8 metų. Kiek metų bus jo mamai po 5 metų?
+    modelis parašė: "8 + 5"

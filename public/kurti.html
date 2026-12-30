@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Kurti</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/local.css">
+</head>
+<body class="split">
+  <section class="side">
+    <h1 id="title">Naujas kūrinys</h1>
+    <label for="request" id="label">Parašykite, ko norite. Pvz.: „skaičiuoklė, kuri padalija sąskaitą keliems žmonėms“.</label>
+    <textarea id="request" rows="5" maxlength="2000"></textarea>
+    <div class="row">
+      <button type="button" class="primary" id="make">Sukurti</button>
+      <button type="button" id="stop" hidden>Sustabdyti</button>
+      <button type="button" id="new" hidden>Naujas kūrinys</button>
+    </div>
+    <p class="state" id="state" role="status"></p>
+    <pre class="tail" id="tail" hidden></pre>
+    <div class="row" id="tools" hidden>
+      <button type="button" id="undo">Atšaukti pakeitimą</button>
+      <button type="button" id="folder">Atidaryti aplanką</button>
+    </div>
+    <details id="history" hidden><summary>Ko prašėte</summary><ol id="requests"></ol></details>
+    <h2 id="mine" hidden>Mano kūriniai</h2>
+    <ul class="list" id="projects"></ul>
+  </section>
+  <section class="stage">
+    <div class="problems" id="problems" hidden>
+      <strong>Programoje klaida:</strong>
+      <ul id="errors"></ul>
+      <button type="button" class="primary" id="fix">Paprašyti pataisyti klaidą</button>
+    </div>
+    <p class="hint" id="empty">Čia matysite, ką modelis sukūrė. Peržiūra neturi interneto ir negali nieko pakeisti jūsų kompiuteryje.</p>
+    <iframe id="preview" title="Peržiūra" sandbox="allow-scripts allow-modals allow-forms" referrerpolicy="no-referrer" hidden></iframe>
+  </section>
+  <script src="/local.js"></script>
+  <script src="/kurti.js"></script>
+</body>
+</html>

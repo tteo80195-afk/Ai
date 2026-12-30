@@ -22,6 +22,8 @@ import { EXPLAIN_SYSTEM, calculate, calculatorPage, calculatorPolicy, isCalculat
 import { cleanQuestion, refusalText } from "./src/calc/answer.js";
 import { TRANSLATE_TIMEOUT_MS, mayAskModel, translateQuestion, worthTranslating } from "./src/calc/translate.js";
 import { localEnv } from "./src/local/settings.js";
+import { MAX_REQUEST_CHARS, createStudio, isName } from "./src/local/kurti.js";
+import { BRIDGE, BRIDGE_NAME, PREVIEW_TYPES, previewHtml, previewPolicy } from "./src/local/preview.js";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -231,6 +233,8 @@ export function createServer({
   // keys are set. A model on this computer answers, if there is one.
   offline = false,
   translateTimeoutMs = TRANSLATE_TIMEOUT_MS,
+  // Test hook: how „atidaryti aplanką“ opens a folder.
+  openFolder,
   // The final, computer-only version: one window with its own parts, one
   // model on this computer, no .env and no keys. See src/local/.
   galutine = false,
@@ -726,7 +730,86 @@ export function createServer({
       sendJson(res, 200, {});
     } else if (resource === "memory") await memoryRoute(req, res, id);
     else if (resource === "games" && !extra) await gamesRoute(req, res, id);
+    else if (resource === "kurti") await kurtiRoute(req, res, id, extra);
     else throw new HttpError(404, "Nerasta.");
+  }
+
+  // ---------- „Kurti“ (the final version only) ----------
+
+  const studio = galutine
+    ? createStudio({
+        root: env.KURINIAI_DIR || path.join(ROOT_DIR, "kuriniai"),
+        historyRoot: path.join(dataDir, "kurti"),
+        provider: providers.local,
+        numCtx: Number(env.OLLAMA_NUM_CTX),
+        ...(openFolder ? { open: openFolder } : {}),
+      })
+    : null;
+  // A new one at every start, so that no other page can name a preview.
+  const previewToken = randomBytes(12).toString("hex");
+
+  async function kurtiRoute(req, res, name, action) {
+    if (!studio) throw new HttpError(404, "Nerasta.");
+    if (name !== undefined && !isName(name)) throw new HttpError(404, "Tokio kūrinio nėra.");
+    const found = (value) => {
+      if (!value) throw new HttpError(404, "Tokio kūrinio nėra.");
+      return value;
+    };
+    const shown = (creation) => ({ ...creation, preview: `/perziura/${previewToken}/${creation.name}/index.html` });
+    if (req.method === "GET" && !name) sendJson(res, 200, { projects: await studio.list(), busy: studio.busy, maxChars: MAX_REQUEST_CHARS });
+    else if (req.method === "GET" && !action) sendJson(res, 200, shown(found(await studio.read(name))));
+    else if (req.method === "POST" && !name) await kurtiGenerate(req, res);
+    else if (req.method === "POST" && action === "atsaukti") sendJson(res, 200, shown(found(await studio.undo(name))));
+    else if (req.method === "POST" && action === "aplankas") {
+      found(await studio.openFolder(name));
+      sendJson(res, 200, {});
+    } else throw new HttpError(404, "Nerasta.");
+  }
+
+  async function kurtiGenerate(req, res) {
+    const { request, name = null } = await readFields(req);
+    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
+    const controller = new AbortController();
+    res.on("close", () => {
+      if (!res.writableEnded) controller.abort();
+    });
+    const heartbeat = setInterval(() => res.write(": ping\n\n"), 15000);
+    const emit = (event, data) => {
+      if (!res.writableEnded && !controller.signal.aborted) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+    try {
+      const made = await studio.generate({ name, request, signal: controller.signal, onProgress: (data) => emit("progress", data) });
+      if (made.problem) emit("failed", { message: made.problem });
+      else emit("done", { name: made.name });
+    } catch (err) {
+      console.error(err);
+      emit("failed", { message: "vidinė klaida" });
+    } finally {
+      clearInterval(heartbeat);
+      res.end();
+    }
+  }
+
+  // A file of a creation, for the frame that shows it.
+  async function servePreview(req, res, name, fileName) {
+    // Only this computer's own names: a foreign one means a rebinding page.
+    if (!LOOPBACK_HOSTS.has((req.headers.host ?? "").replace(/:\d+$/, ""))) throw new HttpError(403, "Netinkamas serverio adresas.");
+    const file = fileName || "index.html";
+    const type = PREVIEW_TYPES[path.extname(file)];
+    const body = file === BRIDGE_NAME ? Buffer.from(BRIDGE) : type ? await studio.file(name, file) : null;
+    if (!body) throw new HttpError(404, "Nerasta.");
+    res.writeHead(200, {
+      "Content-Type": type ?? PREVIEW_TYPES[".js"],
+      "Content-Security-Policy": previewPolicy(`http://${req.headers.host}/perziura/${previewToken}/${name}/`),
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-DNS-Prefetch-Control": "off",
+      "Referrer-Policy": "no-referrer",
+      // The frame has no origin, so its own scripts are „foreign“ to it.
+      "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "Cache-Control": "no-store",
+    });
+    res.end(req.method === "HEAD" ? undefined : type === PREVIEW_TYPES[".html"] ? previewHtml(body.toString("utf8")) : body);
   }
 
   return http.createServer(async (req, res) => {
@@ -738,6 +821,7 @@ export function createServer({
     try {
       const { pathname } = new URL(req.url, "http://localhost");
       const preview = /^\/zaidimo-perziura\/([a-f0-9]{24})$/.exec(pathname);
+      const creation = studio && /^\/perziura\/([a-f0-9]{24})\/([a-z0-9-]{1,40})\/([a-z0-9_.-]{0,80})$/.exec(pathname);
       if (/^\/skaiciuotuvas(\.html)?$/.test(pathname) && (req.method === "GET" || req.method === "HEAD")) {
         for (const [name, value] of Object.entries(calculatorHeaders)) res.setHeader(name, value);
         res.writeHead(200).end(req.method === "HEAD" ? undefined : calculator);
@@ -746,6 +830,9 @@ export function createServer({
         if (!html) throw new HttpError(404, "Peržiūra nebegalioja. Sukurkite žaidimą iš naujo.");
         res.writeHead(200, PREVIEW_HEADERS);
         res.end(html);
+      } else if (creation && (req.method === "GET" || req.method === "HEAD")) {
+        if (creation[1] !== previewToken) throw new HttpError(404, "Peržiūra nebegalioja. Atnaujinkite puslapį.");
+        await servePreview(req, res, creation[2], creation[3]);
       } else if (pathname.startsWith("/api/")) await api(req, res, pathname);
       else if (req.method === "GET" || req.method === "HEAD") await serveStatic(req, res, pathname);
       else res.writeHead(405).end();
