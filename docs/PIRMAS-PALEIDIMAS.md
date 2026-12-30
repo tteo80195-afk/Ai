@@ -1,54 +1,48 @@
 # Pirmas paleidimas Windows kompiuteryje
 
 Šis lapas skirtas tam, kas Trijulę paleidžia pirmą kartą ir nenaudoja komandinės eilutės.
+Trumpiausia instrukcija yra faile **SKAITYK-MANE** programos aplanke; čia – tas pats ir
+patikrinimo klausimai.
 
-Pradėkite nuo **versijos be interneto** (1–5 skyriai): jai nereikia API raktų ir ji nieko
-nekainuoja. Versija su trimis debesies modeliais aprašyta 6 skyriuje.
+**Galutinė versija** veikia šiame kompiuteryje: nemokama, be API raktų, internetas reikalingas
+tik įdiegimui ir naujoms jūsų projektų versijoms parsisiųsti.
 
 ## 1. Atsisiųskite
 
-Skaičiuotuvas ir kiti naujausi dalykai kol kas yra tik šakoje **claude/vertejo-matavimas** (atskiroje
-projekto versijoje). Žalias mygtukas **Code** pagrindiniame GitHub puslapyje atsiunčia senesnę
-versiją be skaičiuotuvo, todėl naudokite šią nuorodą:
-
-1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/vertejo-matavimas.zip>.
-   Atsisiųs failas **Ai-claude-vertejo-matavimas.zip**.
+1. Naršyklėje atidarykite <https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/galutine.zip>.
+   Atsisiųs failas **Ai-claude-galutine.zip**.
 2. Aplanke „Atsisiuntimai“ spustelėkite jį dešiniuoju pelės mygtuku ir pasirinkite
    **Extract All…** („Išskleisti viską“). Iš neišskleisto ZIP programa neveiks.
-3. Atidarykite išskleistą aplanką **Ai-claude-vertejo-matavimas**. Jei jame yra dar vienas toks pat aplankas,
-   atidarykite ir jį – reikia to, kuriame matyti failas `paleisti-be-interneto`.
+3. Atidarykite išskleistą aplanką **Ai-claude-galutine**. Jei jame yra dar vienas toks pat aplankas,
+   atidarykite ir jį – reikia to, kuriame matyti failas `PALEISTI`.
 
-## 2. Paleiskite
+## 2. Įdiekite ir paleiskite
 
-Dukart spustelėkite **`paleisti-be-interneto.bat`**. Jei Windows nerodo galūnės `.bat`, failas
-vadinasi tiesiog `paleisti-be-interneto`.
+1. Įdiekite nemokamas programas: **Node.js** (<https://nodejs.org>, versija, pažymėta **LTS**) ir
+   **Ollama** (<https://ollama.com/download>). Dalimi **Mano projektai** naudositės – dar ir
+   **Git** (<https://git-scm.com/download/win>).
+2. Dukart spustelėkite **`PALEISTI.bat`**. Jei Windows nerodo galūnės `.bat`, failas vadinasi
+   tiesiog `PALEISTI`.
 
-- **Pirmą kartą reikia interneto.** Jei kompiuteryje nėra programos Node.js, juodas langas tai
-  pasakys ir atidarys <https://nodejs.org>. Atsisiųskite versiją, pažymėtą **LTS**, įdiekite
-  (visur „Next“) ir `paleisti-be-interneto.bat` paleiskite dar kartą.
-- Pirmą kartą dar parsiunčiamos reikalingos dalys. Kai jos įdiegtos, interneto nebereikia.
+- **Pirmą kartą reikia interneto:** parsiunčiamos programos dalys ir vietinis modelis
+  `qwen2.5-coder:7b` (apie 5 GB). Vėliau interneto nebereikia.
 - Windows gali parodyti įspėjimą, nes failas atsisiųstas iš interneto. Lange „Windows protected
   your PC“ spauskite **More info**, tada **Run anyway**; lange „Open File – Security Warning“ – **Run**.
 - Atsidaro juodas langas ir naršyklė. **Juodo lango neuždarykite** – kol jis atidarytas, Trijulė veikia.
 
-Naršyklėje pirmiausia atsidaro **Žaidimų dirbtuvė**, o ne pokalbis. Taip būna, kai kompiuteryje
-nėra vietinio modelio. Viršuje spauskite **Į pokalbį**.
+Naršyklėje matysite keturias korteles: **Skaičiuotuvas**, **Pokalbis**, **Kurti** ir
+**Mano projektai**.
 
-## 3. Kas veikia be interneto ir be modelio
+## 3. Kas veikia be modelio
 
-**Skaičiuotuvas.** Pokalbyje parašykite skaičiavimo klausimą ir spauskite Enter. Atsakymą rasite
-po užrašu „Skaičiuotuvas“. Jis skaičiuoja kortų, kauliukų, loterijos ir bandymų tikimybes,
-variantus, didelius skaičius, lygtis ir procentus. Kai klausimo nesupranta, tai pasako, o ne spėja.
-Yra ir atskiras skaičiuotuvo puslapis – nuoroda **Skaičiuotuvas** meniu ☰ (viršuje kairėje).
+**Skaičiuotuvas.** Kortelėje **Skaičiuotuvas** arba kortelėje **Pokalbis** parašykite skaičiavimo
+klausimą ir spauskite Enter. Pokalbyje atsakymą rasite po užrašu „Skaičiuotuvas“. Jis skaičiuoja
+kortų, kauliukų, loterijos ir bandymų tikimybes, variantus, didelius skaičius, lygtis ir
+procentus. Kai klausimo nesupranta, tai pasako, o ne spėja.
 
-**Žaidimų dirbtuvė.** Penki žaidimai: Žodžių aiškinimas, Atminties kortos, Dvidešimt vienas,
-Ruletė, Vaisių automatas. Pasirinkite žaidimą, pakeiskite nustatymus ir spauskite
-**Atsisiųsti žaidimą** – gausite vieną HTML failą, veikiantį be interneto.
-
-**Kas be modelio neveikia.** Į kitokį klausimą, pvz., „Labas“, pamatysite klaidą
-„vietinis modelis nepasiekiamas – ar paleista programa „Ollama“?“. Tokiems klausimams reikia
-kompiuteryje įdiegtos programos Ollama su atsisiųstu modeliu; kaip tai padaryti, aprašyta
-[BE-INTERNETO.md](BE-INTERNETO.md). **Su tikra Ollama Trijulė dar neišbandyta.**
+**Kas be modelio neveikia.** Kortelė **Kurti** ir kitokie pokalbio klausimai. Į, pvz., „Labas“,
+pamatysite klaidą „vietinis modelis nepasiekiamas – ar paleista programa „Ollama“?“, o lango
+viršuje parašyta, ko trūksta.
 
 ## 4. Išbandykite: 8 klausimai
 
@@ -75,10 +69,12 @@ Paskutinis klausimas tyčia dviprasmis: skaičiuotuvas turi neatsakyti, o perkla
 Jei atsakymas kitoks, užsirašykite klausimą ir tai, ką pamatėte, ir perduokite tam, kas prižiūri
 programą.
 
-## Jei įdiegta Ollama: vertėjo matavimas
+## Visa patikra jūsų kompiuteryje
 
-Dukart spustelėkite `matuoti-verteja.bat`, palaukite, kol lange pasirodys „Viskas įrašyta į failą“,
-ir tą failą (`vertejo-matavimas-….txt`, tame pačiame aplanke) atsiųskite.
+Dukart spustelėkite **`PATIKRINTI-VISKA.bat`**. Ji paleidžia programos testus, patikrina, ar
+modelis telpa vaizdo plokštėje, išmatuoja vertėją (50 klausimų), paprašo modelio sukurti 8
+programas ir jas išbando, o galiausiai patikrina projektą Nakties-siutas. Tai gali trukti apie
+valandą. Tada atsiųskite failą **PATIKROS-REZULTATAS** iš to paties aplanko.
 
 ## 5. Penki režimai
 
@@ -97,13 +93,15 @@ režimai nieko nekeičia: skaičiuotuvas skaičiavimus atlieka bet kuriame iš j
 
 Kaip gerai tikri modeliai laikosi šių nurodymų, dar neišbandyta.
 
-## 6. Versija su API raktais (neprivaloma, mokama)
+## 6. Senoji versija su API raktais (neprivaloma, mokama)
+
+Galutinei versijai jos nereikia. Ji palikta aplanke `kita`.
 
 **Ši dalis su tikrais raktais dar neišbandyta iki galo**, todėl kas nors gali neveikti. Taip pat
 neišmatuota, ar trys modeliai kartu atsako geriau už vieną.
 
-1. Uždarykite versijos be interneto juodą langą.
-2. Dukart spustelėkite **`paleisti.bat`**. Pirmą kartą atsidaro puslapis **Nustatymai**.
+1. Uždarykite galutinės versijos juodą langą.
+2. Dukart spustelėkite **`kita\paleisti.bat`**. Pirmą kartą atsidaro puslapis **Nustatymai**.
 3. API raktas – tai slaptažodis, kuriuo programa kreipiasi į modelį jūsų sąskaita. Tai **atskira
    mokama paslauga**: ChatGPT Plus, Claude Pro ar SuperGrok prenumerata jos neapima. Nuorodos į
    tiekėjų puslapius yra prie kiekvieno lauko.
@@ -118,28 +116,25 @@ Neprivalomas **Mažas matavimas** puslapio apačioje paleidžia apie 20 užduoč
 parodoma prieš pradedant. Tiek užduočių per mažai, kad įrodytų, jog viena sistema geresnė už kitą.
 
 Raktas įrašomas tik į failą `.env` jūsų kompiuteryje. **Niekam nesiųskite failo `.env` ir
-nerašykite raktų į pokalbius.**
+nerašykite raktų į pokalbius.** Toje pačioje `kita` dalyje yra ir žaidimų dirbtuvė
+(`kita\paleisti-be-interneto.bat`).
+
+Penki žaidimai: Žodžių aiškinimas, Atminties kortos, Dvidešimt vienas, Ruletė, Vaisių automatas.
+Pasirinkite žaidimą, pakeiskite nustatymus ir spauskite **Atsisiųsti žaidimą** – gausite vieną
+HTML failą, veikiantį be interneto.
 
 ## Jei kas nors nepavyko
 
 | Kas nutiko | Ką daryti |
 |---|---|
 | Juodas langas iškart užsidaro, naršyklė neatsidaro | Paleiskite dar kartą ir nufotografuokite tekstą |
-| Juodas langas šmėsteli, o naršyklė atsidaro | Trijulė jau veikia kitame lange. Jei norite kitos versijos, uždarykite tą langą ir paleiskite iš naujo |
-| „Nepavyko įdiegti reikalingų dalių“ | Patikrinkite interneto ryšį ir paleiskite dar kartą |
+| Juodas langas šmėsteli, o naršyklė atsidaro | Trijulė jau veikia kitame lange. Tai nieko blogo |
+| „Nepavyko parsiųsti programos dalių“ | Patikrinkite interneto ryšį ir paleiskite dar kartą |
 | Naršyklė neatsidarė | Patys atidarykite <http://127.0.0.1:3000> |
 
 Kad sustabdytumėte Trijulę, uždarykite juodą langą.
 
 ## Kas išbandyta, o kas ne
 
-Išbandyta:
-
-- `claude/vertejo-matavimas` ZIP atsisiųstas, išskleistas ir paleistas **Linux** kompiuteryje; naršyklėje pereiti
-  2–3 skyrių žingsniai, o 8 klausimai užduoti ir visiškai atjungus tinklą.
-- **Windows Server** kompiuteryje (GitHub automatinė patikra) `paleisti-be-interneto.bat`
-  paleidžia serverį ir sukuria žaidimą.
-- 4 skyriaus atsakymus ir 5 skyriaus režimus su programa sutikrina automatinis testas.
-
-**Neišbandyta:** namų Windows 10 ar 11 kompiuteryje (ZIP išskleidimas, įspėjimai, Node.js
-diegimas, naršyklės atsidarymas), telefone, su tikra Ollama ir iki galo su tikrais API raktais.
+Surašyta faile [GALUTINE.md](GALUTINE.md). Trumpai: namų Windows 10 ar 11 kompiuteryje su
+vaizdo plokšte galutinė versija **dar neišbandyta** – tam ir yra `PATIKRINTI-VISKA.bat`.

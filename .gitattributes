@@ -4,3 +4,5 @@
 # Windows batch files must keep CRLF line endings however they are fetched.
 *.bat -text
 *.png binary
+# The note for the owner is opened in Notepad.
+SKAITYK-MANE.txt -text

@@ -6,7 +6,6 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { askUtility, createProviders, runPipeline, summariseCost } from "./src/pipeline.js";
 import { DEPTHS, MODES, PROVIDER_LABELS } from "./src/modes.js";
@@ -25,6 +24,7 @@ import { localEnv } from "./src/local/settings.js";
 import { MAX_REQUEST_CHARS, createStudio, isName, openInSystem } from "./src/local/kurti.js";
 import { BRIDGE, BRIDGE_NAME, PREVIEW_TYPES, previewHtml, previewPolicy } from "./src/local/preview.js";
 import { checkerFor } from "./src/local/checker.js";
+import { openInBrowser } from "./src/open-browser.js";
 import { createSchedule } from "./src/local/schedule.js";
 import { readList } from "./src/local/projektai.js";
 
@@ -922,21 +922,6 @@ export function createServer({
   });
 }
 
-// Opens the address in the default browser.
-function openBrowser(url) {
-  const [command, args] =
-    process.platform === "win32"
-      ? ["cmd", ["/c", "start", "", url]]
-      : process.platform === "darwin"
-        ? ["open", [url]]
-        : ["xdg-open", [url]];
-  try {
-    spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-  } catch {
-    // No browser to open: the address is printed anyway.
-  }
-}
-
 if (isMain(import.meta.url)) {
   // Settings come from the local .env file; variables already set in the
   // environment take precedence.
@@ -962,7 +947,7 @@ if (isMain(import.meta.url)) {
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
       console.error(`Prievadas ${port} užimtas. Greičiausiai Trijulė jau paleista kitame lange.`);
-      if (open) openBrowser(url);
+      if (open) openInBrowser(url);
       process.exit(open ? 0 : 1);
     }
     throw err;
@@ -986,6 +971,6 @@ if (isMain(import.meta.url)) {
       );
     }
     console.log("Kol šis langas atidarytas, Trijulė veikia. Norėdami sustabdyti, uždarykite langą.");
-    if (open) openBrowser(url);
+    if (open) openInBrowser(url);
   });
 }

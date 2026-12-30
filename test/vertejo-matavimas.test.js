@@ -142,13 +142,13 @@ test("the command measures and writes a file that can be sent on", async (t) => 
 });
 
 test("matuoti-verteja.bat is shaped the way cmd.exe needs", () => {
-  const bytes = readFileSync(`${ROOT}matuoti-verteja.bat`);
+  const bytes = readFileSync(`${ROOT}kita/matuoti-verteja.bat`);
   assert.notEqual(bytes[0], 0xef);
   const lines = bytes.toString("utf8").split("\r\n");
   assert.equal(lines.at(-1), "");
   assert.ok(lines.every((line) => !line.includes("\n")), "every line must end with CRLF");
   assert.ok(lines.indexOf("chcp 65001 >nul") < lines.findIndex((line) => /[^\x00-\x7f]/.test(line)));
-  assert.ok(lines.includes('cd /d "%~dp0"') && lines.includes("node eval\\vertejas.js") && lines.includes("pause"));
+  assert.ok(lines.includes('cd /d "%~dp0.."') && lines.includes("node eval\\vertejas.js") && lines.includes("pause"));
   const labels = new Set(lines.filter((line) => /^:\w+$/.test(line)).map((line) => line.slice(1)));
   for (const line of lines) {
     const target = /\bgoto (\w+)$/.exec(line)?.[1];

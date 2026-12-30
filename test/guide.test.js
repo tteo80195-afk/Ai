@@ -100,16 +100,19 @@ test("the games, files, buttons and links the guide names are there", () => {
   assert.equal(games.length, 5);
   assert.ok(flat.includes(`Penki žaidimai: ${games.join(", ")}.`), games.join(", "));
 
-  for (const file of ["paleisti.bat", "paleisti-be-interneto.bat", "docs/BE-INTERNETO.md"]) {
+  for (const file of ["PALEISTI.bat", "PATIKRINTI-VISKA.bat", "SKAITYK-MANE.txt", "kita/paleisti.bat", "kita/paleisti-be-interneto.bat", "docs/GALUTINE.md"]) {
     assert.ok(existsSync(`${ROOT}${file}`), file);
   }
   // The download must name one branch, and the same one everywhere.
-  assert.ok(GUIDE.includes("https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/vertejo-matavimas.zip"));
-  assert.ok(GUIDE.includes("Ai-claude-vertejo-matavimas.zip"));
+  assert.ok(GUIDE.includes("https://github.com/tteo80195-afk/Ai/archive/refs/heads/claude/galutine.zip"));
+  assert.ok(GUIDE.includes("Ai-claude-galutine.zip"));
 
   const pages = {
     "Į pokalbį": ["public/zaidimai.html", "public/nustatymai.html"],
-    "Skaičiuotuvas": ["public/index.html", "public/app.js"],
+    "Skaičiuotuvas": ["public/pradzia.html", "public/app.js"],
+    "Pokalbis": ["public/pradzia.html"],
+    "Kurti": ["public/pradzia.html"],
+    "Mano projektai": ["public/pradzia.html"],
     "Atsisiųsti žaidimą": ["public/zaidimai.html"],
     "Tikrinti": ["public/setup.js", "public/nustatymai.html"],
     "Išsami patikra": ["public/setup.js"],

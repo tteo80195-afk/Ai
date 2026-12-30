@@ -19,7 +19,7 @@ Kas saugoma, nuo ko ir kaip. Kiekvienas punktas turi testą (`test/security.test
 - **Išimtis, kurią reikia žinoti:** jei Trijulė veikia už tarpinio serverio (pvz., nginx) tame
   pačiame kompiuteryje ir šis neprideda `X-Forwarded-For`, visi lankytojai serveriui atrodo
   vietiniai. Tokiu atveju nustatykite `SETUP_PAGE=off` – tada nustatymų puslapio nėra visai.
-  Paleidus `paleisti.bat` savo kompiuteryje tai neaktualu.
+  Paleidus `kita\paleisti.bat` savo kompiuteryje tai neaktualu.
 - Įvestas raktas įrašomas į vietinį `.env` (tik savininkui skaitomą, kur sistema tai leidžia) ir į
   veikiančio serverio nustatymus. Atsakymuose yra tik požymis „raktas įvestas“.
 - Serveris užklausų turinio į žurnalus nerašo. Tiekėjo klaidos tekstas prieš išsiunčiant į

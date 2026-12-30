@@ -1,0 +1,63 @@
+name: Galutine versija, tikras modelis (Windows)
+
+# The final version on a real Windows with a real „Ollama“ and the real model,
+# fetched from the official sources: PALEISTI.bat finds, starts and fills
+# Ollama, PATIKRINTI-VISKA.bat runs all five parts. The runner has no graphics
+# card, so this says nothing about speed or about fitting one.
+on:
+  push:
+    branches: [claude/galutine]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galutine-tikras-modelis
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      OLLAMA_MODELS: D:\ollama-models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Ollama from its own download page
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -Uri "https://ollama.com/download/ollama-windows-amd64.zip" -OutFile "$env:TEMP\ollama.zip"
+          $to = "$env:LOCALAPPDATA\Programs\Ollama"
+          New-Item -ItemType Directory -Force $to | Out-Null
+          tar -xf "$env:TEMP\ollama.zip" -C $to
+          Remove-Item "$env:TEMP\ollama.zip"
+          & "$to\ollama.exe" --version
+      - name: PALEISTI.bat starts Ollama and fetches the model
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "PALEISTI.bat" -PassThru -RedirectStandardOutput final.log -RedirectStandardError final.err
+          $ok = $false
+          for ($i = 0; $i -lt 360; $i++) {
+            Start-Sleep -Seconds 5
+            try {
+              $config = Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/config" -TimeoutSec 2
+              if ($config.galutine -eq $true -and $config.local.model) { $ok = $true; break }
+            } catch {}
+          }
+          Get-Content final.log -Encoding utf8
+          Get-Content final.err -Encoding utf8
+          taskkill /F /T /PID $process.Id
+          if (-not $ok) { Write-Error "The model did not become ready"; exit 1 }
+      - name: PATIKRINTI-VISKA.bat
+        shell: pwsh
+        run: |
+          cmd /c "PATIKRINTI-VISKA.bat < nul"
+          Write-Output "=============== PATIKROS-REZULTATAS.txt ==============="
+          Get-Content PATIKROS-REZULTATAS.txt -Encoding utf8
+          $text = Get-Content PATIKROS-REZULTATAS.txt -Raw -Encoding utf8
+          if ($text -notmatch "=== SUVESTIN") { Write-Error "The check did not finish"; exit 1 }

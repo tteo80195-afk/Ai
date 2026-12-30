@@ -5,7 +5,7 @@ kompiuterio, ir niekas nekainuoja.
 
 ## Kaip paleisti
 
-- **Windows:** dukart spustelėkite `paleisti-be-interneto.bat`.
+- **Windows:** dukart spustelėkite `kita\paleisti-be-interneto.bat`.
 - **Kitur:** `node server.js --offline --open`.
 
 Pirmą kartą internetas dar reikalingas vieną kartą: įdiegti Node.js ir atsisiųsti reikalingas
@@ -139,7 +139,7 @@ kompiuteryje. Trijulė moka naudotis programa **Ollama**:
 2. Jos bibliotekoje (<https://ollama.com/library>) išsirinkite modelį ir atsisiųskite jį. Kuo
    didesnis modelis, tuo geresni atsakymai, bet tuo daugiau atminties ir galingesnio kompiuterio
    reikia. Programavimui rinkitės modelį, skirtą kodui.
-3. Paleiskite `paleisti-be-interneto.bat`. Trijulė pati ras įdiegtą modelį. Jei jų keli, norimą
+3. Paleiskite `kita\paleisti-be-interneto.bat`. Trijulė pati ras įdiegtą modelį. Jei jų keli, norimą
    nurodykite faile `.env`: `OLLAMA_MODEL=modelio-pavadinimas`.
 
 Ko tikėtis:
@@ -186,7 +186,7 @@ kai reikia; kiek laiko tai trunka (laukiama ne ilgiau kaip 45 s).
 
 ### Vertėjo matavimas su savo modeliu
 
-Windows: dukart spustelėkite `matuoti-verteja.bat`. Kitur:
+Windows: dukart spustelėkite `kita\matuoti-verteja.bat`. Kitur:
 
 ```bash
 npm run matavimas

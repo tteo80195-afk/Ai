@@ -2,7 +2,7 @@
 // translator? Each question goes the way it goes in the chat without internet,
 // and what would be shown is compared with the known answer.
 //
-//   npm run matavimas          (Windows: matuoti-verteja.bat)
+//   npm run matavimas          (Windows: kita\matuoti-verteja.bat)
 //
 // Nothing leaves the computer and nothing costs money: the only model asked is
 // the one in Ollama. The report is written to a text file that can be sent on.

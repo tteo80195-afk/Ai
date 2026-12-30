@@ -1,0 +1,71 @@
+﻿TRIJULĖ – vietinis dirbtinis intelektas jūsų kompiuteryje
+==========================================================
+
+Nemokama. Be prenumeratų, be raktų. Kai viską įsidiegsite vieną kartą,
+internetas nebereikalingas (išskyrus jūsų projektų naujoms versijoms parsisiųsti).
+
+
+KĄ PADARYTI PIRMĄ KARTĄ (reikia interneto)
+------------------------------------------
+
+1. Parsisiųstą ZIP failą spustelėkite dešiniu pelės mygtuku ir pasirinkite
+   „Išskleisti viską“ (Extract All). Iš neišskleisto ZIP programa neveiks.
+
+2. Įdiekite dvi nemokamas programas (diegiant spauskite „Next“):
+   - Node.js (versiją, pažymėtą LTS):   https://nodejs.org
+   - Ollama:                            https://ollama.com/download
+   Jei norėsite, kad programa tikrintų ir jūsų projektus, dar ir:
+   - Git:                               https://git-scm.com/download/win
+
+3. Išskleistame aplanke dukart spustelėkite PALEISTI.
+   Pirmą kartą parsisiunčia apie 5 GB – tai pats dirbtinis intelektas.
+   Gali trukti nuo 10 minučių iki valandos. Juodo lango neuždarykite.
+
+   Jei Windows parodo „Windows apsaugojo jūsų kompiuterį“, spauskite
+   „Daugiau informacijos“, tada „Vis tiek paleisti“.
+
+4. Atsidarys naršyklė su programa. Kol juodas langas atidarytas, ji veikia.
+   Norėdami sustabdyti, juodą langą uždarykite.
+
+Kitą kartą užtenka tik PALEISTI.
+
+
+KĄ RASITE PROGRAMOJE
+--------------------
+
+SKAIČIUOTUVAS
+  Tikimybės, variantai, procentai, lygtys. Skaičiuoja tiksliai, o ne spėja.
+  Ko nesupranta – pasako.
+
+POKALBIS
+  Rašote, ką norite paklausti. Atsako jūsų kompiuteryje veikiantis intelektas.
+  Jis mažas: lietuviškai kartais rašo nerangiai ir gali klysti.
+  Svarbius dalykus pasitikrinkite.
+
+KURTI
+  Parašote, ko norite, pvz.: „skaitiklis su dviem mygtukais“.
+  Programa sukuria puslapį ir iškart jį parodo.
+  - „Pataisyti“ – parašykite, ką pakeisti.
+  - „Atšaukti pakeitimą“ – grąžina ankstesnį.
+  - „Atidaryti aplanką“ – ten yra sukurti failai. Aplankas vadinasi „kuriniai“.
+  Geriausiai sekasi maži dalykai. Tekstus svetainėje pasikeiskite savais.
+
+MANO PROJEKTAI
+  Mygtukas „Patikrinti dabar“ parsisiunčia jūsų projektus iš GitHub,
+  paleidžia jų patikrinimus ir parodo:
+  - VEIKIA               – visi patikrinimai praėjo;
+  - SUGEDO ČIA           – kuris patikrinimas nepraėjo;
+  - NEPAVYKO PATIKRINTI  – pvz., nėra interneto; tai NEREIŠKIA, kad veikia.
+  Programa jūsų projektus tik skaito, nieko juose nekeičia.
+  Pridėti projektą: mygtukas „Keisti sąrašą“, naujoje eilutėje parašykite
+  savininkas/pavadinimas ir išsaugokite. Dėkite tik savo projektus, nes jų
+  patikrinimai paleidžiami jūsų kompiuteryje.
+  „Tikrinti kas vakarą“ – tikrina pati 20:00, jei kompiuteris įjungtas.
+
+
+JEI KAS NORS NEVEIKIA
+---------------------
+
+Dukart spustelėkite PATIKRINTI-VISKA. Palaukite (gali trukti valandą),
+tada atsiųskite failą PATIKROS-REZULTATAS (atsiras tame pačiame aplanke).
+Jame nėra jūsų vardo, slaptažodžių ar failų.
