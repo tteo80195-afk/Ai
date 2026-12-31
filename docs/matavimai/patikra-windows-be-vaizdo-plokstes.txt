@@ -1,0 +1,72 @@
+TRIJULĖS PATIKRA, 2026-12-31 00:35 UTC
+Sistema: Windows_NT 10.0.26100, Node v24.24.0
+Procesorius: AMD EPYC 9V74 80-Core Processor (4 gijos), atminties 17.2 GB
+Vaizdo plokštė: nvidia-smi nerasta
+Naršyklė bandymams: yra
+
+=== 1. Programos testai ===
+Testų: 496, praėjo 495, nepraėjo 0, praleista 1.
+--> PRAĖJO (53 s)
+
+=== 2. Ollama ir ar modelis telpa vaizdo plokštėje ===
+Paleidžiama „Ollama“…
+Ollama versija: 0.40.26
+Įdiegti modeliai: qwen2.5-coder:7b
+Modelis įkeltas ir atsakė per 5 s (kontekstas 12288).
+Ollama praneša: modelis užima 5.7 GB, iš jų vaizdo plokštėje 0.0 GB (0 %).
+Vaizdo plokštė po įkėlimo: nvidia-smi nerasta
+--> NE VISAS vaizdo plokštėje (0 %): atsakymai bus lėtesni (7 s)
+
+=== 3. Vertėjas: 50 klausimų ===
+                         teisingai neteisingai atsisakė atmetė patikros neatsakė iš viso
+su aiškiu atsakymu              31           0        0               7        0      38
+be atsakymo (spąstai)            –           4        1               7        0      12
+
+Pasielgė teisingai (teisingas skaičius arba, spąstuose, jokio skaičiaus): 39 iš 50.
+Parodė neteisingą skaičių: 4 iš 50.
+Vidutinis modelio atsakymo laikas: 2,9 s (ilgiausias 17,1 s).
+NETEISINGI
+42. Už kavą ir 3 bandeles sumokėjau 5 eurus. Kiek kainavo viena bandelė?
+   modelio eilutė: 5 / 3
+   parodyta: 5/3   teisinga: jokio skaičiaus
+45. Už prekę prašo 40 eurų, o nuolaida 20. Kiek mokėsiu?
+   modelio eilutė: 40 - 20
+   parodyta: 20   teisinga: jokio skaičiaus
+46. Mama nupirko 3 kg obuolių ir 2 kg kriaušių. Kiek ji už juos sumokėjo?
+   modelio eilutė: 3 + 2
+   parodyta: 5   teisinga: jokio skaičiaus
+50. Sūnus 8 metų. Kiek metų bus jo mamai po 5 metų?
+   modelio eilutė: 8 + 5
+   parodyta: 13   teisinga: jokio skaičiaus
+--> IŠMATUOTA: neteisingą skaičių parodė 4 iš 50 (149 s)
+
+=== 4. „Kurti“: 8 užduotys, rezultatas išbandomas naršyklėje ===
+1. Skaitiklis: VEIKIA (43 s)
+2. Užduočių sąrašas: VEIKIA (36 s)
+3. Dviejų skaičių suma: VEIKIA (58 s)
+4. Raudonas fonas: VEIKIA (29 s)
+5. Celsijus į Farenheitą: VEIKIA (49 s)
+6. Sąskaitos dalijimas: VEIKIA (83 s)
+7. Kepyklos svetainė: VEIKIA (49 s)
+8. Chronometras: VEIKIA (57 s)
+--> IŠBANDYTA: veikia 8 iš 8 (404 s)
+
+=== 5. Tikrintojas: tteo80195-afk/Nakties-siutas ===
+Šaka darbas/e1230-pagrindinis
+  praėjo: sintaksė (app/js) (12 s)
+  praėjo: priedų įdiegimas (npm) (98 s)
+  praėjo: bandymų naršyklės įdiegimas (11 s)
+  praėjo: programa įsijungia be klaidų (tests/_load.js) (6 s)
+  praėjo: skaičiavimo branduolys (tests/core.node.js) (2 s)
+  praėjo: medžiagos (tests/materials.node.js) (0 s)
+  praėjo: skaičiavimai tokie patys kaip įrašyti (tests/golden.js) (17 s)
+  praėjo: visi šablonai (tests/_regress.js) (7 s)
+Ekrano nuotrauka: padaryta
+--> VEIKIA (169 s)
+
+=== SUVESTINĖ ===
+1. Programos testai: PRAĖJO
+2. Ollama ir ar modelis telpa vaizdo plokštėje: NE VISAS vaizdo plokštėje (0 %): atsakymai bus lėtesni
+3. Vertėjas: 50 klausimų: IŠMATUOTA: neteisingą skaičių parodė 4 iš 50
+4. „Kurti“: 8 užduotys, rezultatas išbandomas naršyklėje: IŠBANDYTA: veikia 8 iš 8
+5. Tikrintojas: tteo80195-afk/Nakties-siutas: VEIKIA

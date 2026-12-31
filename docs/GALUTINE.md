@@ -56,4 +56,54 @@ akumuliatoriaus (tokie planuoklės numatytieji nustatymai; jų nekeičiau).
 
 ## Kas išbandyta
 
-(Pildoma darbo pabaigoje.)
+### Tikrai, su tikra „Ollama“ ir `qwen2.5-coder:7b` (be vaizdo plokštės)
+
+GitHub Windows mašinoje („Galutine versija, tikras modelis“, `.github/workflows/galutine.yml`):
+„Ollama“ įdiegta iš ollama.com, `PALEISTI.bat` pats ją paleido ir parsisiuntė modelį,
+`PATIKRINTI-VISKA.bat` praėjo visas penkias dalis. Rezultatų failas:
+[matavimai/patikra-windows-be-vaizdo-plokstes.txt](matavimai/patikra-windows-be-vaizdo-plokstes.txt).
+
+- Vertėjas: 39 iš 50 pasielgė teisingai; iš 38 klausimų su atsakymu 31 teisingas, 0 neteisingų,
+  7 atmesti. **Iš 12 „spąstų“ 4 parodė neteisingą skaičių** (42, 45, 46, 50). Todėl po tokiu
+  atsakymu rašoma, kaip modelis suprato klausimą: tą eilutę reikia perskaityti.
+- „Kurti“: 8 užduotys iš 8 veikė naršyklėje (paspausti mygtukai, patikrinti skaičiai), po
+  maždaug 1–2 min. kiekviena be vaizdo plokštės.
+- Modelis užima apie 5,7–5,8 GB atminties.
+
+### Tikrai, bet be modelio
+
+- `PALEISTI.bat` be „Ollama“ Windows mašinoje: aiški žinutė, programa pasileidžia.
+- „Tikrinti kas vakarą“: užduotis Windows planuoklėje sukurta be administratoriaus teisių ir
+  pašalinta. Pats tikrinimas 20:00 nebuvo sulauktas.
+- Tikrintojas su tikru Nakties-siutu: Linux ir Windows. Linux kompiuteryje papildomai:
+  sugadinus vieną skaičiavimą rodė „SUGEDO ČIA“, be interneto – seną kopiją su data.
+- Programos testai: Linux (Node 22 ir 24) ir Windows (Node 24).
+
+### Tik su netikru modeliu
+
+Nukirptas ar sugadintas atsakymas, nutrūkęs ryšys, pakartotinis bandymas, „Atšaukti“, ranka
+pakeisti failai, modelio paaiškinimas tikrintojo ataskaitoje, modelio siuntimo sutrikimas.
+
+### Neišbandyta
+
+- **Jūsų kompiuteris.** Ar modelis telpa į RTX 3050 8 GB ir kaip greitai atsakys, parodys tik
+  `PATIKRINTI-VISKA` (eilutė „Ollama ir ar modelis telpa“).
+- Dvigubas paspaudimas ant `.bat` po ZIP išskleidimo ir „Windows apsaugojo jūsų kompiuterį“ langas.
+- Žinutės, kai nėra Node.js (patikrinta tik `.bat` sandara).
+- „Ollama“ programa, įdiegta įprastu diegikliu (bandyta iš jos ZIP paketo).
+- Edge naršyklė ekrano nuotraukoms konkrečiai jūsų kompiuteryje.
+
+## Nepriklausoma peržiūra
+
+Atskiras agentas bandė programą sulaužyti ir rado: tikrintojas galėjo parašyti „VEIKIA“, kai
+testų nebuvo, jie buvo tušti ar užstrigę, arba prie netinkamos sąrašo eilutės; liekančios
+senos dalys galėjo paslėpti gedimą; sustabdytas tikrinimas galėjo sugadinti kopiją; keistas
+paveikslėlio adresas išjungdavo programą; „Kurti“ galėjo įrašyti puslapį į stiliaus failą,
+išsaugoti pusę pakeitimo ar failo dalį; trys tyčia painūs būdai leido peržiūrai išsiųsti
+paketus. Visa tai pataisyta ir turi testus.
+
+Be to, Windows patikra su tikru projektu parodė, kad Nakties-siuto testų mažas serveris
+Windows kompiuteryje neatiduoda pagrindinio puslapio, todėl tikrintojas būtų visada rašęs
+„SUGEDO ČIA“. Tikrintojas tai dabar apeina (`src/local/shims/windows-paths.cjs`), o
+repozitorija nekeičiama. Geriausia tai pataisyti pačiame projekte: `tests/_load.js`,
+`golden.js`, `_regress.js` eilutėje `if (p.endsWith('/'))` priimti ir `\`.
