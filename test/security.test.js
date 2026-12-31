@@ -5,10 +5,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startFakeUpstream } from "./helpers/fake-upstream.js";
 import { post, startApp } from "./helpers/app.js";
+import { noRepository } from "./helpers/git.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-test("no API key or private key is committed", () => {
+test("no API key or private key is committed", { skip: noRepository }, () => {
   const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
   assert.ok(tracked.length > 10);
   assert.ok(!tracked.includes(".env"), ".env must not be tracked");

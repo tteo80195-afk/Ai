@@ -21,8 +21,10 @@ export const GIT_PAGE = "https://git-scm.com/download/win";
 
 export function findOllama(env = process.env, platform = process.platform, exists = existsSync) {
   const name = platform === "win32" ? "ollama.exe" : "ollama";
-  const places = (env.PATH ?? env.Path ?? "").split(platform === "win32" ? ";" : ":").filter(Boolean).map((dir) => path.join(dir, name));
-  if (platform === "win32" && env.LOCALAPPDATA) places.push(path.join(env.LOCALAPPDATA, "Programs", "Ollama", name));
+  // Joined the way that system writes paths, whichever one this runs on.
+  const { join } = platform === "win32" ? path.win32 : path.posix;
+  const places = (env.PATH ?? env.Path ?? "").split(platform === "win32" ? ";" : ":").filter(Boolean).map((dir) => join(dir, name));
+  if (platform === "win32" && env.LOCALAPPDATA) places.push(join(env.LOCALAPPDATA, "Programs", "Ollama", name));
   return places.find((place) => exists(place)) ?? null;
 }
 

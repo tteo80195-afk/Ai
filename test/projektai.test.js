@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 import { createChecker, judge, onlyUnreached, parseList, passedCount, plan, reportHtml, tail, testEnvironment, verdict } from "../src/local/projektai.js";
 import { screenshot } from "../src/local/screenshot.js";
 import { skip } from "./helpers/browser.js";
+import { noGit } from "./helpers/git.js";
 import { run } from "../src/local/run.js";
 import { createSchedule } from "../src/local/schedule.js";
 import { startApp } from "./helpers/app.js";
@@ -125,7 +126,7 @@ async function repository(t) {
   return { home, work, git, commit, listFile, checker, check, state, copy: path.join(home, "data", "o__proj") };
 }
 
-test("a working project is VEIKIA, from the newest main branch, without docs/reports", async (t) => {
+test("a working project is VEIKIA, from the newest main branch, without docs/reports", { skip: noGit }, async (t) => {
   const r = await repository(t);
   // an older branch of the same kind must not be chosen
   r.git("checkout", "-q", "-b", "darbas/e9-pagrindinis", "main");
@@ -142,7 +143,7 @@ test("a working project is VEIKIA, from the newest main branch, without docs/rep
   assert.match(execFileSync("git", ["config", "remote.origin.pushurl"], { cwd: r.copy }).toString(), /draudziama/);
 });
 
-test("a named branch is the one tested, and a missing one is not guessed at", async (t) => {
+test("a named branch is the one tested, and a missing one is not guessed at", { skip: noGit }, async (t) => {
   const r = await repository(t);
   await writeFile(r.listFile, "o/proj main\no/proj nera-tokios\no/kitas\n");
   const [named, missing, gone] = (await r.checker.check()).projects;
@@ -153,7 +154,7 @@ test("a named branch is the one tested, and a missing one is not guessed at", as
   assert.equal(gone.verdict, "unknown");
 });
 
-test("broken code is SUGEDO ČIA with its last lines, and a silent test is not VEIKIA", async (t) => {
+test("broken code is SUGEDO ČIA with its last lines, and a silent test is not VEIKIA", { skip: noGit }, async (t) => {
   const r = await repository(t);
   await r.commit({ "tests/golden.js": "console.log('AUKSINIAI VAIZDAI: 2/3 be skirtumų'); process.exit(1);\n" }, "2026-03-01T10:00:00Z");
   let project = await r.check();
@@ -169,7 +170,7 @@ test("broken code is SUGEDO ČIA with its last lines, and a silent test is not V
   assert.equal(project.verdict, "unknown", JSON.stringify(project.steps, null, 1));
 });
 
-test("without the internet the last copy is tested and said to be old", async (t) => {
+test("without the internet the last copy is tested and said to be old", { skip: noGit }, async (t) => {
   const r = await repository(t);
   r.state.offline = true;
   let project = await r.check();
@@ -187,7 +188,7 @@ test("without the internet the last copy is tested and said to be old", async (t
   assert.match(await r.checker.html(), /be interneto: tikrinta sena kopija, parsiųsta/);
 });
 
-test("a download that breaks off leaves no copy to be trusted", async (t) => {
+test("a download that breaks off leaves no copy to be trusted", { skip: noGit }, async (t) => {
   const r = await repository(t);
   assert.equal((await r.check()).verdict, "ok");
   await r.commit({ "app/js/b.js": "1;\n" }, "2026-03-01T10:00:00Z");
@@ -205,7 +206,7 @@ test("a download that breaks off leaves no copy to be trusted", async (t) => {
   assert.match((await r.check()).reason, /kopijos dar nėra/);
 });
 
-test("two checks do not run at once, and a dead one's lock is not kept", async (t) => {
+test("two checks do not run at once, and a dead one's lock is not kept", { skip: noGit }, async (t) => {
   const r = await repository(t);
   await mkdir(path.join(r.home, "data"), { recursive: true });
   await writeFile(path.join(r.home, "data", "_uzraktas"), String(process.pid));
@@ -223,7 +224,7 @@ test("a step that never ends is stopped, with all it started", async () => {
   assert.equal(judge(result).status, "unknown");
 });
 
-test("a missing list is written with the first project in it", async (t) => {
+test("a missing list is written with the first project in it", { skip: noGit }, async (t) => {
   const r = await repository(t);
   await rm(r.listFile);
   const { readList } = await import("../src/local/projektai.js");
@@ -267,7 +268,7 @@ test("the evening task is made without administrator rights, and removed", async
   await assert.rejects(elsewhere.turnOn(), /tik Windows/);
 });
 
-test("the page's button checks the projects and shows the report", async (t) => {
+test("the page's button checks the projects and shows the report", { skip: noGit }, async (t) => {
   const r = await repository(t);
   const url = await startApp(
     t,
@@ -296,7 +297,7 @@ test("the page's button checks the projects and shows the report", async (t) => 
 
 // ---------- ways it once could, or could have, said „VEIKIA“ wrongly ----------
 
-test("a test that is gone, empty, stuck or checks nothing is not VEIKIA", async (t) => {
+test("a test that is gone, empty, stuck or checks nothing is not VEIKIA", { skip: noGit }, async (t) => {
   const r = await repository(t);
   let month = 3;
   const becomes = async (files) => {
@@ -329,7 +330,7 @@ test("another project's test run must say that something passed", async () => {
   assert.equal(steps[0].fixed.status, "unknown");
 });
 
-test("parts installed for an earlier version do not hide a missing one", async (t) => {
+test("parts installed for an earlier version do not hide a missing one", { skip: noGit }, async (t) => {
   const r = await repository(t);
   await r.commit({ "tests/core.node.js": "require('dalis'); console.log('CORE (node): OK 1/1');\n" }, "2026-03-01T10:00:00Z");
   assert.equal((await r.check()).verdict, "broken");
@@ -340,7 +341,7 @@ test("parts installed for an earlier version do not hide a missing one", async (
   assert.equal(existsSync(path.join(r.copy, "node_modules")), false);
 });
 
-test("a copy left half made by a stopped check is mended", async (t) => {
+test("a copy left half made by a stopped check is mended", { skip: noGit }, async (t) => {
   const r = await repository(t);
   assert.equal((await r.check()).verdict, "ok");
   await writeFile(path.join(r.copy, ".git", "index.lock"), "");
