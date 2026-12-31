@@ -60,7 +60,8 @@ MANO PROJEKTAI
   Pridėti projektą: mygtukas „Keisti sąrašą“, naujoje eilutėje parašykite
   savininkas/pavadinimas ir išsaugokite. Dėkite tik savo projektus, nes jų
   patikrinimai paleidžiami jūsų kompiuteryje.
-  „Tikrinti kas vakarą“ – tikrina pati 20:00, jei kompiuteris įjungtas.
+  „Tikrinti kas vakarą“ – tikrina pati 20:00, jei kompiuteris įjungtas,
+  esate prisijungę, o nešiojamas – dar ir įkištas į elektrą.
 
 
 JEI KAS NORS NEVEIKIA

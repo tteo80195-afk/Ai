@@ -51,7 +51,8 @@ trumpą žinią adreso varde. Peržiūroje nėra jokių jūsų duomenų, išskyr
 - Modelis gali trumpai paaiškinti klaidą; tai pažymėta „modelio spėjimas“ ir verdikto nekeičia.
 
 **Kas vakarą** – Windows užduočių planuoklė (jūsų vartotojo, be administratoriaus), 20:00.
-Kai kompiuteris išjungtas, tikrinimas praleidžiamas.
+Praleidžiama, kai kompiuteris išjungtas, neprisijungta arba nešiojamas veikia tik iš
+akumuliatoriaus (tokie planuoklės numatytieji nustatymai; jų nekeičiau).
 
 ## Kas išbandyta
 

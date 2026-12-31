@@ -199,6 +199,17 @@ kaip kodas buvo rašomas. Pataisymai – šakoje `claude/perziura`, kiekvienas s
 - [ ] Neatlikta su tikra Ollama; `matuoti-verteja.bat` neišbandytas Windows kompiuteryje
 - [ ] Po matavimo spręsti: trys teisingi perrašymai atmetami patikrų (klausimai 13, 14, 35)
 
+## 5o etapas. Galutinė vietinė versija
+
+Aprašymas, sprendimai ir kas išbandyta – [GALUTINE.md](GALUTINE.md).
+
+- [x] Vienas vietinis modelis, `num_ctx`, be „cloud“, be raktų
+- [~] „Kurti“: svetainės ir programos izoliuotoje peržiūroje
+- [~] „Mano projektai“: GitHub projektų tikrinimas, kas vakarą
+- [~] `PALEISTI.bat`, `PATIKRINTI-VISKA.bat`, `SKAITYK-MANE.txt`
+- [x] Nepriklausoma peržiūra ir jos radinių taisymai
+- [ ] Patikra savininko kompiuteryje (`PATIKRINTI-VISKA`)
+
 ## 6 etapas. Su tikrais raktais (laukia savininko)
 
 - [ ] Kiekvienos jungties patikra su tikru API
