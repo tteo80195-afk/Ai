@@ -8,7 +8,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createChecker, judge, onlyUnreached, parseList, reportHtml, tail, testEnvironment, verdict } from "../src/local/projektai.js";
+import { createChecker, judge, onlyUnreached, parseList, passedCount, plan, reportHtml, tail, testEnvironment, verdict } from "../src/local/projektai.js";
+import { screenshot } from "../src/local/screenshot.js";
+import { skip } from "./helpers/browser.js";
 import { run } from "../src/local/run.js";
 import { createSchedule } from "../src/local/schedule.js";
 import { startApp } from "./helpers/app.js";
@@ -291,3 +293,75 @@ test("the page's button checks the projects and shows the report", async (t) => 
   assert.equal((await post("/vakare", { on: true })).status, 409);
   assert.equal((await fetch(`${url}/api/projektai/tikrinti`, { method: "POST", headers: { ...json, Origin: "http://svetima.example" }, body: "{}" })).status, 403);
 });
+
+// ---------- ways it once could, or could have, said „VEIKIA“ wrongly ----------
+
+test("a test that is gone, empty, stuck or checks nothing is not VEIKIA", async (t) => {
+  const r = await repository(t);
+  let month = 3;
+  const becomes = async (files) => {
+    await r.commit(files, `2026-0${(month += 1)}-01T10:00:00Z`);
+    return r.check();
+  };
+  for (const [files, name] of [
+    [{ "tests/core.node.js": "" }, "empty"],
+    [{ "tests/core.node.js": "new Promise(() => {}).then(() => {});\n" }, "stuck"],
+    [{ "tests/core.node.js": "console.log('CORE (node): OK 0/0');\n" }, "nothing checked"],
+    [{ "tests/core.node.js": GOOD["tests/core.node.js"], "tests/golden.js": "console.log('AUKSINIAI VAIZDAI: 0/0 be skirtumų');\n" }, "no pictures"],
+    [{ "tests/golden.js": GOOD["tests/golden.js"], "tests/_regress.js": "console.log('TEMPLATES 0 WITH ERRORS 0'); console.log('NO CONSOLE ERRORS');\n" }, "no templates"],
+  ]) assert.equal((await becomes(files)).verdict, "unknown", name);
+
+  await rm(path.join(r.work, "tests", "golden.js"));
+  const gone = await becomes({ "tests/_regress.js": GOOD["tests/_regress.js"] });
+  assert.equal(gone.verdict, "unknown");
+  assert.match(gone.steps.find((s) => s.why).why, /nebėra failo tests\/golden\.js/);
+});
+
+test("another project's test run must say that something passed", async () => {
+  assert.equal(passedCount("# tests 3\n# pass 3\n"), 3);
+  assert.equal(passedCount("ℹ tests 2\nℹ pass 0\nℹ skipped 2\n"), 0);
+  assert.equal(passedCount("Tests:       1 failed, 4 passed, 5 total\n"), 4);
+  assert.equal(passedCount("  12 passing (3s)\n"), 12);
+  assert.equal(passedCount("done\n"), null);
+  for (const output of ["", "# tests 0\n# pass 0\n", "viskas gerai\n"]) assert.equal(judge({ code: 0, output }, { counted: true }).status, "unknown", output);
+  assert.equal(judge({ code: 0, output: "# pass 1\n" }, { counted: true }).status, "ok");
+  const { steps } = await plan(await folderWith({ "package.json": '﻿{"scripts":{"test":"node a.js ; node b.js"}}' }), { platform: "win32" });
+  assert.equal(steps[0].fixed.status, "unknown");
+});
+
+test("parts installed for an earlier version do not hide a missing one", async (t) => {
+  const r = await repository(t);
+  await r.commit({ "tests/core.node.js": "require('dalis'); console.log('CORE (node): OK 1/1');\n" }, "2026-03-01T10:00:00Z");
+  assert.equal((await r.check()).verdict, "broken");
+  // as if an earlier version had installed it
+  await mkdir(path.join(r.copy, "node_modules", "dalis"), { recursive: true });
+  await writeFile(path.join(r.copy, "node_modules", "dalis", "index.js"), "");
+  assert.equal((await r.check()).verdict, "broken");
+  assert.equal(existsSync(path.join(r.copy, "node_modules")), false);
+});
+
+test("a copy left half made by a stopped check is mended", async (t) => {
+  const r = await repository(t);
+  assert.equal((await r.check()).verdict, "ok");
+  await writeFile(path.join(r.copy, ".git", "index.lock"), "");
+  await writeFile(path.join(r.copy, ".git", "shallow.lock"), "");
+  await r.commit({ "app/js/b.js": "1;\n" }, "2026-03-01T10:00:00Z");
+  assert.equal((await r.check()).verdict, "ok");
+  // set up only half way
+  execFileSync("git", ["config", "--unset", "remote.origin.url"], { cwd: r.copy });
+  assert.equal((await r.check()).verdict, "ok");
+  // damaged beyond mending: fetched anew
+  await writeFile(path.join(r.copy, ".git", "HEAD"), "sugadinta");
+  assert.equal((await r.check()).verdict, "ok");
+});
+
+test("an odd address in a project does not take the program down", { skip }, async () => {
+  const dir = await folderWith({ "index.html": '<p>x</p><img src="nuolaida-50%.png">' });
+  assert.match(await screenshot(dir, { waitMs: 300 }), /^data:image\/jpeg;base64,/);
+});
+
+async function folderWith(files) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "projektas-"));
+  for (const [name, content] of Object.entries(files)) await writeFile(path.join(dir, name), content);
+  return dir;
+}

@@ -49,7 +49,7 @@ test("a person makes a program, sees its error, has it fixed and takes it back",
   b.onclick = () => { n += 1; document.getElementById("n").textContent = n; localStorage.setItem("n", n); };
   f.onsubmit = (e) => { e.preventDefault(); sent.textContent = "gauta"; };
 </script>`);
-  const broken = PAGE(`<h1>Skaitiklis</h1><script src="x"></script><script>\nneraTokios();\n</script>`);
+  const broken = PAGE(`<h1>Skaitiklis</h1><script>\nneraTokios();\n</script>`);
   const s = await start(t, (request) => (request.includes("Pataisyk klaidą") ? counter("Daugiau") : request.includes("sugadink") ? broken : counter("Pridėti")));
 
   await s.page.goto(`${s.url}/#kurti`);

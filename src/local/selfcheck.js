@@ -26,7 +26,9 @@ export function scrubber({ folders, names }) {
   return (text) => {
     let out = String(text);
     for (const folder of folders.filter((f) => f && f.length > 3)) {
-      for (const written of new Set([folder, folder.replace(/\\/g, "/"), folder.replace(/\\/g, "\\\\"), folder.replace(/\\/g, "%5C").replace(/ /g, "%20")])) out = out.split(written).join("<aplankas>");
+      const forward = folder.replace(/\\/g, "/");
+      // Also as it stands in a „file:“ address, which module errors use.
+      for (const written of new Set([folder, forward, folder.replace(/\\/g, "\\\\"), folder.replace(/\\/g, "%5C"), encodeURI(forward), encodeURI(forward).replace(/%5B/g, "[").replace(/%5D/g, "]")])) out = out.split(written).join("<aplankas>");
     }
     out = out.replace(/([A-Z]:[\\/]+Users[\\/]+|\/(?:home|Users)\/)[^\\/\s:'"]+/gi, "$1<vartotojas>");
     for (const name of names.filter((n) => n && n.length >= 3)) out = out.replace(new RegExp(`(?<![\\p{L}\\d])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d])`, "giu"), "<vardas>");

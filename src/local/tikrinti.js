@@ -8,6 +8,6 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const report = await checkerFor(root).check({ onProgress: (line) => console.log(line) });
 if (!report) console.log("Patikra jau vyksta.");
 else {
-  for (const project of report.projects) console.log(`${project.repo}: ${VERDICT_WORDS[project.verdict]}${project.reason ? ` – ${project.reason}` : ""}`);
+  for (const project of report.projects) console.log(`${project.repo}: ${VERDICT_WORDS[project.verdict]}${project.offline ? " (be interneto, sena kopija)" : ""}${project.reason ? ` – ${project.reason}` : ""}`);
   console.log("Ataskaita: data/projektai/ataskaita.html");
 }

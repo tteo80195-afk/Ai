@@ -10,7 +10,13 @@ export async function screenshot(dir, { env = process.env, waitMs = 4000 } = {})
   const root = ["app", "public", "docs", "."].map((name) => path.resolve(dir, name)).find((folder) => existsSync(path.join(folder, "index.html")));
   if (!root) throw new Error("projekte nėra index.html puslapio");
   const server = http.createServer((req, res) => {
-    let file = path.join(root, path.normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)));
+    let file;
+    try {
+      // „50%.png“ and the like are not valid addresses: answered, not thrown.
+      file = path.join(root, path.normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)));
+    } catch {
+      return res.writeHead(400).end();
+    }
     if (file !== root && !file.startsWith(root + path.sep)) return res.writeHead(403).end();
     try {
       if (statSync(file).isDirectory()) file = path.join(file, "index.html");

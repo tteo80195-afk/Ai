@@ -22,7 +22,7 @@ import { cleanQuestion, refusalText } from "./src/calc/answer.js";
 import { TRANSLATE_TIMEOUT_MS, mayAskModel, translateQuestion, worthTranslating } from "./src/calc/translate.js";
 import { localEnv } from "./src/local/settings.js";
 import { MAX_REQUEST_CHARS, createStudio, isName, openInSystem } from "./src/local/kurti.js";
-import { BRIDGE, BRIDGE_NAME, PREVIEW_TYPES, previewHtml, previewPolicy } from "./src/local/preview.js";
+import { BRIDGE, BRIDGE_NAME, PREVIEW_TYPES, STILL_POLICY, previewHtml, previewPolicy } from "./src/local/preview.js";
 import { checkerFor } from "./src/local/checker.js";
 import { openInBrowser } from "./src/open-browser.js";
 import { createSchedule } from "./src/local/schedule.js";
@@ -807,7 +807,7 @@ export function createServer({
     if (!body) throw new HttpError(404, "Nerasta.");
     res.writeHead(200, {
       "Content-Type": type ?? PREVIEW_TYPES[".js"],
-      "Content-Security-Policy": previewPolicy(`http://${req.headers.host}/perziura/${previewToken}/${name}/`),
+      "Content-Security-Policy": path.extname(file) === ".svg" ? STILL_POLICY : previewPolicy(`http://${req.headers.host}/perziura/${previewToken}/${name}/`),
       "X-Frame-Options": "SAMEORIGIN",
       "X-DNS-Prefetch-Control": "off",
       "Referrer-Policy": "no-referrer",
@@ -835,7 +835,7 @@ export function createServer({
       running: checking.running,
       line: checking.line,
       error: checking.error,
-      last: last && { at: last.at, projects: last.projects.map((p) => ({ repo: p.repo, verdict: p.verdict, offline: p.offline, fetchedAt: p.fetchedAt })) },
+      last: last && { at: last.at, projects: last.projects.map((p) => ({ repo: p.repo, wanted: p.wanted ?? null, verdict: p.verdict, offline: p.offline, fetchedAt: p.fetchedAt })) },
       schedule: { supported: schedule.supported, on: await schedule.isOn() },
     };
   }

@@ -10,12 +10,14 @@
   };
 
   function show(state) {
-    const verdicts = new Map((state.last?.projects ?? []).map((p) => [p.repo, p]));
+    // A verdict belongs to one line of the list: the project and its branch.
+    const line = (repo, branch) => `${repo} ${branch ?? ""}`;
+    const verdicts = new Map((state.last?.projects ?? []).map((p) => [line(p.repo, p.wanted), p]));
     $("projects").replaceChildren(
       ...state.projects.map(({ repo, branch }) => {
         const item = document.createElement("li");
         item.textContent = branch ? `${repo} (${branch})` : repo;
-        const verdict = verdicts.get(repo);
+        const verdict = verdicts.get(line(repo, branch));
         if (verdict) {
           const mark = document.createElement("strong");
           mark.className = `mark ${verdict.verdict}`;

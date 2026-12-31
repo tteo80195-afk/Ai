@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -192,7 +192,11 @@ test("the preview loads only its own files and reaches nothing", () => {
   assert.match(policy, /default-src 'none'/);
   assert.match(policy, /connect-src 'none'/);
   for (const part of policy.split("; ")) assert.doesNotMatch(part, /http:\/\/(?!127\.0\.0\.1:3000\/perziura\/abc\/x\/)|https:|\*/, part);
-  assert.match(previewHtml("<!doctype html><html><head><script src=\"a.js\"></script></head></html>"), /<head><script src="_trijule-tiltas\.js"><\/script><script crossorigin="anonymous" src="a\.js">/);
+  assert.match(previewHtml("<!doctype html><html><head><script src=\"a.js\"></script></head></html>"), /^<!doctype html><script src="_trijule-tiltas\.js"><\/script><html><head><script crossorigin="anonymous" src="a\.js">/);
+  // A comment cannot swallow the bridge, and a shadow tree in the markup is not opened.
+  assert.match(previewHtml("<!-- <head> <!doctype x> -->\n<head></head>"), /^<script src="_trijule-tiltas\.js"><\/script><!--/);
+  assert.match(previewHtml("<!-- a -->\n<!DOCTYPE html><p>"), /^<!-- a -->\n<!DOCTYPE html><script src="_trijule-tiltas\.js">/);
+  assert.match(previewHtml("<div><template shadowrootmode=open></template></div>"), /data-shadowrootmode/);
   assert.match(previewHtml("<p>x</p>"), /^<script src="_trijule-tiltas\.js"><\/script><p>/);
 });
 
@@ -249,4 +253,66 @@ test("the server makes, shows and guards a creation", async (t) => {
 test("without the final version there is no „Kurti“", async (t) => {
   const url = await startApp(t, {}, {});
   assert.equal((await fetch(`${url}/api/kurti`)).status, 404);
+});
+
+// ---------- ways a part of a reply could once be taken for the whole ----------
+
+test("a block is never saved under a name that does not fit its language", () => {
+  const page = "<!doctype html><html><body>x</body></html>";
+  const reply = parseReply(`Failą style.css palikau tokį patį, o štai naujas index.html:\n\`\`\`html\n${page}\n\`\`\`\n`);
+  assert.deepEqual([...reply.files.keys()], ["index.html"]);
+  assert.match(parseReply("### style.css\n```html\n<p>x</p>\n```\n").problem, /netinka/);
+  assert.match(parseReply("```js\nlet a;\n```\n\n```js\nlet b;\n```\n").problem, /du blokai/);
+});
+
+test("half a file is not saved as a whole one", () => {
+  const page = (body) => `<!doctype html><html><body>${body}</body></html>\n`;
+  const check = (files, previous, present) => checkFiles(new Map(Object.entries(files)), previous, present);
+  assert.match(check({ "index.html": page('<script src="script.js"></script>') }), /jo nėra/);
+  assert.match(check({ "index.html": page('<link rel="stylesheet" href="./style.css">') }), /jo nėra/);
+  assert.equal(check({ "index.html": page('<script src="script.js"></script>') }, new Map(), new Set(["script.js"])), null);
+  assert.equal(check({ "index.html": page('<!-- <script src="senas.js"></script> --><a href="kitas.html">x</a>') }), null);
+  assert.match(check({ "style.css": "p { color: red; \n" }), /skliaustas/);
+  assert.equal(check({ "style.css": 'p::after { content: "{"; } /* } */\n' }), null);
+  assert.match(check({ "index.html": page("<style>p { color: red</style>") }), /skliaustas/);
+  assert.ok(check({ "script.js": "let a = 1;\n// likusi dalis nepakeista\n" }));
+  assert.ok(check({ "index.html": page("\n...\n") }));
+  assert.ok(check({ "index.html": page("<template shadowrootmode=open></template>") }));
+});
+
+test("a change that cannot be written leaves everything as it was", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "kurti-pusiau-"));
+  const page = (title) => `### index.html\n\`\`\`html\n<!doctype html><html><head><title>${title}</title></head><body></body></html>\n\`\`\`\n\n### style.css\n\`\`\`css\np { color: ${title === "vienas" ? "red" : "blue"}; }\n\`\`\`\n`;
+  let reply = page("vienas");
+  const studio = createStudio({ root: path.join(home, "kuriniai"), historyRoot: path.join(home, "istorija"), numCtx: 12288, provider: { run: async () => ({ text: reply }) } });
+  const made = await studio.generate({ request: "lapas" });
+  const dir = path.join(home, "kuriniai", made.name);
+  await rm(path.join(dir, "style.css"));
+  await mkdir(path.join(dir, "style.css"));
+  reply = page("du");
+  assert.match((await studio.generate({ name: made.name, request: "perdaryk" })).problem, /nėra paprastas failas/);
+  assert.match(await readFile(path.join(dir, "index.html"), "utf8"), /vienas/);
+  assert.ok(!(await studio.read(made.name)).requests.includes("perdaryk"));
+  assert.deepEqual((await readdir(dir)).filter((file) => file.endsWith(".tmp")), []);
+});
+
+test("two presses of „Atšaukti“ and a damaged record do no harm", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "kurti-du-"));
+  let n = 0;
+  const studio = createStudio({ root: path.join(home, "kuriniai"), historyRoot: path.join(home, "istorija"), numCtx: 12288, provider: { run: async () => ({ text: `\`\`\`html\n<!doctype html><html><body>${(n += 1)}</body></html>\n\`\`\`\n` }) } });
+  const { name } = await studio.generate({ request: "lapas" });
+  await studio.generate({ name, request: "antras" });
+  await studio.generate({ name, request: "trečias" });
+  const dir = path.join(home, "kuriniai", name);
+  // saved by hand in the old Windows code page, then changed and taken back
+  const byHand = Buffer.concat([Buffer.from("<!doctype html><html><body>"), Buffer.from([0xf0]), Buffer.from("</body></html>\n")]);
+  await writeFile(path.join(dir, "index.html"), byHand);
+  await studio.generate({ name, request: "ketvirtas" });
+  assert.match(await readFile(path.join(dir, "index.html"), "utf8"), />4</);
+  await studio.undo(name);
+  assert.deepEqual(await readFile(path.join(dir, "index.html")), byHand);
+  await Promise.all([studio.undo(name), studio.undo(name)]);
+  assert.match(await readFile(path.join(dir, "index.html"), "utf8"), />2</);
+  await writeFile(path.join(home, "istorija", name, "state.json"), "");
+  assert.equal((await studio.list()).length, 1);
 });

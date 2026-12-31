@@ -63,6 +63,15 @@ export const BRIDGE = `(() => {
       } });
     }
   }
+  // These parse markup in a way the observer below would not see into.
+  for (const [owner, name] of [[window.Element, "setHTMLUnsafe"], [window.ShadowRoot, "setHTMLUnsafe"], [window.Document, "parseHTMLUnsafe"]]) {
+    try { Object.defineProperty(name === "parseHTMLUnsafe" ? owner : owner.prototype, name, { value: undefined, writable: false, configurable: false }); } catch (kept) {}
+  }
+  // Writing into the page parses shadow trees too.
+  for (const name of ["write", "writeln"]) {
+    const plain = window.Document.prototype[name];
+    window.Document.prototype[name] = function (...pieces) { return plain.call(this, pieces.join("").replace(/shadowrootmode/gi, "data-shadowrootmode")); };
+  }
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebTransport"]) {
     try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch (kept) {}
   }
@@ -93,13 +102,20 @@ export const BRIDGE = `(() => {
 })();
 `;
 
-// The page as previewed: the bridge first (on the same line, so that line
-// numbers in errors stay true), and its scripts asked for in a way that lets
-// their errors be read.
+// The page as previewed: the bridge first, before anything the page says, and
+// on the first line, so that line numbers in errors stay true. Its scripts are
+// asked for in a way that lets their errors be read. A shadow tree written into
+// the markup is left unopened: the bridge could not see into it.
 export function previewHtml(html) {
-  const bridged = html.replace(/(<script\b)(?=[^>]*\ssrc\s*=)/gi, "$1 crossorigin=\"anonymous\"");
-  const tag = `<script src="${BRIDGE_NAME}"></script>`;
-  const head = /<head\b[^>]*>/i.exec(bridged) ?? /<html\b[^>]*>/i.exec(bridged) ?? /<!doctype[^>]*>/i.exec(bridged);
-  const at = head ? head.index + head[0].length : 0;
-  return bridged.slice(0, at) + tag + bridged.slice(at);
+  const bridged = html
+    .replace(/^\uFEFF/, "")
+    .replace(/(<script\b)(?=[^>]*\ssrc\s*=)/gi, "$1 crossorigin=\"anonymous\"")
+    .replace(/shadowrootmode/gi, "data-shadowrootmode");
+  // Only a doctype may stand before it; looked for at the very start, since
+  // one inside a comment is not one.
+  const doctype = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(bridged)?.[0] ?? "";
+  return `${doctype}<script src="${BRIDGE_NAME}"></script>${bridged.slice(doctype.length)}`;
 }
+
+// A drawing opened as a page of its own runs nothing.
+export const STILL_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";

@@ -150,11 +150,13 @@
     make(`Pataisyk klaidą programoje. Naršyklė praneša:\n${lines.join("\n")}`.slice(0, 2000));
   });
   $("undo").addEventListener("click", async () => {
+    $("undo").disabled = true;
     try {
       choose(await api(`/api/kurti/${name}/atsaukti`, {}));
       say("Grąžinta ankstesnė versija.");
     } catch (err) {
       say(err.message, true);
+      $("undo").disabled = false;
     }
   });
   $("folder").addEventListener("click", async () => {

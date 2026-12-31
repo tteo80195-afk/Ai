@@ -7,7 +7,7 @@
 // us from finding out means „NEPAVYKO PATIKRINTI“ and is never called working.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { run as runProgram } from "./run.js";
 
@@ -67,6 +67,10 @@ export function testEnvironment(env, home, extra = {}) {
     APPDATA: path.join(home, "AppData", "Roaming"),
     LOCALAPPDATA: path.join(home, "AppData", "Local"),
     GIT_TERMINAL_PROMPT: "0",
+    // A test that runs git gets no saved login either.
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "credential.helper",
+    GIT_CONFIG_VALUE_0: "",
     GCM_INTERACTIVE: "never",
     CI: "1",
     ...extra,
@@ -91,7 +95,15 @@ export function onlyUnreached(output, from) {
   return rest.length > 0 && rest.every((line) => new RegExp(`^['"]?(?:error: )?${UNREACHED.source}['"]?,?$`).test(line));
 }
 
-export function judge(result, { okPattern, failPattern, network } = {}, { offline = false } = {}) {
+// How many checks a test run of an unknown project says have passed, or null if
+// it says nothing that is understood (Node, Jest, Vitest, Mocha, TAP).
+export function passedCount(output) {
+  const text = output.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+  const counts = [...text.matchAll(/^(?:# |ℹ )pass (\d+)\s*$|^\s*Tests:?\s+(?:[^\n]*?\b)?(\d+) passed|^\s*(\d+) passing\b/gm)].map((found) => Number(found[1] ?? found[2] ?? found[3]));
+  return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
+}
+
+export function judge(result, { okPattern, failPattern, network, counted } = {}, { offline = false } = {}) {
   if (result.spawnError) return { status: "unknown", why: "trūksta įrankio" };
   if (result.timedOut) return { status: "unknown", why: "per ilgai truko ir buvo sustabdyta" };
   if (result.code === null) return { status: "unknown", why: "programa buvo nutraukta" };
@@ -104,6 +116,8 @@ export function judge(result, { okPattern, failPattern, network } = {}, { offlin
     }
     return { status: "unknown", why: UNREACHED.test(result.output) ? "programa nepasiekė failų internete, ir testas neparašė, kad praėjo" : "testas baigėsi, bet neparašė, kad praėjo" };
   }
+  // Ending without an error proves nothing if nothing was checked.
+  if (counted && !passedCount(result.output)) return { status: "unknown", why: "testas baigėsi be klaidų, bet neparašė, kad bent vienas patikrinimas praėjo" };
   return { status: "ok" };
 }
 
@@ -152,7 +166,7 @@ export async function plan(dir, { platform = process.platform } = {}) {
   let pkg = null;
   if (has("package.json")) {
     try {
-      pkg = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
+      pkg = JSON.parse((await readFile(path.join(dir, "package.json"), "utf8")).replace(/^\uFEFF/, ""));
     } catch {
       return { steps: [{ name: "package.json perskaitymas", test: true, fixed: { status: "broken", why: "package.json sugadintas" } }], notChecked: [] };
     }
@@ -176,18 +190,24 @@ export async function plan(dir, { platform = process.platform } = {}) {
   }
 
   if (quick) {
-    steps.push({ name: "programa įsijungia be klaidų (tests/_load.js)", test: true, commands: [["node", ["tests/_load.js"]]], okPattern: /plan: true[\s\S]*\n\[\]\s*$/, network: /plan: true/, failPattern: /plan: false|PAGEERR/, timeoutMs: 4 * MINUTE });
-    if (has("tests/core.node.js")) steps.push({ name: "skaičiavimo branduolys (tests/core.node.js)", test: true, commands: [["node", ["tests/core.node.js"]], ...(has("tests/materials.node.js") ? [["node", ["tests/materials.node.js"]]] : [])], failPattern: /KLAIDA \d|^FAIL /m, timeoutMs: 5 * MINUTE });
-    if (has("tests/golden.js")) steps.push({ name: "skaičiavimai tokie patys kaip įrašyti (tests/golden.js)", test: true, commands: [["node", ["tests/golden.js", "--check"]]], okPattern: /AUKSINIAI VAIZDAI: (\d+)\/\1 be skirtumų(?! ·)/, timeoutMs: 8 * MINUTE });
-    if (has("tests/_regress.js")) steps.push({ name: "visi šablonai (tests/_regress.js)", test: true, commands: [["node", ["tests/_regress.js"]]], okPattern: /WITH ERRORS 0\b[\s\S]*NO CONSOLE ERRORS/, network: /WITH ERRORS 0\b/, failPattern: /WITH ERRORS [1-9]|PAGEERR/, timeoutMs: 6 * MINUTE });
+    // Each of these is expected to be there: one that has gone missing means
+    // the project was not tested, not that there is less to test.
+    const expected = (file, step) => steps.push(has(file) ? step : { name: step.name, test: true, fixed: { status: "unknown", why: `repozitorijoje nebėra failo ${file}` } });
+    const node = (file, ...args) => ({ test: true, commands: [["node", [file, ...args]]] });
+    expected("tests/_load.js", { name: "programa įsijungia be klaidų (tests/_load.js)", ...node("tests/_load.js"), okPattern: /plan: true[\s\S]*\n\[\]\s*$/, network: /plan: true/, failPattern: /plan: false|PAGEERR/, timeoutMs: 4 * MINUTE });
+    expected("tests/core.node.js", { name: "skaičiavimo branduolys (tests/core.node.js)", ...node("tests/core.node.js"), okPattern: /CORE \(node\): OK ([1-9]\d*)\/\1\b/, failPattern: /KLAIDA \d|^FAIL /m, timeoutMs: 5 * MINUTE });
+    if (has("tests/materials.node.js")) steps.push({ name: "medžiagos (tests/materials.node.js)", ...node("tests/materials.node.js"), okPattern: /MEDŽIAGOS \(node\) OK/, failPattern: /KLAIDA|^FAIL /m, timeoutMs: 5 * MINUTE });
+    expected("tests/golden.js", { name: "skaičiavimai tokie patys kaip įrašyti (tests/golden.js)", ...node("tests/golden.js", "--check"), okPattern: /AUKSINIAI VAIZDAI: ([1-9]\d*)\/\1 be skirtumų(?! ·)/, timeoutMs: 8 * MINUTE });
+    expected("tests/_regress.js", { name: "visi šablonai (tests/_regress.js)", ...node("tests/_regress.js"), okPattern: /TEMPLATES [1-9]\d* WITH ERRORS 0\b[\s\S]*NO CONSOLE ERRORS/, network: /TEMPLATES [1-9]\d* WITH ERRORS 0\b/, failPattern: /WITH ERRORS [1-9]|PAGEERR/, timeoutMs: 6 * MINUTE });
     const run = new Set(["_load.js", "core.node.js", "materials.node.js", "golden.js", "_regress.js"]);
     const others = (await filesIn(path.join(dir, "tests"), ".js", false)).filter((file) => !run.has(path.basename(file)));
     notChecked.push(`Paleistas tik greitas rinkinys. Netikrinta: kiti testų failai aplanke tests/ (${others.length}) ir pilna „npm test“ patikra.`);
     notChecked.push("Netikrinta, ar gražiai atrodo ir ar patogu naudoti: tam reikia jūsų akių.");
   } else if (pkg?.scripts?.test && !/no test specified/.test(pkg.scripts.test)) {
-    if (platform === "win32" && /(?:^|[\s;&|])(?:bash|sh)\s|\.sh\b|\$\(|\[ |export /.test(pkg.scripts.test)) {
+    // cmd.exe reads „;“ and a single „&“ differently: parts would be left out.
+    if (platform === "win32" && /(?:^|[\s;&|])(?:bash|sh)\s|\.sh\b|\$\(|\[ |export |;|(?<!&)&(?!&)/.test(pkg.scripts.test)) {
       steps.push({ name: "npm test", test: true, fixed: { status: "unknown", why: "šio projekto testai parašyti Linux kompiuteriui" } });
-    } else steps.push({ name: "npm test", test: true, commands: [["npm", ["test"]]], timeoutMs: 15 * MINUTE });
+    } else steps.push({ name: "npm test", test: true, counted: true, commands: [["npm", ["test"]]], timeoutMs: 15 * MINUTE });
     notChecked.push("Netikrinta nieko, ko netikrina paties projekto „npm test“.");
   } else {
     notChecked.push("Šiame projekte neradau testų, todėl negaliu pasakyti, ar jis veikia.");
@@ -249,9 +269,9 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
   }
 
   function gitProblem(result) {
-    if (result.spawnError) return { offline: false, reason: "Neįdiegta „Git“ programa: https://git-scm.com/download/win" };
+    if (result.spawnError) return { offline: false, final: true, reason: "Neįdiegta „Git“ programa: https://git-scm.com/download/win" };
     if (result.timedOut || NO_NETWORK.test(result.output)) return { offline: true, reason: "Nėra interneto ryšio su GitHub." };
-    if (/not found|authentication|could not read username|403|access denied/i.test(result.output)) return { offline: false, reason: "Tokios repozitorijos nėra arba ji privati (privačių netikrinu)." };
+    if (/not found|authentication|could not read username|403|access denied/i.test(result.output)) return { offline: false, final: true, reason: "Tokios repozitorijos nėra arba ji privati (privačių netikrinu)." };
     return { offline: false, reason: `Nepavyko parsiųsti: ${tail(result.output, [dir], 3)}` };
   }
 
@@ -261,7 +281,7 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
     const listed = await git(copy, ["ls-remote", "--symref", "origin"], { timeoutMs: 2 * MINUTE, signal });
     if (listed.code !== 0) return { problem: gitProblem(listed) };
     const heads = [...listed.output.matchAll(/^[0-9a-f]{40,64}\trefs\/heads\/(\S+)$/gm)].map((m) => m[1]).filter((b) => BRANCH.test(b));
-    if (wanted) return heads.includes(wanted) ? { branch: wanted } : { problem: { offline: false, reason: `Šakos „${wanted}“ repozitorijoje nėra.` } };
+    if (wanted) return heads.includes(wanted) ? { branch: wanted } : { problem: { offline: false, final: true, reason: `Šakos „${wanted}“ repozitorijoje nėra.` } };
     const main = heads.filter((b) => /^darbas\/.*-pagrindinis$/.test(b));
     if (main.length) {
       // Only their commits are fetched, to see which is the newest.
@@ -272,18 +292,41 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
       if (main.includes(ref)) return { branch: ref };
     }
     const fallback = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(listed.output)?.[1];
-    return fallback && heads.includes(fallback) ? { branch: fallback } : { problem: { offline: false, reason: "Repozitorija tuščia." } };
+    return fallback && heads.includes(fallback) ? { branch: fallback } : { problem: { offline: false, final: true, reason: "Repozitorija tuščia." } };
   }
 
-  // Brings the copy up to date. Returns what is in it, or why it cannot be used.
-  async function update({ repo, branch: wanted }, signal) {
-    const copy = path.join(dir, repo.replace("/", "__") + (wanted ? `@${createHash("sha1").update(wanted).digest("hex").slice(0, 8)}` : ""));
+  const copyOf = ({ repo, branch: wanted }) => path.join(dir, repo.replace("/", "__") + (wanted ? `@${createHash("sha1").update(wanted).digest("hex").slice(0, 8)}` : ""));
+  const forget = (copy) => Promise.all([rm(`${copy}.json`, { force: true }), rm(copy, { recursive: true, force: true, maxRetries: 5 })]);
+
+  // Brings the copy up to date. A copy that cannot be, for a reason other than
+  // the connection, is fetched anew once: it is only ever a copy.
+  async function update(project, signal) {
+    const got = await updateOnce(project, signal);
+    if (!got.problem || got.problem.offline || got.problem.final || signal?.aborted) return got;
+    await forget(got.copy);
+    return updateOnce(project, signal);
+  }
+
+  // Returns what is in the copy, or why it cannot be used.
+  async function updateOnce({ repo, branch: wanted }, signal) {
+    const copy = copyOf({ repo, branch: wanted });
     const infoFile = `${copy}.json`;
     const info = await readFile(infoFile, "utf8").then(JSON.parse).catch(() => null);
     const fresh = () => git(copy, ["clean", "-ffdxq", "-e", "node_modules"]);
+    const url = `${gitBase}${repo}`;
     await mkdir(copy, { recursive: true });
+    if (existsSync(path.join(copy, ".git"))) {
+      // We hold the only lock on this folder, so a lock file of git's is left
+      // over from a run that was stopped.
+      for (const left of ["index.lock", "shallow.lock", "HEAD.lock", "config.lock"]) await rm(path.join(copy, ".git", left), { force: true });
+      // Set up only half way, say: start over.
+      const remote = await git(copy, ["config", "--get", "remote.origin.url"]);
+      if (!remote.spawnError && remote.output.trim() !== url) {
+        await forget(copy);
+        await mkdir(copy, { recursive: true });
+      }
+    }
     if (!existsSync(path.join(copy, ".git"))) {
-      const url = `${gitBase}${repo}`;
       for (const args of [["init", "-q"], ["remote", "add", "origin", url], ["config", "remote.origin.pushurl", "draudziama"], ["config", "remote.origin.promisor", "true"], ["config", "remote.origin.partialclonefilter", "blob:none"], ["sparse-checkout", "set", "--no-cone", "/*", "!/docs/reports/"]]) {
         const made = await git(copy, args);
         if (made.code !== 0) return { copy, problem: gitProblem(made) };
@@ -313,6 +356,29 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
     return { copy, info, offline: true };
   }
 
+  const installKey = async (copy) =>
+    createHash("sha256")
+      .update(await readFile(path.join(copy, "package.json")).catch(() => ""))
+      .update(await readFile(path.join(copy, "package-lock.json")).catch(() => ""))
+      .update(process.version)
+      .digest("hex");
+  const marker = (copy) => path.join(copy, "node_modules", ".trijule-lock");
+
+  // Parts installed for an earlier version would hide a part that is now
+  // missing, so they are kept only while the lists of parts stay the same.
+  async function dropOldParts(copy) {
+    if (!existsSync(path.join(copy, "node_modules"))) return;
+    if ((await readFile(marker(copy), "utf8").catch(() => "")) !== (await installKey(copy))) await rm(path.join(copy, "node_modules"), { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  // A project that builds something while installing must be installed every
+  // time: what it built is cleared away with the rest.
+  async function builds(copy) {
+    const text = await readFile(path.join(copy, "package.json"), "utf8").catch(() => "{}");
+    const scripts = JSON.parse(text.replace(/^\uFEFF/, "")).scripts ?? {};
+    return ["preinstall", "install", "postinstall", "prepare"].some((name) => scripts[name]);
+  }
+
   async function runStep(step, copy, signal, offline) {
     const timeoutMs = step.timeoutMs ?? 5 * MINUTE;
     const options = { cwd: copy, env: envFor(), timeoutMs, signal };
@@ -321,16 +387,15 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
 
     if (step.install) {
       const lock = path.join(copy, "package-lock.json");
-      const marker = path.join(copy, "node_modules", ".trijule-lock");
-      const key = createHash("sha256").update(await readFile(path.join(copy, "package.json"))).update(await readFile(lock).catch(() => "")).update(process.version).digest("hex");
-      if ((await readFile(marker, "utf8").catch(() => "")) === key) return { status: "ok", output: "", seconds: 0 };
+      const key = await installKey(copy);
+      if (!(await builds(copy)) && (await readFile(marker(copy), "utf8").catch(() => "")) === key) return { status: "ok", output: "", seconds: 0 };
       if (!npm) return { status: "unknown", why: "nerasta „npm“", output: "", seconds: 0 };
-      const args = existsSync(lock) ? ["ci", "--no-audit", "--no-fund"] : ["install", "--no-audit", "--no-fund", "--no-package-lock"];
+      const args = existsSync(lock) ? ["ci", "--no-audit", "--no-fund", "--prefer-offline"] : ["install", "--no-audit", "--no-fund", "--no-package-lock", "--prefer-offline"];
       // The browser is a step of its own, so that its failure is told apart.
       const result = await run(process.execPath, [npm, ...args], { ...options, env: envFor({ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }) });
       if (result.code === 0) {
-        await mkdir(path.dirname(marker), { recursive: true });
-        await writeFile(marker, key);
+        await mkdir(path.dirname(marker(copy)), { recursive: true });
+        await writeFile(marker(copy), key);
         return { ...result, status: "ok" };
       }
       if (/can only install (?:packages )?when .*package(?:-lock)?\.json|Missing: .* from lock file|lock file.*not in sync/is.test(result.output)) return { ...result, status: "broken", why: "package.json ir package-lock.json nesutampa" };
@@ -366,10 +431,11 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
   }
 
   async function checkProject(project, { signal, onProgress }) {
-    const report = { repo: project.repo, steps: [], notChecked: [], verdict: "unknown" };
+    const report = { repo: project.repo, wanted: project.branch, steps: [], notChecked: [], verdict: "unknown" };
     onProgress?.(`${project.repo}: parsiunčiama…`);
     const got = await update(project, signal);
     if (got.problem) return { ...report, reason: got.problem.reason };
+    await dropOldParts(got.copy);
     Object.assign(report, { branch: got.info.branch, committedAt: got.info.committedAt, fetchedAt: got.info.fetchedAt, offline: got.offline });
     const { steps, notChecked } = await plan(got.copy, { platform });
     report.notChecked = notChecked;
@@ -411,6 +477,8 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
       } catch (err) {
         if (err.code !== "EEXIST") throw err;
         const pid = Number(await readFile(lockFile, "utf8").catch(() => ""));
+        // A running check touches the file every few seconds; a lock left by a
+        // dead one grows old even if its number has been given to another.
         const age = Date.now() - (await stat(lockFile).then((s) => s.mtimeMs).catch(() => 0));
         let alive = false;
         try {
@@ -418,7 +486,7 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
         } catch (killed) {
           alive = killed.code === "EPERM";
         }
-        if (alive && age < 3 * 60 * MINUTE) return false;
+        if (alive && age < 3 * MINUTE) return false;
         await rm(lockFile, { force: true });
       }
     }
@@ -428,6 +496,10 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
   // Checks every project on the list and writes the report.
   async function check({ signal, onProgress } = {}) {
     if (!(await lock())) return null;
+    const beat = setInterval(() => {
+      const now = new Date();
+      utimes(lockFile, now, now).catch(() => {});
+    }, 15000);
     try {
       await mkdir(path.join(home, "AppData", "Roaming"), { recursive: true });
       await mkdir(path.join(home, "AppData", "Local"), { recursive: true });
@@ -435,7 +507,7 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
       const report = { at: new Date().toISOString(), badLines: bad, projects: [] };
       for (const project of projects) {
         if (signal?.aborted) break;
-        const checked = await checkProject(project, { signal, onProgress }).catch((err) => ({ repo: project.repo, steps: [], notChecked: [], verdict: "unknown", reason: `Tikrintojo klaida: ${tail(err.message, [dir], 3)}` }));
+        const checked = await checkProject(project, { signal, onProgress }).catch((err) => ({ repo: project.repo, wanted: project.branch, steps: [], notChecked: [], verdict: "unknown", reason: `Tikrintojo klaida: ${tail(err.message, [dir], 3)}` }));
         report.projects.push(checked);
       }
       // What the model thinks went wrong comes after every verdict is in.
@@ -449,6 +521,7 @@ export function createChecker({ dir, listFile, env = process.env, gitBase = "htt
       await writeFile(path.join(dir, "ataskaita.json"), JSON.stringify({ ...report, projects: report.projects.map(({ screenshot: _, ...p }) => p) }, null, 1));
       return report;
     } finally {
+      clearInterval(beat);
       await rm(lockFile, { force: true });
     }
   }

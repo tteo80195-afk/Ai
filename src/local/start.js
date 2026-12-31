@@ -138,14 +138,15 @@ export async function prepare({ env = process.env, say = console.log, open = ope
 async function main() {
   const wanted = Number(process.env.PORT) || 3000;
   let port = wanted;
-  for (; port < wanted + 10; port += 1) {
-    if (await oursAt(port)) {
+  // First look everywhere for a copy already running, then for a free place.
+  for (let at = wanted; at < wanted + 10; at += 1) {
+    if (await oursAt(at)) {
       console.log("Trijulė jau veikia kitame lange. Atidaroma naršyklėje.");
-      openInBrowser(`http://127.0.0.1:${port}`);
+      openInBrowser(`http://127.0.0.1:${at}`);
       return;
     }
-    if (await free(port)) break;
   }
+  while (port < wanted + 9 && !(await free(port))) port += 1;
   if (localEnv(process.env).OLLAMA_MODEL !== DEFAULT_MODEL) console.log(`Modelis: ${localEnv(process.env).OLLAMA_MODEL}`);
   await prepare();
   console.log("\nPaleidžiama. Naršyklė atsidarys pati.");
