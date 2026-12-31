@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { run as runProgram } from "./run.js";
 
 export const DEFAULT_LIST = `# Jūsų projektai, kuriuos tikrina mygtukas „Patikrinti dabar“.
@@ -160,6 +161,8 @@ export function npmCli(execPath = process.execPath, env = process.env) {
 
 const MINUTE = 60000;
 
+const WINDOWS_PATHS = fileURLToPath(new URL("./shims/windows-paths.cjs", import.meta.url));
+
 // The steps for the project in `dir`: { steps, notChecked }.
 export async function plan(dir, { platform = process.platform } = {}) {
   const has = (file) => existsSync(path.join(dir, file));
@@ -193,7 +196,10 @@ export async function plan(dir, { platform = process.platform } = {}) {
     // Each of these is expected to be there: one that has gone missing means
     // the project was not tested, not that there is less to test.
     const expected = (file, step) => steps.push(has(file) ? step : { name: step.name, test: true, fixed: { status: "unknown", why: `repozitorijoje nebėra failo ${file}` } });
-    const node = (file, ...args) => ({ test: true, commands: [["node", [file, ...args]]] });
+    // Their test scripts are written for Linux paths: see the file loaded here.
+    const before = platform === "win32" ? ["--require", WINDOWS_PATHS] : [];
+    if (before.length) notChecked.push("Šio projekto testai parašyti Linux kompiuteriui, todėl Windows jie leidžiami su maža kelių pataisa. Projekto failai nekeičiami.");
+    const node = (file, ...args) => ({ test: true, commands: [["node", [...before, file, ...args]]] });
     expected("tests/_load.js", { name: "programa įsijungia be klaidų (tests/_load.js)", ...node("tests/_load.js"), okPattern: /plan: true[\s\S]*\n\[\]\s*$/, network: /plan: true/, failPattern: /plan: false|PAGEERR/, timeoutMs: 4 * MINUTE });
     expected("tests/core.node.js", { name: "skaičiavimo branduolys (tests/core.node.js)", ...node("tests/core.node.js"), okPattern: /CORE \(node\): OK ([1-9]\d*)\/\1\b/, failPattern: /KLAIDA \d|^FAIL /m, timeoutMs: 5 * MINUTE });
     if (has("tests/materials.node.js")) steps.push({ name: "medžiagos (tests/materials.node.js)", ...node("tests/materials.node.js"), okPattern: /MEDŽIAGOS \(node\) OK/, failPattern: /KLAIDA|^FAIL /m, timeoutMs: 5 * MINUTE });

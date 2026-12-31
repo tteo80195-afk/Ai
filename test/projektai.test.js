@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createChecker, judge, onlyUnreached, parseList, passedCount, plan, reportHtml, tail, testEnvironment, verdict } from "../src/local/projektai.js";
 import { screenshot } from "../src/local/screenshot.js";
 import { browser, skip } from "./helpers/browser.js";
@@ -388,4 +388,18 @@ test("a verdict is shown only beside the line it was given for", { skip }, async
   await rows.first().waitFor();
   assert.match(await rows.nth(0).textContent(), /VEIKIA/);
   assert.doesNotMatch(await rows.nth(1).textContent(), /VEIKIA/);
+});
+
+test("a Linux test server finds its main page on Windows too", async () => {
+  const shim = fileURLToPath(new URL("../src/local/shims/windows-paths.cjs", import.meta.url));
+  const script = "const path = require('path'); console.log(path.join(process.cwd(), '/').endsWith('/'), path.join('a', 'b').length)";
+  assert.equal(execFileSync(process.execPath, ["--require", shim, "-e", script], { encoding: "utf8" }).trim(), "true 3");
+  const dir = await mkdtemp(path.join(os.tmpdir(), "planas-"));
+  for (const file of ["tests/_load.js", "app/js/a.js"]) {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await writeFile(path.join(dir, file), "");
+  }
+  const load = async (platform) => (await plan(dir, { platform })).steps.find((step) => step.name.includes("_load.js")).commands[0][1];
+  assert.deepEqual(await load("linux"), ["tests/_load.js"]);
+  assert.deepEqual(await load("win32"), ["--require", shim, "tests/_load.js"]);
 });
