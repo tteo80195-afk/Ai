@@ -41,6 +41,9 @@ test("the report keeps no names or folders", () => {
   const scrub = scrubber({ folders: ["C:\\Users\\Jonas Petraitis\\Trijule"], names: ["Jonas Petraitis", "JONO-PC"] });
   const out = scrub("C:\\Users\\Jonas Petraitis\\Trijule\\data ir C:/Users/Jonas Petraitis/Trijule/x, jono-pc, D:\\Users\\kitas\\a");
   assert.doesNotMatch(out, /Jonas|jono|Petraitis|kitas/i);
+  // as module errors write it, for a folder that is not under „Users“
+  const elsewhere = scrubber({ folders: ["D:\\Jono Petraičio\\Trijulė"], names: [] });
+  assert.equal(elsewhere("at file:///D:/Jono%20Petrai%C4%8Dio/Trijul%C4%97/server.js:1:2"), "at file:///<aplankas>/server.js:1:2");
 });
 
 test("the test run's summary is read", () => {

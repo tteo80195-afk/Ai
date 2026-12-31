@@ -10,7 +10,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createChecker, judge, onlyUnreached, parseList, passedCount, plan, reportHtml, tail, testEnvironment, verdict } from "../src/local/projektai.js";
 import { screenshot } from "../src/local/screenshot.js";
-import { skip } from "./helpers/browser.js";
+import { browser, skip } from "./helpers/browser.js";
 import { noGit } from "./helpers/git.js";
 import { run } from "../src/local/run.js";
 import { createSchedule } from "../src/local/schedule.js";
@@ -291,6 +291,8 @@ test("the page's button checks the projects and shows the report", { skip: noGit
   const report = await fetch(`${url}/ataskaita`);
   assert.match(report.headers.get("content-security-policy"), /default-src 'none'/);
   assert.match(await report.text(), /VEIKIA/);
+  // Each verdict says which line of the list it was given for.
+  assert.equal(now.last.projects[0].wanted, null);
   assert.equal((await post("/vakare", { on: true })).status, 409);
   assert.equal((await fetch(`${url}/api/projektai/tikrinti`, { method: "POST", headers: { ...json, Origin: "http://svetima.example" }, body: "{}" })).status, 403);
 });
@@ -366,3 +368,24 @@ async function folderWith(files) {
   for (const [name, content] of Object.entries(files)) await writeFile(path.join(dir, name), content);
   return dir;
 }
+
+test("a verdict is shown only beside the line it was given for", { skip }, async (t) => {
+  const url = await startApp(t, { PROJEKTAI_LIST: path.join(await mkdtemp(path.join(os.tmpdir(), "sarasas-")), "l.txt") }, { galutine: true, scheduleOptions: { platform: "linux" } });
+  const page = await (await browser(t)).newPage();
+  await page.route("**/api/projektai", (route) =>
+    route.fulfill({
+      json: {
+        running: null,
+        projects: [{ repo: "o/proj", branch: "gera" }, { repo: "o/proj", branch: "nauja" }],
+        list: "l.txt",
+        schedule: { available: false, on: false },
+        last: { at: "2026-12-31T00:00:00Z", projects: [{ repo: "o/proj", wanted: "gera", verdict: "ok" }] },
+      },
+    }),
+  );
+  await page.goto(`${url}/projektai.html`);
+  const rows = page.locator("li", { hasText: "o/proj" });
+  await rows.first().waitFor();
+  assert.match(await rows.nth(0).textContent(), /VEIKIA/);
+  assert.doesNotMatch(await rows.nth(1).textContent(), /VEIKIA/);
+});
